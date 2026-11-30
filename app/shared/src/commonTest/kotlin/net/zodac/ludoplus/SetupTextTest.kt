@@ -126,6 +126,17 @@ class SetupTextTest : UiTest() {
     }
 
     @Test
+    fun `under the players - the Game Mode card - then House Rules - then Teams`() = uiTest(SCREEN) {
+        show(gameViewModel(records = GameRecordRepository(InMemoryGameResultDao(finishedGame = true))))
+        fun top(title: String) = compose.onNode(hasText(title)).fetchSemanticsNode().boundsInRoot.top
+        val mode = top("Game Mode")
+        val houseRules = top("House Rules")
+        val teams = top("Teams")
+        assertTrue(mode < houseRules, "Game Mode at $mode, House Rules at $houseRules")
+        assertTrue(houseRules < teams, "House Rules at $houseRules, Teams at $teams")
+    }
+
+    @Test
     fun `the Teams card - three choices with 4, 6, or 8 players - what each makes said - and its two switches`() = uiTest(SCREEN) {
         val viewModel = gameViewModel()
         viewModel.setupForm.setPlayerCount(5)
@@ -135,14 +146,14 @@ class SetupTextTest : UiTest() {
         compose.waitForIdle()
         listOf("Off", "Two Teams", "Pairs").forEach { compose.onNodeWithText(it).assertExists() }
         compose.onAllNodesWithText("Partners can capture each other").assertCountEquals(0)
-        compose.onNodeWithText("Two Teams").performClick()
+        compose.onNodeWithText("Two Teams").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Two teams of 3, seats alternating").assertExists()
         viewModel.setupForm.setTeamMode(TeamMode.PAIRS)
         compose.waitForIdle()
         compose.onNodeWithText("3 teams of two, partners opposite").assertExists()
         // Each switch is one toggle, named by its words.
-        compose.onNode(hasText("Partners can capture each other") and isToggleable()).assertIsOff().performClick()
+        compose.onNode(hasText("Partners can capture each other") and isToggleable()).performScrollTo().assertIsOff().performClick()
         compose.onNode(hasText("Roll for a partner once your pawns are home") and isToggleable()).assertIsOn()
         compose.waitForIdle()
         assertEquals(true, viewModel.setupForm.setup.value.partnerCaptures)

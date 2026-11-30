@@ -41,8 +41,8 @@ The routes are `Screen` (`navigation/`); the pages are in `LudoPlusNavHost`.
     so changing the count never cuts one. No two people may have the same name (`duplicateHumanNameSlots`): the form
     flags it, and `startGame` refuses it.
 - **Colours.** Each player picks a distinct colour (`PlayerColour`).
-- **Teams** (4, 6, or 8 players), the **mode**, the **house rules**, and the **custom modes**: "Game modes" and
-    "Modifiers".
+- **Mode**, **house rules**, **custom modes**, and **teams** (4, 6, or 8 players), in that order under the players:
+    "Game modes" and "Modifiers".
 - **Remembered.** Everything on the form is saved for next time in `SettingsRepository`.
 - **First game.** "New to the game? Play the tutorial" shows until a person has finished a game, and house rules and
     custom modes are locked until then ("Modifiers"). The modes aren't.

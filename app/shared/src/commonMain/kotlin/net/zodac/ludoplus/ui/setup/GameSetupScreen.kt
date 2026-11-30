@@ -280,12 +280,17 @@ private fun PlayerCards(
     }
 }
 
-/** The form's second half: teams, the game mode, and the house rules. */
+/** The form's second half: the game mode, the house rules, and teams. */
 @Composable
 private fun GameCards(setup: GameSetupState, viewModel: GameViewModel) {
-    val form = viewModel.setupForm
-    SetupCard(title = stringResource(Res.string.setup_teams)) { TeamsChoice(setup, form) }
     SetupCard(title = stringResource(Res.string.setup_game_mode)) { GameModeChoice(setup, viewModel) }
+    HouseRulesCard(setup, viewModel.setupForm)
+    SetupCard(title = stringResource(Res.string.setup_teams)) { TeamsChoice(setup, viewModel.setupForm) }
+}
+
+/** The House Rules card: the custom mode's rules, the note while they're locked, or the picker. */
+@Composable
+private fun HouseRulesCard(setup: GameSetupState, form: GameSetupForm) {
     // A custom mode sets the house rules itself: the card says which, in place of the switches.
     val custom = setup.customMode
     if (custom != null) {
