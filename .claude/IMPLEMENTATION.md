@@ -4,8 +4,8 @@ The phased plan for turning the DiceFive copy into LudoPlus. Read it before any 
 **Status** line of each phase current, and tick items off as they land (in the same commit as the work).
 
 Phases are ordered so each one ends with a playable debug APK. Phases 0-5 build the 4-player classic game up to the
-first release, 1.0.0. Phases 6-12 are the features that come after it, in the order below unless the maintainer
-reorders them. Phase 13 waits for the launch: the production release at the end of Phase 10.
+first release, 1.0.0. Phases 6-13 are the features that come after it, in the order below unless the maintainer
+reorders them. Phase 13 was to wait for the launch; the maintainer started it on 2026-12-01.
 
 | Phase | What | Status |
 | --- | --- | --- |
@@ -21,8 +21,8 @@ reorders them. Phase 13 waits for the launch: the production release at the end 
 | 9 | Game modes and modifiers | Done |
 | 10 | Google Play: Play Console, Play Games, and the store listing | In progress |
 | 11 | In-app purchases and ads | In progress |
-| 12 | Netplay | In progress |
-| 13 | Remote netplay: phones in different places | Planned (after the launch) |
+| 12 | Netplay (Nearby; replaced by Phase 13) | Superseded |
+| 13 | Online netplay: phones anywhere, replacing Nearby | In progress |
 
 ## Decisions so far (2026-11-16)
 
@@ -501,25 +501,22 @@ The biggest change: it ends "no account, no network". Decide the approach before
 - [x] Privacy policy, data-safety form, and the `CLAUDE.md` aims updated (the form's answers drafted in
     `PUBLISHING.md`; the maintainer fills it in, and checks a game on two phones, once there's a Play Console project).
 
-## Phase 13: Remote netplay
+## Phase 13: Online netplay
 
-Two or more phones in different places play one game over the internet (the maintainer, 2026-11-18). It starts once
-the app has launched: after Phase 10's production release. The design is in `NETPLAY.md`, "Remote play (Phase 13)".
+Phones anywhere play one game over the internet, joined by a code; it replaces Nearby (the maintainer, 2026-12-01,
+starting it before the launch). The design and the slices are in `NETPLAY.md`, "The online plan (Phase 13)".
 
-- [ ] Confirm the relay and the new network use (the maintainer). Proposed: Firebase Realtime Database on the free
-    Spark plan, in the play app only. `CLAUDE.md`'s aims list the play app's network use, and remote games join it.
-- [ ] The Firebase project (the maintainer's steps): the Spark plan, the play app registered, anonymous sign-in, App
-    Check with Play Integrity, and the database's security rules.
-- [ ] The relay's `NetLink`, in the play flavour: a room under a short join code, carrying the protocol Phase 12 built.
-    `HostSession`, `GuestSession`, and `NetMessage` stay as they are.
-- [ ] Hosting and joining: a "Remote player" seat type beside "Nearby player"; the lobby shows the join code (spoken
-    by TalkBack character by character); "Join with a code" beside "Join a game nearby".
-- [ ] Away and back: the relay's presence marks a guest away, and the rejoining by token, the turn timeout, and the
-    CPU standing in work as they do over Nearby.
-- [ ] Rooms tidied away: a room is removed when its game ends or its host leaves (the database's on-disconnect
-    removal; Spark has no Cloud Functions), and the rules refuse writes to a room older than a day.
-- [ ] The limits: at Spark's cap (100 connections at once) a host or join fails at once with a message, never a hang.
-- [ ] The APK's growth measured (the Firebase libraries, play app only), and the licence guard passed.
-- [ ] Privacy policy, data-safety form, `CLAUDE.md`'s aims, `README.md`, and the store description updated: game data
-    passes through Google's servers under an anonymous id, deleted when the room is.
-- [ ] Checked on two phones on different networks (one on mobile data).
+- [x] Confirm the relay and the new network use (the maintainer, 2026-12-01): Firebase Realtime Database on the free
+    Spark plan, in the play app only, replacing Nearby.
+- [ ] Slice 1: a transport-neutral seam (`Netplay`), Nearby removed, the sessions tested over an in-memory relay.
+- [ ] Slice 2: the Firebase project (`NETPLAY.md`, "The maintainer's steps", part A: Spark, the play app, anonymous
+    sign-in, the database, App Check, and the config values), and the play flavour's Firebase libraries, configured
+    from repository variables; the APK's growth measured and the licence guard passed.
+- [ ] Slice 3: the security rules in the repo, tested on the Firebase emulator; the join code and its claiming.
+- [ ] Slice 4: the relay transport (`RelayNetplay`): rooms, inboxes, presence, and rejoining by token.
+- [ ] Slice 5: hosting and joining on screen: the "Online player" seat type, the lobby's code and Share, and "Join
+    with a code".
+- [ ] Slice 6: mobile networks: time limits (never a hang, at Spark's cap too), the host dropping and coming back,
+    and rooms tidied away.
+- [ ] Slice 7: privacy policy, data-safety form, `CLAUDE.md`'s aims, `README.md`, and the store description.
+- [ ] Slice 8: checked on phones on different networks (one on mobile data), from the internal testing track.
