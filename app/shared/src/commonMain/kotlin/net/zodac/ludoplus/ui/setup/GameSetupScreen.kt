@@ -83,6 +83,7 @@ import net.zodac.ludoplus.resources.setup_house_rules_active_note
 import net.zodac.ludoplus.resources.setup_house_rules_custom
 import net.zodac.ludoplus.resources.setup_house_rules_description
 import net.zodac.ludoplus.resources.setup_house_rules_locked
+import net.zodac.ludoplus.resources.setup_join
 import net.zodac.ludoplus.resources.setup_join_code
 import net.zodac.ludoplus.resources.setup_names_unique
 import net.zodac.ludoplus.resources.setup_online_seat
@@ -92,6 +93,7 @@ import net.zodac.ludoplus.resources.setup_player_name_cd
 import net.zodac.ludoplus.resources.setup_players
 import net.zodac.ludoplus.resources.setup_roll_for_partners
 import net.zodac.ludoplus.resources.setup_start
+import net.zodac.ludoplus.resources.setup_start_short
 import net.zodac.ludoplus.resources.setup_teams
 import net.zodac.ludoplus.resources.setup_teams_pairs_description
 import net.zodac.ludoplus.resources.setup_teams_two_teams_description
@@ -106,6 +108,8 @@ import net.zodac.ludoplus.ui.common.HoldPageCover
 import net.zodac.ludoplus.ui.common.LocalLandscapePage
 import net.zodac.ludoplus.ui.common.LudoPlusDialog
 import net.zodac.ludoplus.ui.common.MAIN_ACTION_HEIGHT
+import net.zodac.ludoplus.ui.common.SplitButton
+import net.zodac.ludoplus.ui.common.SplitHalf
 import net.zodac.ludoplus.ui.common.MIN_READABLE_FONT_SIZE
 import net.zodac.ludoplus.ui.common.ModifierPicker
 import net.zodac.ludoplus.ui.common.ModifierSetting
@@ -146,7 +150,7 @@ fun GameSetupScreen(
     onTutorial: () -> Unit = {},
     /** Opens the lobby, for a game with an Online seat. */
     onHost: () -> Unit = {},
-    /** Opens joining a game another phone hosts, by its code, where there can be one. */
+    /** Opens joining a game another phone hosts, by its code: the split button's Join, where there can be one. */
     onJoin: () -> Unit = {},
 ) {
     val setup by viewModel.setupForm.setup.collectAsStateWithLifecycle()
@@ -187,25 +191,29 @@ fun GameSetupScreen(
                 )
             }
 
-            Button(
-                onClick = {
-                    // A name field still focused would keep blinking its cursor on the fading-out page, and the
-                    // keyboard up, for the frames the next screen takes to arrive.
-                    focusManager.clearFocus()
-                    when {
-                        viewModel.setupHasOnlineSeats -> onHost()
-                        viewModel.startGame(defaultName) -> onStartGame()
-                    }
-                },
-                enabled = duplicateNameSlots.isEmpty(),
-                modifier = Modifier.fillMaxWidth().heightIn(min = MAIN_ACTION_HEIGHT),
-            ) {
-                Text(text = stringResource(Res.string.setup_start), style = MaterialTheme.typography.titleMedium)
+            val start = {
+                // A name field still focused would keep blinking its cursor on the fading-out page, and the
+                // keyboard up, for the frames the next screen takes to arrive.
+                focusManager.clearFocus()
+                when {
+                    viewModel.setupHasOnlineSeats -> onHost()
+                    viewModel.startGame(defaultName) -> onStartGame()
+                }
             }
-            // A game another phone hosts, where this one can join one.
+            // Split into Join | Start where this phone can join a game another hosts; Join needs no valid form.
             if (LocalNetplay.current.available) {
-                TextButton(onClick = onJoin, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(Res.string.setup_join_code))
+                SplitButton(
+                    start = SplitHalf(stringResource(Res.string.setup_join), onJoin, spoken = stringResource(Res.string.setup_join_code)),
+                    end = SplitHalf(stringResource(Res.string.setup_start_short), start, enabled = duplicateNameSlots.isEmpty()),
+                    minHeight = MAIN_ACTION_HEIGHT,
+                )
+            } else {
+                Button(
+                    onClick = start,
+                    enabled = duplicateNameSlots.isEmpty(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = MAIN_ACTION_HEIGHT),
+                ) {
+                    Text(text = stringResource(Res.string.setup_start), style = MaterialTheme.typography.titleMedium)
                 }
             }
         }

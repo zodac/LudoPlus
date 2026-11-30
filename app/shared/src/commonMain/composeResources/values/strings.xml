@@ -688,7 +688,11 @@
     <string name="setup_type_online">Online</string>
     <!-- In an Online seat's row, in place of a name: another phone takes the seat in the lobby, by the game's code. -->
     <string name="setup_online_seat">For an online player</string>
-    <!-- New Game's way to join a game another phone hosts, by typing its code (ui/netplay/NetplayScreens.kt). -->
+    <!-- New Game's way to join a game another phone hosts, by typing its code (ui/netplay/NetplayScreens.kt): the left half
+         of the split Join | Start Game button, and TalkBack's name for that half. -->
+    <string name="setup_join">Join</string>
+    <!-- The right half of that split button, beside Join: setup_start, shortened to fit half the width. -->
+    <string name="setup_start_short">Start</string>
     <string name="setup_join_code">Join with a code</string>
     <!-- The host's lobby: the page's title, what it says, and its button. -->
     <string name="netplay_lobby_title">Online Game</string>

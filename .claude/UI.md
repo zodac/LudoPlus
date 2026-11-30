@@ -134,10 +134,13 @@ palette per M3's mapping. That's what makes `primary`/`onPrimary` and the other 
     - It's sized while it's laid out, in pixels, against `LocalPageContentHeight`, which `PageColumn` provides. It can't
         take a `weight`: inside `PageColumn` that's held to the viewport, so what doesn't fit is squashed, not scrolled to.
 - **One filled button per screen**, tonal for the rest (the menu: filled Play, tonal destinations; New Game: filled Start
-    Game, tonal tutorial).
+    Game, tonal tutorial). A split button (below) counts as one.
     - Game Over is the one exception: filled Play Again, with outlined Main Menu and Review Board. They are exits
         from a results screen over the table art, not destinations, and the outline keeps them quieter than the tonal fill.
-- **The menu's Play button splits when a game is saved** (`MenuScreen.PlayButton`).
+- **New Game's Start Game splits into Join | Start** where online play is on (`LocalNetplay.available`): the same
+    `SplitButton` as the menu's. Join opens joining by a code, and needs no valid form; TalkBack names it "Join with a
+    code". Elsewhere (the github app) it stays one Start Game button.
+- **The menu's Play button splits when a game is saved** (`MenuScreen.PlayButton`, through `ui/common/SplitButton`).
     - It becomes New Game | Continue: the same 56dp pill cut by a 2dp gap, each half a stock `Button` with straight
         inner edges. Both halves stay filled `primary`, because neither is destructive.
     - It is not a "Resume?" dialog. It isn't M3's split button (an action plus a menu) or segmented buttons (choices).

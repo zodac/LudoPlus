@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -93,6 +94,36 @@ class SetupTextTest : UiTest() {
             }
         }
         listOf("Easy", "Medium", "Hard").forEach { compose.onAllNodesWithText(it).assertCountEquals(3) }
+    }
+
+    @Test
+    fun `where online play is on - Start Game splits into Join and Start - Join named in full for TalkBack - each half its own action`() = uiTest(SCREEN) {
+        var joined = 0
+        var started = 0
+        showcase.show {
+            CompositionLocalProvider(LocalPlatformServices provides SilentPlatformServices, LocalNetplay provides InMemoryRelay().phone("sam")) {
+                LudoPlusTheme { GameSetupScreen(viewModel = gameViewModel(), onStartGame = { started++ }, onBack = {}, onJoin = { joined++ }) }
+            }
+        }
+        compose.onNodeWithText("Join with a code").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Join with a code").assertHasClickAction().performClick()
+        assertEquals(1 to 0, joined to started)
+        compose.onNodeWithText("Start Game").assertDoesNotExist()
+        compose.onNodeWithText("Start").performClick()
+        compose.waitForIdle()
+        assertEquals(1 to 1, joined to started)
+    }
+
+    @Test
+    fun `where online play is off - Start Game is the one button - with no Join`() = uiTest(SCREEN) {
+        showcase.show {
+            CompositionLocalProvider(LocalPlatformServices provides SilentPlatformServices) {
+                LudoPlusTheme { GameSetupScreen(viewModel = gameViewModel(), onStartGame = {}, onBack = {}) }
+            }
+        }
+        compose.onNodeWithText("Start Game").assertExists()
+        compose.onNodeWithText("Join").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Join with a code").assertDoesNotExist()
     }
 
     @Test

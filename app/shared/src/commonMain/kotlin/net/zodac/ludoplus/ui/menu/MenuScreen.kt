@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +21,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
@@ -48,8 +46,8 @@ import net.zodac.ludoplus.ui.common.LocalPageContentHeight
 import net.zodac.ludoplus.ui.common.MAIN_ACTION_HEIGHT
 import net.zodac.ludoplus.ui.common.PAGE_VERTICAL_PADDING
 import net.zodac.ludoplus.ui.common.PageColumn
-import net.zodac.ludoplus.ui.common.WholeWordsText
-import net.zodac.ludoplus.ui.common.isLargeFont
+import net.zodac.ludoplus.ui.common.SplitHalf
+import net.zodac.ludoplus.ui.common.SplitButton
 import net.zodac.ludoplus.ui.common.stringResource
 import net.zodac.ludoplus.ui.style.GameVisualTheme
 import net.zodac.ludoplus.ui.theme.LudoPlusTheme
@@ -60,16 +58,6 @@ import net.zodac.ludoplus.ui.theme.LudoPlusTheme
  * typography all come from the theme.
  */
 private val MENU_BUTTON_MIN_HEIGHT = 48.dp
-
-/**
- * The split Play button's dividing line: the page showing through between its two halves, the same
- * 2dp M3's connected button groups leave between their buttons.
- */
-private val PLAY_SPLIT_GAP = 2.dp
-
-// Each half keeps the pill's rounded ends on its outer side and meets the other along a straight edge.
-private val NEW_GAME_HALF_SHAPE = RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50)
-private val CONTINUE_HALF_SHAPE = RoundedCornerShape(topEndPercent = 50, bottomEndPercent = 50)
 
 @Composable
 fun MenuScreen(
@@ -253,8 +241,7 @@ private class MenuSizes(
 /**
  * The menu's primary action. With no saved game it's a single Play button; with one it's split down
  * the middle into New Game and Continue - the same width, height and pill outline, so nothing else on
- * the menu moves, and no dialog to ask which. Each half is its own stock `Button`, so each has its own
- * ripple, state layer and touch target, clipped to its own shape. Both stay filled: neither is
+ * the menu moves, and no dialog to ask which ([SplitButton]). Both stay filled: neither is
  * destructive (New Game only opens the setup form - the saved game is replaced only once a new one
  * actually starts), so neither needs to be played down against the other.
  */
@@ -270,36 +257,11 @@ fun PlayButton(hasInProgressGame: Boolean, onContinue: () -> Unit, onNewGame: ()
         return
     }
 
-    // Height set by the taller half, so a label that wraps at a large font doesn't leave the other short.
-    Row(
-        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(PLAY_SPLIT_GAP),
-    ) {
-        Button(
-            onClick = onNewGame,
-            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = MENU_BUTTON_MIN_HEIGHT),
-            shape = NEW_GAME_HALF_SHAPE,
-        ) {
-            PlayHalfLabel(stringResource(Res.string.menu_new_game))
-        }
-        Button(
-            onClick = onContinue,
-            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = MENU_BUTTON_MIN_HEIGHT),
-            shape = CONTINUE_HALF_SHAPE,
-        ) {
-            PlayHalfLabel(stringResource(Res.string.menu_continue))
-        }
-    }
-}
-
-/** A half of the split Play button's label. Half a button's width is what a large font can outgrow by a whole word. */
-@Composable
-private fun PlayHalfLabel(text: String) {
-    if (LocalDensity.current.isLargeFont) {
-        WholeWordsText(text = text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-    } else {
-        Text(text = text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-    }
+    SplitButton(
+        start = SplitHalf(stringResource(Res.string.menu_new_game), onNewGame),
+        end = SplitHalf(stringResource(Res.string.menu_continue), onContinue),
+        minHeight = MENU_BUTTON_MIN_HEIGHT,
+    )
 }
 
 @Composable
