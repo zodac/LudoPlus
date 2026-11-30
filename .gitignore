@@ -41,3 +41,7 @@ keystore.properties
 
 # Claude Code's lock for scheduled tasks in a running session - per-machine state.
 /.claude/scheduled_tasks.lock
+
+# The database rules tests' packages and the Firebase emulator's logs (.github/scripts/test_database_rules.sh).
+/firebase/tests/node_modules/
+/firebase/*.log

@@ -4,6 +4,7 @@ name: Lint
 # (markdownlint), each from its pinned Docker image and with its rules from the code-quality-config submodule - on a
 # push to main that changes one of them, a lint script, or the submodule (new rules). Android's own lint runs in the
 # Gradle jobs of android-release.yml and update-dependencies.yml, which also runs these four after a monthly update.
+# The Realtime Database's security rules are tested here too, on the Firebase emulator, when they or their tests change.
 on:
   push:
     branches: [main]
@@ -16,6 +17,7 @@ on:
       - "**.md"
       - ".gitmodules"
       - "code-quality-config"
+      - "firebase/**"
   workflow_dispatch:
 
 permissions:
@@ -45,3 +47,7 @@ jobs:
       - name: Lint Markdown
         if: ${{ !cancelled() }}
         run: .github/scripts/lint_markdown.sh
+
+      - name: Test the database rules
+        if: ${{ !cancelled() }}
+        run: .github/scripts/test_database_rules.sh

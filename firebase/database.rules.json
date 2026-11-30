@@ -1,0 +1,79 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$code": {
+        ".validate": "$code.matches(/^[2-9A-HJKMNP-TV-Z]{6}$/)",
+        ".write": "auth != null && !newData.exists() && data.child('meta/host').val() === auth.uid",
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['host', 'name', 'protocol', 'created'])",
+          "host": {
+            ".validate": "newData.val() === auth.uid"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+          },
+          "protocol": {
+            ".validate": "newData.isNumber() && newData.val() >= 1"
+          },
+          "created": {
+            ".validate": "newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "hostOnline": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('rooms').child($code).child('meta/host').val() === auth.uid && root.child('rooms').child($code).child('meta/created').val() > now - 86400000",
+          ".validate": "newData.isBoolean()"
+        },
+        "guests": {
+          ".read": "auth != null && root.child('rooms').child($code).child('meta/host').val() === auth.uid",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($code).child('meta/created').val() > now - 86400000",
+            ".validate": "newData.hasChildren(['online']) && newData.child('online').isBoolean()",
+            "online": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "to": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            "$message": {
+              ".write": "auth != null && root.child('rooms').child($code).child('meta/created').val() > now - 86400000 && ((!data.exists() && root.child('rooms').child($code).child('meta/host').val() === auth.uid) || (!newData.exists() && auth.uid === $uid))",
+              ".validate": "newData.isString() && newData.val().length <= 32768"
+            }
+          }
+        },
+        "from": {
+          "$uid": {
+            ".read": "auth != null && root.child('rooms').child($code).child('meta/host').val() === auth.uid",
+            "$message": {
+              ".write": "auth != null && root.child('rooms').child($code).child('meta/created').val() > now - 86400000 && ((!data.exists() && auth.uid === $uid) || (!newData.exists() && root.child('rooms').child($code).child('meta/host').val() === auth.uid))",
+              ".validate": "newData.isString() && newData.val().length <= 32768"
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "hosts": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.isString() && newData.val().matches(/^[2-9A-HJKMNP-TV-Z]{6}$/)"
+      }
+    }
+  }
+}

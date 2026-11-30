@@ -1,0 +1,14 @@
+{
+  "name": "ludoplus-database-rules-tests",
+  "private": true,
+  "description": "Tests of firebase/database.rules.json on the Firebase emulator: .github/scripts/test_database_rules.sh",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "firebase": "13.4.0",
+    "firebase-tools": "15.37.0"
+  }
+}

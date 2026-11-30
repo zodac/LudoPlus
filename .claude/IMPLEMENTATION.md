@@ -516,7 +516,8 @@ starting it before the launch). The design and the slices are in `NETPLAY.md`, "
 - [ ] Slice 2: the Firebase project (`NETPLAY.md`, "The maintainer's steps", part A: Spark, the play app, anonymous
     sign-in, the database, App Check, and the config values), and the play flavour's Firebase libraries, configured
     from repository variables; the APK's growth measured and the licence guard passed.
-- [ ] Slice 3: the security rules in the repo, tested on the Firebase emulator; the join code and its claiming.
+- [x] Slice 3 (2026-12-01): the security rules in the repo, tested on the Firebase emulator; the join code and its
+    claiming.
 - [ ] Slice 4: the relay transport (`RelayNetplay`): rooms, inboxes, presence, and rejoining by token.
 - [ ] Slice 5: hosting and joining on screen: the "Online player" seat type, the lobby's code and Share, and "Join
     with a code".

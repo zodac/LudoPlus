@@ -118,9 +118,13 @@ from the maintainer; slice 2 needs the Firebase project.
         `PLAY_LICENCE_KEY` is), not the google-services plugin, so the github flavour stays untouched. Empty values: no online play, its
         buttons hidden, as before the Console ids.
     - The APK's growth measured (play app), and the licence guard passed.
-3. **Rooms and their rules, tested.** `firebase/database.rules.json` and tests of it on the Firebase emulator
-    (`firebase-tools` through `npx`, in docker), in CI's `lint.yml` or a job of its own. The join code's alphabet,
-    generation, and claiming transaction, as pure code with tests.
+3. **Done** (2026-12-01): **rooms and their rules, tested.** `firebase/database.rules.json`, and its tests
+    (`firebase/tests/rules.test.js`, node's test runner and `@firebase/rules-unit-testing`) on the Firebase emulator
+    under the `demo-ludoplus` project id: `.github/scripts/test_database_rules.sh`, in docker, and CI's `lint.yml` on a
+    change under `firebase/`. The join code's alphabet and generation (`JoinCode`, slice 1). The claim itself is a
+    transaction on `rooms/{code}/meta`, which the rules refuse once the code is taken (tested): `RelayNetplay` draws
+    another and tries again (slice 4). The test packages are pinned in `firebase/tests/package-lock.json`, outside the
+    monthly update for now.
 4. **The relay transport** (`netplay/RelayNetplay.kt`, play flavour): the seam over the database, presence as link
     events, inboxes read and removed, `goOffline` when the session closes. The anonymous uid survives a restart, so a
     dropped guest rejoins its room by code and token as it did over Nearby.
