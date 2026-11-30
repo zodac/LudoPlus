@@ -520,6 +520,8 @@ object SavedGameJson {
                     effect.swapped?.let { put("swapped", encodePawns(listOf(it))) }
                     effect.calledUp?.let { put("calledUp", it) }
                     if (effect.banked) put("banked", true)
+                    if (effect.nobodyToSwap) put("nobodyToSwap", true)
+                    if (effect.runRestarted) put("runRestarted", true)
                 })
             }
             put("finished", event.finished)
@@ -572,6 +574,8 @@ object SavedGameJson {
         swapped = decodePawnsIn(obj, "swapped").firstOrNull(),
         calledUp = obj.intOrNull("calledUp"),
         banked = obj.flag("banked"),
+        nobodyToSwap = obj.flag("nobodyToSwap"),
+        runRestarted = obj.flag("runRestarted"),
     )
 
     /** Pawns as (player, pawn) pairs. */

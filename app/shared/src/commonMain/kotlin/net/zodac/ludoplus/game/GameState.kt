@@ -378,7 +378,8 @@ data class Move(
  * What a [powerUp] did for the pawn that ended its move on it: [movedTo] is where it took the pawn (Swap), as
  * progress; [captures] and [brokenShields] what that landing did; [swapped] the opponent's pawn swapped with; and [calledUp]
  * the pawn brought out of the yard, or [banked] whether it was kept for a capture, with none in it. Each null or empty
- * where it did none.
+ * where it did none. [nobodyToSwap] is a Swap taken with no pawn to swap with; [runRestarted] a Roll Again taken after a roll-again
+ * roll earlier in the run than the one that took it, the run it starts afresh ([GameState.rollAgainRun]).
  */
 data class PowerUpEffect(
     val powerUp: PowerUp,
@@ -388,6 +389,8 @@ data class PowerUpEffect(
     val swapped: PawnRef? = null,
     val calledUp: Int? = null,
     val banked: Boolean = false,
+    val nobodyToSwap: Boolean = false,
+    val runRestarted: Boolean = false,
 )
 
 /** One pawn in a game: [player]'s pawn [pawn], both indices. */

@@ -234,6 +234,29 @@ class ChaosEngineTest {
         assertTrue(state.rollingAgain)
         assertEquals(RED, state.current)
         assertTrue(state.moved.rollsAgain)
+        assertEquals(PowerUpEffect(PowerUp.ROLL_AGAIN), state.effect)
+    }
+
+    @Test
+    fun `Roll Again starts a run of 6s afresh - so a third 6 in a row is moved - and says so only after a 6 before the one that took it`() {
+        // Two 6s rolled, the second onto the Roll Again.
+        val twoSixes = game(listOf(1, Y, Y, Y), powerUps = mapOf(13 to PowerUp.ROLL_AGAIN)).play(6).play(6)
+        assertEquals(PowerUpEffect(PowerUp.ROLL_AGAIN, runRestarted = true), twoSixes.effect)
+        assertEquals(0, twoSixes.rollAgainRun)
+        assertTrue(twoSixes.rollingAgain)
+        val third = LudoEngine.applyRoll(twoSixes, 6)
+        assertEquals(GameEvent.Rolled(RED, 6), third.lastEvent)
+        assertEquals(1, third.rollAgainRun)
+        // A first 6 onto it starts the run afresh too, but there was none before it to tell of.
+        val oneSix = game(listOf(7, Y, Y, Y), powerUps = mapOf(13 to PowerUp.ROLL_AGAIN)).play(6)
+        assertEquals(PowerUpEffect(PowerUp.ROLL_AGAIN), oneSix.effect)
+        assertEquals(0, oneSix.rollAgainRun)
+        // Without it, the third 6 passes the turn.
+        val plain = game(listOf(1, Y, Y, Y)).play(6).play(6)
+        assertEquals(GameEvent.RollAgainLimit(RED, 6), LudoEngine.applyRoll(plain, 6).lastEvent)
+        // With Endless Sixes, there's no count to start over.
+        val endless = game(listOf(1, Y, Y, Y), powerUps = mapOf(13 to PowerUp.ROLL_AGAIN), houseRules = setOf(HouseRule.ENDLESS_SIXES)).play(6).play(6)
+        assertEquals(PowerUpEffect(PowerUp.ROLL_AGAIN), endless.effect)
     }
 
     @Test
@@ -378,7 +401,7 @@ class ChaosEngineTest {
         assertEquals(2, landed.awaiting.moves.size)
         assertNull(LudoEngine.automaticMove(landed))
         val alone = LudoEngine.move(rolled(emptyYard()), 0)
-        assertEquals(PowerUpEffect(PowerUp.SWAP), alone.effect)
+        assertEquals(PowerUpEffect(PowerUp.SWAP, nobodyToSwap = true), alone.effect)
         assertEquals(GREEN to TurnPhase.AwaitingRoll, alone.current to alone.phase)
     }
 

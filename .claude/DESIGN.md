@@ -212,7 +212,9 @@ some kinds, gets them as its next comes. One works a move, at once: a pawn moved
     there (a capture, or another shield to bounce off), never further back than where it came from, and the shield breaks
     (`LudoEngine.land`, `Move.bouncedFrom`). Only a capture where it settles earns a roll. A shield goes as its pawn leaves
     the track, and doesn't stop a pawn leaving the yard (Guarded Starts), which has nowhere to bounce to.
-- **Roll Again**.
+- **Roll Again**: and the taker's run of 6s starts afresh, so the roll it earns is the first of a new one
+    (`GameState.rollAgainRun`; the maintainer, 2026-12-01). The log says so only where a 6 in that run came before the
+    roll that took it: "Alex took Roll Again, so their count of 6s in a row starts over." (`PowerUpEffect.runRestarted`).
 - **Call Up**: a pawn out of the yard, if one can come. With none in the yard it's banked (the maintainer, 2026-11-25), however
     many are: `PlayerState.callUps`, the pawn's owner's, on their yard. The next of their pawns captured is brought straight back
     out onto its start square, using one up (`PowerUps.recall`, in `LudoEngine.place`; `GameEvent.Moved.recalled`). It's a capture
@@ -229,7 +231,8 @@ The pawn lands on the Swap first, which takes it, and then its player picks (the
 saved, sent, logged, and played out on its own. The landing is a move like any other; it leaves the game awaiting a move
 still (`TurnPhase.AwaitingMove.swapping`), whose moves each go nowhere (`from` is `to`) and say whose pawn to swap with
 (`Move.swap`, `LudoEngine.swapMoves`), its own to keep its place (`GameEvent.Moved.keptPlace`, which isn't logged): so a tap
-come late on the pawn that landed is no pick. With nobody to swap with, nothing is asked. What the roll and the landing
+come late on the pawn that landed is no pick. With nobody to swap with, nothing is asked, and the log says so: "Alex took
+Swap, but there was no pawn to swap with." (`PowerUpEffect.nobodyToSwap`; the maintainer, 2026-12-01). What the roll and the landing
 earned is kept until the pick (`earned`); with two dice, so is the other die. The pick is never made for a person. The CPU
 weighs a landing by its best swap (`LudoEngine.swapsAfter`), then picks in its turn, as does one for a Nearby guest whose
 time is up. A person picks once the landing has played out: the pawns to swap with ringed, with the rest of the board faded

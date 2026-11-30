@@ -45,7 +45,8 @@ internal object PowerUps {
     /**
      * [state] with the power-up that [owner]'s pawn [pawn] has ended a move on taken, and what it did; as it is, and null,
      * with none there. The last of its kind is replaced at once ([restock]). One a move: a pawn a power-up moves onto another leaves it there. A Swap does nothing, taken so: it's
-     * only with nobody to swap with that nobody is asked ([LudoEngine.swapMoves]).
+     * only with nobody to swap with that nobody is asked ([LudoEngine.swapMoves]). A Roll Again starts the
+     * player's run of roll-again rolls afresh ([GameState.rollAgainRun]), so the roll it earns is the first of a new one.
      */
     fun take(state: GameState, owner: Int, pawn: Int): Pair<GameState, PowerUpEffect?> {
         val progress = state.players[owner].pawns[pawn]
@@ -57,9 +58,14 @@ internal object PowerUps {
             // The roller's: the one whose rolls are counted.
             PowerUp.DOUBLE -> taken.copy(players = taken.players.replace(state.current) { it.copy(doubledRolls = PowerUp.DOUBLED_ROLLS) }) to PowerUpEffect(powerUp)
             PowerUp.SHIELD -> taken.copy(players = taken.players.replace(owner) { it.copy(shielded = it.shielded + pawn) }) to PowerUpEffect(powerUp)
-            PowerUp.ROLL_AGAIN -> taken to PowerUpEffect(powerUp)
+            PowerUp.ROLL_AGAIN -> {
+                // The roll that took it is in the run too, where it's one of the roll-again rolls.
+                val landingRoll = (state.phase as? TurnPhase.AwaitingMove)?.roll
+                val rolledBefore = state.rollAgainRun - if (landingRoll in state.rules.rollAgainRolls) 1 else 0
+                taken.copy(rollAgainRun = 0) to PowerUpEffect(powerUp, runRestarted = rolledBefore > 0 && state.rules.rollAgainLimit != null)
+            }
             PowerUp.CALL_UP -> callUp(taken, owner)
-            PowerUp.SWAP -> taken to PowerUpEffect(powerUp)
+            PowerUp.SWAP -> taken to PowerUpEffect(powerUp, nobodyToSwap = true)
         }
         return restock(after) to effect
     }

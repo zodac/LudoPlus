@@ -65,7 +65,9 @@ import net.zodac.ludoplus.resources.game_event_pawn_of
 import net.zodac.ludoplus.resources.game_event_portal
 import net.zodac.ludoplus.resources.game_event_power_up
 import net.zodac.ludoplus.resources.game_event_recalled
+import net.zodac.ludoplus.resources.game_event_roll_again_sixes
 import net.zodac.ludoplus.resources.game_event_swap
+import net.zodac.ludoplus.resources.game_event_swap_nobody
 import net.zodac.ludoplus.resources.game_event_team_finished
 import net.zodac.ludoplus.resources.game_event_three_doubles
 import net.zodac.ludoplus.resources.game_event_vanished
@@ -349,6 +351,8 @@ private fun effectLine(game: StartedGame, event: GameEvent.Moved, effect: PowerU
         effect.powerUp == PowerUp.CALL_UP && calledUp != null -> stringResource(Res.string.game_event_call_up, name, pawnNamed(game, event.player, calledUp))
         effect.banked -> stringResource(Res.string.game_event_call_up_banked, name)
         swapped != null -> stringResource(Res.string.game_event_swap, name, pawnNamed(game, event.player, mover), pawnsNamed(game, listOf(swapped)))
+        effect.nobodyToSwap -> stringResource(Res.string.game_event_swap_nobody, name)
+        effect.runRestarted -> stringResource(Res.string.game_event_roll_again_sixes, name)
         else -> stringResource(Res.string.game_event_power_up, name, stringResource(effect.powerUp.title))
     }
     return if (effect.captures.isEmpty()) line else stringResource(Res.string.game_event_and, line, captureLine(game, event.player, effect.captures, by = calledUp ?: mover))

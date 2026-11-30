@@ -307,6 +307,8 @@ class BoardSemanticsTest : UiTest() {
             recalled(PawnRef(1, 0), PawnRef(1, 3)) to "Alex captured Gambit's Pawn 1 and Pawn 4 with Pawn 1. Gambit's Call Ups brought Pawn 1 and Pawn 4 straight back out.",
             moved(PowerUpEffect(PowerUp.CALL_UP)) to "Alex's Pawn 1 moved 2 tiles. Alex took Call Up.",
             moved(PowerUpEffect(PowerUp.SWAP)) to "Alex's Pawn 1 moved 2 tiles. Alex took Swap.",
+            moved(PowerUpEffect(PowerUp.SWAP, nobodyToSwap = true)) to "Alex's Pawn 1 moved 2 tiles. Alex took Swap, but there was no pawn to swap with.",
+            moved(PowerUpEffect(PowerUp.ROLL_AGAIN, runRestarted = true)) to "Alex's Pawn 1 moved 2 tiles. Alex took Roll Again, so their count of 6s in a row starts over.",
             moved(PowerUpEffect(PowerUp.SWAP, movedTo = 14, swapped = PawnRef(2, 0)), Move(0, 3, 3, swap = PawnRef(2, 0))) to "Alex swapped Pawn 1 with Sam's Pawn 1.",
             // As 1.1.0's games logged it: the landing and its swap in one.
             moved(PowerUpEffect(PowerUp.SWAP, movedTo = 14, swapped = PawnRef(2, 0)), Move(0, 1, 3, swap = PawnRef(2, 0))) to "Alex's Pawn 1 moved 2 tiles. Alex swapped Pawn 1 with Sam's Pawn 1.",
