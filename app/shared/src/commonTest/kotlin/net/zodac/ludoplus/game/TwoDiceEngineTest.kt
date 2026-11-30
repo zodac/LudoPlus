@@ -111,11 +111,23 @@ class TwoDiceEngineTest {
     }
 
     @Test
-    fun `with two dice each die is a choice - one pawn's move by one die left is made for the player - and a double's moves once`() {
+    fun `with two dice each pawn is a choice - one pawn's moves by both dice are made for the player - first die first - and a double's moves once`() {
         val rolled = game(listOf(10, Y, Y, Y)).roll(3, 5)
-        assertNull(LudoEngine.automaticMove(rolled), "the 3 or the 5 first")
+        assertEquals(Move(0, 10, 13, roll = 3), LudoEngine.automaticMove(rolled), "the one pawn out, by the first die")
         assertEquals(Move(0, 13, 18, roll = 5), LudoEngine.automaticMove(rolled.move(0, die = 3)))
+        assertEquals(Move(0, 10, 15, roll = 5), LudoEngine.automaticMove(game(listOf(10, Y, Y, Y)).roll(5, 3)))
         assertEquals(Move(0, 10, 13, roll = 3), LudoEngine.automaticMove(game(listOf(10, Y, Y, Y)).roll(3, 3)))
+        // The others home: still one pawn's.
+        assertEquals(Move(3, 10, 13, roll = 3), LudoEngine.automaticMove(game(listOf(HOME, HOME, HOME, 10)).roll(3, 5)))
+    }
+
+    @Test
+    fun `with two dice a second pawn - a 6 to bring one out - or the last pawn home by either die is the player's choice`() {
+        assertNull(LudoEngine.automaticMove(game(listOf(10, 20, Y, Y)).roll(3, 5)), "either pawn")
+        assertNull(LudoEngine.automaticMove(game(listOf(10, Y, Y, Y)).roll(6, 3)), "a pawn out, or the one out on")
+        assertNull(LudoEngine.automaticMove(game(listOf(HOME, HOME, HOME, HOME - 4)).roll(4, 1)), "home now, or not")
+        // Not the last pawn: it goes home by itself, the 4 first.
+        assertEquals(Move(0, HOME - 4, HOME, roll = 4), LudoEngine.automaticMove(game(listOf(HOME - 4, Y, Y, Y)).roll(4, 1)))
     }
 
     @Test

@@ -372,8 +372,8 @@ class BoardSemanticsTest : UiTest() {
     @Test
     fun `two dice - each named with its face - one picked for the next move - the prompt naming it - and the die left after a move`() = uiTest(TestScreen(411, 891)) {
         val new = GameState.new(GameMode.TWO_DICE, 4)
-        val rolled = LudoEngine.applyDice(new.copy(players = new.players.mapIndexed { i, p -> p.copy(pawns = if (i == 0) listOf(10, Y, Y, Y) else listOf(Y, Y, Y, Y)) }), listOf(3, 5))
-        var state = rolled
+        fun rolled(red: List<Int>) = LudoEngine.applyDice(new.copy(players = new.players.mapIndexed { i, p -> p.copy(pawns = if (i == 0) red else listOf(Y, Y, Y, Y)) }), listOf(3, 5))
+        var state = rolled(listOf(10, 20, Y, Y))
         val picks = mutableListOf<Move>()
         val game = { StartedGame(GameMode.TWO_DICE, players, state, first = 0) }
         showcase.show {
@@ -388,16 +388,19 @@ class BoardSemanticsTest : UiTest() {
         val prompt = compose.onNodeWithContentDescription("Alex rolled 3 and 5. Pick a pawn to move 5.")
         // TalkBack is offered each die's move; the board, the picked die's.
         assertEquals(
-            listOf("Move Red pawn 1 3 tiles", "Move Red pawn 1 5 tiles"),
+            listOf("Move Red pawn 1 3 tiles", "Move Red pawn 2 3 tiles", "Move Red pawn 1 5 tiles", "Move Red pawn 2 5 tiles"),
             prompt.fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label },
         )
         compose.onNodeWithContentDescription("Tile 11, Red pawn 1, 46 tiles from home").assert(onClickLabel("Move Red pawn 1 5 tiles"))
             .performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(listOf(Move(0, 10, 15, roll = 5)), picks)
 
-        state = LudoEngine.move(rolled, picks.single())
+        // One pawn out: its moves by both dice make themselves, so none is asked for.
+        state = rolled(listOf(10, Y, Y, Y))
         show(state)
-        // One pawn and one die left: the move makes itself, so none is asked for.
+        compose.onNodeWithContentDescription("Alex rolled 3 and 5.").assertExists()
+        state = LudoEngine.move(state, Move(0, 10, 15, roll = 5))
+        show(state)
         compose.onNodeWithContentDescription("Alex has 3 left.").assertExists()
         compose.onNodeWithContentDescription("Second die showing 5, moved").assertExists()
         compose.onNodeWithContentDescription("First die showing 3").assertExists()

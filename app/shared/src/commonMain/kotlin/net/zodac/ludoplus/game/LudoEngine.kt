@@ -132,15 +132,25 @@ object LudoEngine {
      * one owner's pawns from one square by one die are one choice; whose to swap with never is. Null with more than one choice, and when the one
      * brings a pawn out of the yard with none of its owner's on the board, or brings its owner's last pawn home: the
      * player makes those. A pawn coming out free ([pityMoves]) always comes by itself.
+     *
+     * With two dice and every choice one pawn's (its owner's only one able to move), which die it moves by first is no
+     * choice either: it moves by the first die with a move ([sameMoverFirst]), then by the other as a choice of its own.
      */
     fun automaticMove(state: GameState): Move? {
         val phase = state.phase as? TurnPhase.AwaitingMove ?: return null
-        val move = phase.moves.distinctBy { listOf(it.ownerIn(state), it.from, it.roll, it.swap) }.singleOrNull() ?: return null
+        val choices = phase.moves.distinctBy { listOf(it.ownerIn(state), it.from, it.roll, it.swap) }
+        val move = choices.singleOrNull() ?: sameMoverFirst(state, choices) ?: return null
         if (move.free) return move
         val pawns = state.players[move.ownerIn(state)].pawns
         if (move.from == PawnPosition.YARD_PROGRESS && pawns.none { it.isOnBoard(state) }) return null
-        if (move.to == state.board.homeProgress && pawns.count { it != state.board.homeProgress } == 1) return null
+        if (choices.any { it.to == state.board.homeProgress } && pawns.count { it != state.board.homeProgress } == 1) return null
         return move
+    }
+
+    /** The first of [choices] where they're all one pawn's moves (one owner's, from one square, no swap) by each die; else null. */
+    private fun sameMoverFirst(state: GameState, choices: List<Move>): Move? {
+        val first = choices.firstOrNull() ?: return null
+        return first.takeIf { choices.all { it.swap == null && it.ownerIn(state) == first.ownerIn(state) && it.from == first.from } }
     }
 
     /** Every move for [roll], captures compulsory or not ([legalMoves]): a capture is only where the pawn ends up. */
