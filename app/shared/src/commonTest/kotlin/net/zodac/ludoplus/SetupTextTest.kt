@@ -32,10 +32,10 @@ import net.zodac.ludoplus.data.records.InMemoryGameResultDao
 import net.zodac.ludoplus.model.HouseRule
 import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.model.TeamMode
-import net.zodac.ludoplus.netplay.LocalNearby
+import net.zodac.ludoplus.netplay.InMemoryRelay
+import net.zodac.ludoplus.netplay.LocalNetplay
 import net.zodac.ludoplus.platform.LocalPlatformServices
 import net.zodac.ludoplus.platform.SilentPlatformServices
-import net.zodac.ludoplus.ui.game.FakeNearby
 import net.zodac.ludoplus.ui.game.GameViewModel
 import net.zodac.ludoplus.ui.setup.GameSetupScreen
 import net.zodac.ludoplus.ui.theme.LudoPlusTheme
@@ -86,9 +86,9 @@ class SetupTextTest : UiTest() {
     }
 
     @Test
-    fun `a narrower phone with Nearby - the difficulties still in full beside the wider Nearby chip`() = uiTest(TestScreen(380, 891)) {
+    fun `a narrower phone with online play - the difficulties still in full beside the wider Online chip`() = uiTest(TestScreen(380, 891)) {
         showcase.show {
-            CompositionLocalProvider(LocalPlatformServices provides SilentPlatformServices, LocalNearby provides FakeNearby()) {
+            CompositionLocalProvider(LocalPlatformServices provides SilentPlatformServices, LocalNetplay provides InMemoryRelay().phone("sam")) {
                 LudoPlusTheme { GameSetupScreen(viewModel = gameViewModel(), onStartGame = {}, onBack = {}) }
             }
         }

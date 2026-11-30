@@ -4,8 +4,8 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import net.zodac.ludoplus.ads.AdMobAds
 import net.zodac.ludoplus.ads.Ads
-import net.zodac.ludoplus.netplay.Nearby
-import net.zodac.ludoplus.netplay.NearbyConnections
+import net.zodac.ludoplus.netplay.NoNetplay
+import net.zodac.ludoplus.netplay.Netplay
 import net.zodac.ludoplus.online.GameServices
 import net.zodac.ludoplus.online.PlayGamesServices
 import net.zodac.ludoplus.platform.ProgressFiles
@@ -27,7 +27,8 @@ internal object Distribution {
 
     fun ads(activity: ComponentActivity): Ads = AdMobAds.attach(activity)
 
-    fun nearby(activity: ComponentActivity): Nearby = NearbyConnections.attach(activity)
+    /** None yet: online play's relay comes in Phase 13, slice 4 (.claude/NETPLAY.md). */
+    fun netplay(activity: ComponentActivity): Netplay = NoNetplay
 
     /** None: a file's progress could otherwise reach Play Games' achievements and leaderboards. */
     fun progressFiles(activity: ComponentActivity): ProgressFiles? = null

@@ -64,7 +64,7 @@ sealed interface NetMessage {
 
 /** Why a guest wasn't given a seat. */
 enum class RefusedReason(val id: String) {
-    /** No Nearby seat is open. */
+    /** No Online seat is open. */
     FULL("full"),
 
     /** The game has started without this guest, or (for a guest coming back) its seat isn't at this host's table. */
@@ -83,12 +83,12 @@ enum class SeatKind(val id: String) {
     CPU("cpu"),
 
     /** A guest's phone: open while [LobbySeat.name] is null. */
-    NEARBY("nearby"),
+    ONLINE("online"),
 }
 
-/** One seat at the table, in seat order: [name] is null for an open [SeatKind.NEARBY] seat. */
+/** One seat at the table, in seat order: [name] is null for an open [SeatKind.ONLINE] seat. */
 data class LobbySeat(val kind: SeatKind, val name: String?, val colour: PlayerColour) {
-    val open: Boolean get() = kind == SeatKind.NEARBY && name == null
+    val open: Boolean get() = kind == SeatKind.ONLINE && name == null
 }
 
 /**

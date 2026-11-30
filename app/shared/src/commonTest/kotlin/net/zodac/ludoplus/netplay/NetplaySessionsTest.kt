@@ -9,7 +9,9 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import net.zodac.ludoplus.game.PawnRef
 import net.zodac.ludoplus.data.game.SavedGameJson
@@ -23,9 +25,9 @@ import net.zodac.ludoplus.ui.game.StartedGame
 
 private val TABLE = listOf(
     LobbySeat(SeatKind.HOST, "Sam", PlayerColour.RED),
-    LobbySeat(SeatKind.NEARBY, null, PlayerColour.GREEN),
+    LobbySeat(SeatKind.ONLINE, null, PlayerColour.GREEN),
     LobbySeat(SeatKind.CPU, "Ada", PlayerColour.YELLOW),
-    LobbySeat(SeatKind.NEARBY, null, PlayerColour.BLUE),
+    LobbySeat(SeatKind.ONLINE, null, PlayerColour.BLUE),
 )
 
 private val GAME = StartedGame(
@@ -40,7 +42,7 @@ private val GAME = StartedGame(
     first = 1,
 )
 
-/** The netplay protocol and its two sessions, over no radio: what each side sends, and what it makes of the other's. */
+/** The netplay protocol and its two sessions, over no network, then over the relay ([InMemoryRelay]): what each side sends, and what it makes of the other's. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NetplaySessionsTest {
 
@@ -85,8 +87,8 @@ class NetplaySessionsTest {
         assertEquals(NetMessage.Welcome(1, "t1"), host.sentTo("jo").first())
         assertEquals(NetMessage.Welcome(3, "t2"), host.sentTo("alex").first())
         // Yellow is Ada's, red Sam's: each guest keeps its seat's colour.
-        assertEquals(LobbySeat(SeatKind.NEARBY, "Jo", PlayerColour.GREEN), host.session.seats.value[1])
-        assertEquals(LobbySeat(SeatKind.NEARBY, "Alex", PlayerColour.BLUE), host.session.seats.value[3])
+        assertEquals(LobbySeat(SeatKind.ONLINE, "Jo", PlayerColour.GREEN), host.session.seats.value[1])
+        assertEquals(LobbySeat(SeatKind.ONLINE, "Alex", PlayerColour.BLUE), host.session.seats.value[3])
         assertEquals(NetMessage.Lobby(host.session.seats.value), host.sentTo("jo").last())
         assertTrue(host.session.full)
         assertEquals(setOf(1, 3), host.session.guestSeats)
@@ -331,5 +333,95 @@ class NetplaySessionsTest {
         assertEquals(2, refusals)
         guest.handle(NetMessage.Game(2, SavedGameJson.encode(GAME)))
         assertEquals(GuestState.Playing(1, GAME), guest.state.value)
+    }
+
+    /** A host's and a guest's sessions over the relay, each phone's link as the app makes it: the guest joins by the room's code. */
+    private class OverRelay(relay: InMemoryRelay, seats: List<LobbySeat> = TABLE.take(2)) {
+        val host: HostSession = HostSession(seats) { endpoint, message -> hosting.send(endpoint, NetCodec.encode(message)) }
+        val hosting: Hosting = relay.phone("sam").host("Sam") { event ->
+            when (event) {
+                is LinkEvent.Connected -> host.connected(event.endpoint)
+                is LinkEvent.Received -> host.received(event.endpoint, event.bytes)
+                is LinkEvent.Disconnected -> host.disconnected(event.endpoint)
+            }
+        }
+
+        val code = checkNotNull(hosting.code.value)
+
+        lateinit var joining: Joining
+        val guest = GuestSession { joining.send(NetCodec.encode(it)) }
+
+        /** Joins the room by its code: hello once the link is up. */
+        fun join(relay: InMemoryRelay, code: String = this.code) {
+            joining = relay.phone("jo").join(code, "Jo") { event ->
+                when (event) {
+                    is LinkEvent.Connected -> if (guest.state.value is GuestState.Reconnecting) guest.rejoin() else guest.hello("Jo", PlayerColour.GREEN)
+                    is LinkEvent.Received -> guest.received(event.bytes)
+                    is LinkEvent.Disconnected -> guest.lost()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `over the relay - a guest joins a room by its code - is seated - and plays the game its host sends`() = runTest {
+        val relay = InMemoryRelay(dispatcher = StandardTestDispatcher(testScheduler))
+        val phones = OverRelay(relay)
+        assertTrue(JoinCode.isValid(phones.code))
+        assertEquals(setOf(phones.code), relay.codes)
+        phones.join(relay)
+        runCurrent()
+        assertEquals(GuestState.Seated(1, phones.host.seats.value), phones.guest.state.value)
+        assertEquals("Jo", phones.host.seats.value[1].name)
+
+        assertTrue(phones.host.start())
+        val actions = mutableListOf<GuestAction>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { phones.host.actions.toList(actions) }
+        phones.host.gameChanged(GAME.copy(state = GAME.state.copy(current = 1)))
+        runCurrent()
+        assertIs<GuestState.Playing>(phones.guest.state.value)
+        phones.guest.roll()
+        runCurrent()
+        assertEquals(listOf<GuestAction>(GuestAction.Roll(1)), actions)
+    }
+
+    @Test
+    fun `over the relay - a guest whose link drops is away - and joins the room again to its seat`() = runTest {
+        val relay = InMemoryRelay(dispatcher = StandardTestDispatcher(testScheduler))
+        val phones = OverRelay(relay)
+        phones.join(relay)
+        runCurrent()
+        assertTrue(phones.host.start())
+        phones.host.gameChanged(GAME)
+        runCurrent()
+
+        relay.drop("jo")
+        runCurrent()
+        assertEquals(setOf(1), phones.host.away.value)
+        assertIs<GuestState.Reconnecting>(phones.guest.state.value)
+
+        phones.join(relay)
+        runCurrent()
+        assertEquals(emptySet(), phones.host.away.value)
+        assertEquals(GuestState.Playing(1, GAME), phones.guest.state.value)
+    }
+
+    @Test
+    fun `over the relay - a code with no room is lost - and a room closed ends its guests' link`() = runTest {
+        val relay = InMemoryRelay(dispatcher = StandardTestDispatcher(testScheduler))
+        val phones = OverRelay(relay)
+        phones.join(relay, code = "ZZZZZZ")
+        runCurrent()
+        assertEquals(GuestState.Lost, phones.guest.state.value)
+
+        val again = OverRelay(relay)
+        again.join(relay)
+        runCurrent()
+        assertIs<GuestState.Seated>(again.guest.state.value)
+        again.host.end()
+        again.hosting.close()
+        runCurrent()
+        assertEquals(GuestState.Ended, again.guest.state.value)
+        assertFalse(again.code in relay.codes)
     }
 }

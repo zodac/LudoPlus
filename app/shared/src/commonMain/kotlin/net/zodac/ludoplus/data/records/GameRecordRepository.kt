@@ -46,7 +46,7 @@ class GameRecordRepository(
     /**
      * Records the finished [game]'s people at this phone, in one write: each one's place (their team's, in a team game),
      * finish time, turns, captures, times captured, pawns home, and squares, with the game's mode, length, and
-     * [endedAtEpochMillis]. The computer's players and a Nearby game's other phones' players aren't recorded, and a game
+     * [endedAtEpochMillis]. The computer's players and an online game's other phones' players aren't recorded, and a game
      * with no person in it writes nothing. On a guest's phone ([StartedGame.guestSeat]) only its own seat is, as the
      * device's own: elsewhere that's seat 0.
      */

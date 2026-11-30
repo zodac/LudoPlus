@@ -16,19 +16,19 @@ import net.zodac.ludoplus.netplay.HostSession
 import net.zodac.ludoplus.netplay.Hosting
 import net.zodac.ludoplus.netplay.LinkEvent
 import net.zodac.ludoplus.netplay.LobbySeat
-import net.zodac.ludoplus.netplay.Nearby
 import net.zodac.ludoplus.netplay.NetCodec
+import net.zodac.ludoplus.netplay.Netplay
 import net.zodac.ludoplus.netplay.SeatKind
 import net.zodac.ludoplus.ui.game.GameViewModel.Companion.GUEST_TURN_MILLIS
 import net.zodac.ludoplus.ui.game.GameViewModel.Companion.TURN_WARNING_MILLIS
 
 /**
- * This phone hosting a Nearby game ([GameViewModel]'s; `.claude/NETPLAY.md`): the lobby, the guests' rolls and moves, a
+ * This phone hosting an online game ([GameViewModel]'s; `.claude/NETPLAY.md`): the lobby, the guests' rolls and moves, a
  * guest's turn timed, and the seats whose phone is away. The game itself is the [table]'s.
  */
-internal class NearbyHosting(private val table: Table) {
+internal class NetHosting(private val table: Table) {
 
-    /** The game this phone hosts, as [NearbyHosting] plays a guest's part in it. */
+    /** The game this phone hosts, as [NetHosting] plays a guest's part in it. */
     interface Table {
         val scope: CoroutineScope
 
@@ -60,7 +60,7 @@ internal class NearbyHosting(private val table: Table) {
 
     private val _awaySeats = MutableStateFlow<Set<Int>>(emptySet())
 
-    /** The Nearby seats whose phone has dropped out of the game this phone hosts: the CPU plays them until they're back. */
+    /** The Online seats whose phone has dropped out of the game this phone hosts: the CPU plays them until they're back. */
     val awaySeats: StateFlow<Set<Int>> = _awaySeats.asStateFlow()
 
     /** The seat whose guest let its turn run out ([GUEST_TURN_MILLIS]): the CPU plays the rest of that turn for it. */
@@ -73,28 +73,33 @@ internal class NearbyHosting(private val table: Table) {
     /** The lobby's table while this phone hosts, or null while it doesn't. */
     val lobby: StateFlow<List<LobbySeat>?> = _lobby.asStateFlow()
 
+    private val _code = MutableStateFlow<String?>(null)
+
+    /** The room's join code while this phone hosts, once it has one; null otherwise. */
+    val code: StateFlow<String?> = _code.asStateFlow()
+
     /** Whether this phone is hosting: from [open] until [close]. */
     val isOpen: Boolean get() = session != null
 
     private val started: HostSession? get() = session?.takeIf { it.started }
 
     /**
-     * Makes this phone findable over [nearby] as [hostName]'s game, with [players] at the table: each Nearby seat open
-     * until a guest takes it ([lobby]). Until [start] or [close].
+     * Opens a room over [netplay] for [hostName]'s game, with [players] at the table: each Online seat open until a guest
+     * takes it ([lobby]), by the room's [code]. Until [close].
      */
-    fun open(nearby: Nearby, hostName: String, players: List<PlayerConfig>) {
+    fun open(netplay: Netplay, hostName: String, players: List<PlayerConfig>) {
         if (session != null) return
         val seats = players.map { player ->
             val kind = when (player.type) {
                 PlayerType.HUMAN -> SeatKind.HOST
                 PlayerType.AI -> SeatKind.CPU
-                PlayerType.NEARBY -> SeatKind.NEARBY
+                PlayerType.ONLINE -> SeatKind.ONLINE
             }
-            LobbySeat(kind, player.name.takeUnless { kind == SeatKind.NEARBY }, player.colour)
+            LobbySeat(kind, player.name.takeUnless { kind == SeatKind.ONLINE }, player.colour)
         }
         lateinit var hosting: Hosting
         val opened = HostSession(seats) { endpoint, message -> hosting.send(endpoint, NetCodec.encode(message)) }
-        hosting = nearby.host(hostName) { event ->
+        hosting = netplay.host(hostName) { event ->
             when (event) {
                 is LinkEvent.Connected -> opened.connected(event.endpoint)
                 is LinkEvent.Received -> opened.received(event.endpoint, event.bytes)
@@ -104,21 +109,15 @@ internal class NearbyHosting(private val table: Table) {
         session = opened
         link = hosting
         table.scope.launch { opened.seats.collect { _lobby.value = it } }
-        table.scope.launch {
-            opened.away.collect { away ->
-                _awaySeats.value = away
-                // Findable again while a guest's seat waits for it.
-                if (opened.started) hosting.setFindable(away.isNotEmpty())
-            }
-        }
+        table.scope.launch { opened.away.collect { _awaySeats.value = it } }
+        table.scope.launch { hosting.code.collect { _code.value = it } }
         guestActions = table.scope.launch { opened.actions.collect(::onGuestAction) }
     }
 
-    /** Starts the lobby's game, once every Nearby seat is taken: its seats, or null otherwise. */
+    /** Starts the lobby's game, once every Online seat is taken: its seats, or null otherwise. */
     fun start(): List<LobbySeat>? {
         val opened = session ?: return null
         if (!opened.start()) return null
-        link?.setFindable(false)
         return opened.seats.value
     }
 
@@ -142,11 +141,11 @@ internal class NearbyHosting(private val table: Table) {
         timeGuestTurn(game)
     }
 
-    /** Whether the computer plays the current player's turn for its guest: a Nearby seat whose phone is away, or whose turn has run out. */
+    /** Whether the computer plays the current player's turn for its guest: an Online seat whose phone is away, or whose turn has run out. */
     fun computerPlaysFor(game: StartedGame): Boolean {
         val seat = game.state.current
         val opened = started ?: return false
-        return game.players[seat].type == PlayerType.NEARBY && (seat in opened.away.value || seat == timedOutSeat)
+        return game.players[seat].type == PlayerType.ONLINE && (seat in opened.away.value || seat == timedOutSeat)
     }
 
     /** Stops hosting: every guest is told the session is over. */
@@ -158,6 +157,7 @@ internal class NearbyHosting(private val table: Table) {
         session = null
         link = null
         _lobby.value = null
+        _code.value = null
         _awaySeats.value = emptySet()
     }
 
@@ -166,7 +166,7 @@ internal class NearbyHosting(private val table: Table) {
      * [TURN_WARNING_MILLIS] before the end: one it doesn't make by then, the CPU makes, and the rest of the turn with it.
      */
     private fun timeGuestTurn(game: StartedGame) {
-        val waiting = !game.state.isFinished && game.players[game.state.current].type == PlayerType.NEARBY && !computerPlaysFor(game)
+        val waiting = !game.state.isFinished && game.players[game.state.current].type == PlayerType.ONLINE && !computerPlaysFor(game)
         if (waiting && guestTurn?.isActive == true && guestTurnState == game.state) return
         guestTurn?.cancel()
         guestTurn = null
@@ -190,7 +190,7 @@ internal class NearbyHosting(private val table: Table) {
      */
     private fun onGuestAction(action: GuestAction) {
         val game = table.game ?: return
-        if (game.players.getOrNull(action.seat)?.type != PlayerType.NEARBY) return
+        if (game.players.getOrNull(action.seat)?.type != PlayerType.ONLINE) return
         val theirTurn = game.state.current == action.seat
         when (action) {
             is GuestAction.Left -> {

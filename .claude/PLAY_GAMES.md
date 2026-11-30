@@ -73,7 +73,7 @@ app/android/src/play/.../online/  PlayGamesServices, PlayGamesIds, PlayGamesAchi
     finish (`OnlineSync.signInSynced`).
 - **The gamer name appears only on the Settings card** and never touches seat 1's name. Sanitised, ellipsised, up to
     two lines.
-- **Seat 1 reports to the signed-in account**, whatever name it holds (on a Nearby guest's phone, its own
+- **Seat 1 reports to the signed-in account**, whatever name it holds (on an online guest's phone, its own
     seat); the other seats never do.
 - **Choosing the account** is Play's: its default, or long-press the icon > Choose profile. No in-app picker.
 - **Accounts are kept apart.** `synced_account` (salted hash) is the last account to sync. That account, or the first

@@ -36,19 +36,17 @@ class PlayFlavourTest {
     }
 
     @Test
-    fun `Wi-Fi, Bluetooth, and location are optional - netplay's permissions don't keep the app from devices without them`() {
+    fun `netplay asks for no radio or location permission - and the app requires no hardware feature`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val features = mutableMapOf<String, String?>()
+        val permissions = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
+        val radios = listOf("BLUETOOTH", "WIFI", "LOCATION", "NEARBY")
+        assertEquals(emptyList<String>(), permissions.filter { permission -> radios.any { it in permission } })
+        val features = mutableListOf<String>()
         val parser = context.assets.openXmlResourceParser("AndroidManifest.xml")
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
-            if (parser.eventType == XmlPullParser.START_TAG && parser.name == "uses-feature") {
-                features[parser.getAttributeValue(ANDROID_NS, "name")] = parser.getAttributeValue(ANDROID_NS, "required")
-            }
+            if (parser.eventType == XmlPullParser.START_TAG && parser.name == "uses-feature") features += parser.getAttributeValue(ANDROID_NS, "name")
         }
-        assertEquals(
-            mapOf("android.hardware.wifi" to "false", "android.hardware.bluetooth" to "false", "android.hardware.location" to "false"),
-            features,
-        )
+        assertEquals(emptyList<String>(), features)
     }
 
     @Test

@@ -51,9 +51,9 @@ import net.zodac.ludoplus.data.settings.AnimationLevel
 import net.zodac.ludoplus.navigation.AchievementScrollRequest
 import net.zodac.ludoplus.navigation.AchievementScrollRequests
 import net.zodac.ludoplus.navigation.LudoPlusNavHost
-import net.zodac.ludoplus.netplay.LocalNearby
-import net.zodac.ludoplus.netplay.Nearby
-import net.zodac.ludoplus.netplay.NoNearby
+import net.zodac.ludoplus.netplay.LocalNetplay
+import net.zodac.ludoplus.netplay.NoNetplay
+import net.zodac.ludoplus.netplay.Netplay
 import net.zodac.ludoplus.navigation.Screen
 import net.zodac.ludoplus.navigation.StyleScrollRequest
 import net.zodac.ludoplus.navigation.StyleScrollRequests
@@ -113,7 +113,7 @@ fun LudoPlusApp(
     /** The platform's ad network, where it has one: the banner at the foot of the screen. */
     ads: Ads = NoAds,
     /** The platform's way of playing with phones in the same room, where it has one. */
-    nearby: Nearby = NoNearby,
+    netplay: Netplay = NoNetplay,
     /** What freezes the window's infinite animations, where it's the policy its recomposer runs under. */
     screenIdle: ScreenIdle = remember { ScreenIdle() },
 ) {
@@ -201,7 +201,7 @@ fun LudoPlusApp(
         LocalGameServices provides gameServices,
         LocalStore provides store,
         LocalAds provides ads,
-        LocalNearby provides nearby,
+        LocalNetplay provides netplay,
         LocalOnlineSyncStatus provides onlineSync.status,
         LocalDriftState provides driftState,
         LocalScreenIdle provides screenIdle,

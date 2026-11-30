@@ -283,7 +283,7 @@ fun GameScreen(viewModel: GameViewModel, onBackToMenu: () -> Unit, onNewGame: ()
 }
 
 /**
- * How a Nearby game's link stands, where it isn't as it should be: on a guest's phone, the host's phone lost (for now or
+ * How an online game's link stands, where it isn't as it should be: on a guest's phone, the host's phone lost (for now or
  * for good) or the game ended by the host; on the host's, the guests' phones that dropped out. Null otherwise.
  */
 @Composable
@@ -568,7 +568,7 @@ private val PORTRAIT_GAP = 12.dp
 // M3's button is a 40dp pill.
 private val NEXT_CORNER = 20.dp
 
-/** A Nearby game's [notice] over the players: TalkBack hears it as it comes and as it changes (a polite live region). */
+/** An online game's [notice] over the players: TalkBack hears it as it comes and as it changes (a polite live region). */
 @Composable
 private fun NetplayNotice(notice: String) {
     Text(

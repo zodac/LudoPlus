@@ -52,7 +52,7 @@ class SavedGameJsonTest {
     )
 
     @Test
-    fun `an ended game - a Nearby host's last word - comes back ended - every player placed - its last ones as they stood`() {
+    fun `an ended game - an online host's last word - comes back ended - every player placed - its last ones as they stood`() {
         val random = Random(9)
         var state = GameState.new(GameMode.CLASSIC, 4, first = 1).let { it.copy(rules = it.rules.copy(stopAtFirstWinner = true)) }
         while (!state.isFinished) {
@@ -533,7 +533,7 @@ class SavedGameJsonLogTest {
     }
 
     @Test
-    fun `a game's move log comes back as it was saved - and a Nearby message leaves it out`() {
+    fun `a game's move log comes back as it was saved - and a netplay message leaves it out`() {
         val game = played()
         assertTrue(game.log.size > 10)
         assertEquals(game, SavedGameJson.decode(SavedGameJson.encode(game)))

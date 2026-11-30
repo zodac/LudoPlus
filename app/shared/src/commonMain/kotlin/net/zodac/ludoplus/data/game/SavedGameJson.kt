@@ -68,7 +68,7 @@ object SavedGameJson {
     /** The format written. One from a newer app, with a higher version, isn't read. */
     const val VERSION = 2
 
-    /** [game] as JSON, with its move log unless [withLog] is false (a Nearby message, kept small). */
+    /** [game] as JSON, with its move log unless [withLog] is false (a netplay message, kept small). */
     fun encode(game: StartedGame, withLog: Boolean = true): String = buildJsonObject {
         put("version", VERSION)
         put("mode", game.mode.id)
@@ -98,7 +98,7 @@ object SavedGameJson {
             put("rollForPartners", game.state.rules.rollForPartners)
         }
         put("state", encodeState(game.state))
-        // Every move so far, first first; absent for none, and in a Nearby message.
+        // Every move so far, first first; absent for none, and in a netplay message.
         if (withLog && game.log.isNotEmpty()) put("log", JsonArray(game.log.map(::encodeLogEntry)))
     }.toJson()
 
@@ -204,14 +204,14 @@ object SavedGameJson {
         put("finishingOrder", jsonInts(state.finishingOrder))
         // Sudden death's count of rounds, and the players with no pawn left; absent where the rules have neither.
         if (state.rules.suddenDeath) put("roundsPlayed", state.roundsPlayed)
-        // The turns since sudden death's second stage, the squares the Cataclysm has taken, and those it has just taken (for a Nearby guest to see them go).
+        // The turns since sudden death's second stage, the squares the Cataclysm has taken, and those it has just taken (for an online guest to see them go).
         if (state.lostSquares.isNotEmpty()) put("lostSquares", jsonInts(state.lostSquares.sorted()))
         if (state.justLost.isNotEmpty()) put("justLost", jsonInts(state.justLost))
         if (state.suddenDeathTurns > 0) put("suddenDeathTurns", state.suddenDeathTurns)
         // The round sudden death came in: absent before it has, or where a game saved before it was kept.
         state.overtimeRound?.let { put("overtimeRound", it) }
         if (state.knockedOut.isNotEmpty()) put("knockedOut", jsonInts(state.knockedOut))
-        // Over: never saved, but a Nearby host sends its guests the game's end (`.claude/NETPLAY.md`).
+        // Over: never saved, but an online host sends its guests the game's end (`.claude/NETPLAY.md`).
         if (state.isFinished) put("finished", true)
         // The portals open, each pair by its name and its first square; absent where the rules have none.
         if (state.rules.portals) {
@@ -225,7 +225,7 @@ object SavedGameJson {
         }
         // The squares claimed, as (square, player) pairs.
         if (state.claimed.isNotEmpty()) put("claimed", JsonArray(state.claimed.entries.sortedBy { it.key }.map { (square, player) -> jsonInts(listOf(square, player)) }))
-        // The ghosts, and the move one has just made, for a Nearby guest to see it made.
+        // The ghosts, and the move one has just made, for an online guest to see it made.
         if (state.rules.ghosts) {
             put("ghosts", jsonInts(state.ghosts))
             put("turnsSinceGhost", state.turnsSinceGhost)

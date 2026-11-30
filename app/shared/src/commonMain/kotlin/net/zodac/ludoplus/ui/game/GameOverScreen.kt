@@ -104,7 +104,7 @@ private const val CELEBRATION_MILLIS = 3300
  * [onCelebrated] is called as it starts.
  *
  * The ways on are [onReviewBoard] (back to the finished board), [onBackToMenu], and [onPlayAgain] (a new game with the
- * same players). A guest's phone in a Nearby game has no [onPlayAgain]: with [hostPlaysAgain], a line says the host's
+ * same players). A guest's phone in an online game has no [onPlayAgain]: with [hostPlaysAgain], a line says the host's
  * Play Again starts the next game there.
  *
  * The [tutorial]'s shows the winner alone, without the game's figures, then a line that it's done, and two ways on:

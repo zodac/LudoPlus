@@ -34,12 +34,12 @@ sealed interface GuestAction {
 }
 
 /**
- * The host's side of a Nearby session, as a state machine: the lobby filling its [SeatKind.NEARBY] seats from guests'
+ * The host's side of an online session, as a state machine: the lobby filling its [SeatKind.ONLINE] seats from guests'
  * [NetMessage.Hello]s, then, once [start]ed, each guest's actions passed on ([actions]) and each new state of the game
  * sent to every guest ([gameChanged]). A guest whose link drops in the game is [away] until it comes back with its
  * [NetMessage.Welcome]'s token, at any time before the game ends, to the seat it had. [send] hands a message to the
- * transport for one guest, by its endpoint id; [newToken] makes each seat's token. No radio here: the transport calls
- * [connected], [received], and [disconnected]. Main thread only.
+ * transport for one guest, by its id; [newToken] makes each seat's token. No network here: the transport ([Netplay])
+ * calls [connected], [received], and [disconnected]. Main thread only.
  */
 class HostSession(
     seats: List<LobbySeat>,
@@ -52,7 +52,7 @@ class HostSession(
     /** The table as it stands: every seat, a guest's named once taken. */
     val seats: StateFlow<List<LobbySeat>> = mutableSeats.asStateFlow()
 
-    /** Each guest's seat, by endpoint id: a guest is here from its [NetMessage.Welcome] until it leaves. */
+    /** Each guest's seat, by its id: a guest is here from its [NetMessage.Welcome] until it leaves. */
     private val guests = LinkedHashMap<String, Int>()
 
     /** Each taken seat's token, by seat: forgotten as its guest leaves for good. */
@@ -77,7 +77,7 @@ class HostSession(
 
     private var gameNumber = 0
 
-    /** Whether every Nearby seat has a guest in it: the host can start only then. */
+    /** Whether every Online seat has a guest in it: the host can start only then. */
     val full: Boolean get() = mutableSeats.value.none { it.open }
 
     /** The seats a guest is playing, while they're connected. */
@@ -111,7 +111,7 @@ class HostSession(
         }
         val refusal = when {
             hello.protocol != PROTOCOL_VERSION -> RefusedReason.VERSION
-            // Coming back to a seat this host never gave: another host's guest, looking for a host of the same name.
+            // Coming back to a seat this host never gave: the room's an older one's, or the seat was given up.
             started || hello.token != null -> RefusedReason.STARTED
             endpoint in guests -> null
             mutableSeats.value.none { it.open } -> RefusedReason.FULL
@@ -180,7 +180,7 @@ class HostSession(
         broadcast(NetMessage.Lobby(mutableSeats.value))
     }
 
-    /** Starts the game, once every Nearby seat is [full]: false otherwise, and nothing changes. */
+    /** Starts the game, once every Online seat is [full]: false otherwise, and nothing changes. */
     fun start(): Boolean {
         if (!full) return false
         started = true
@@ -244,11 +244,11 @@ sealed interface GuestState {
 }
 
 /**
- * A guest's side of a Nearby session, as a state machine: its [NetMessage.Hello], then the host's answers ([state]), and
+ * A guest's side of an online session, as a state machine: its [NetMessage.Hello], then the host's answers ([state]), and
  * its player's roll and move sent while it's their turn. A link [lost] in a game under way is [GuestState.Reconnecting]
- * until a new one [rejoin]s or it [giveUp]; a host that won't have it back (another of the same name) calls
- * [onRejoinRefused], to try the next, and it stays reconnecting. [send] hands a message to the transport for the host,
- * over the link of the moment. No radio here: the transport calls [received] and [lost]. Main thread only.
+ * until a new one [rejoin]s or it [giveUp]; a host that won't have it back calls [onRejoinRefused], and it stays
+ * reconnecting until told to [giveUp]. [send] hands a message to the transport for the host, over the link of the
+ * moment. No network here: the transport ([Netplay]) calls [received] and [lost]. Main thread only.
  */
 class GuestSession(private val onRejoinRefused: () -> Unit = {}, private val send: (NetMessage) -> Unit) {
 
@@ -291,7 +291,7 @@ class GuestSession(private val onRejoinRefused: () -> Unit = {}, private val sen
         mutableState.value = when (message) {
             is NetMessage.Welcome -> {
                 if (now is GuestState.Reconnecting) {
-                    // Back in its seat, the game it's sent next carrying on; or seated by another host, which isn't its own.
+                    // Back in its seat, the game it's sent next carrying on; or seated afresh, by a host that isn't its own.
                     if (message.token != token) onRejoinRefused()
                     return
                 }
@@ -301,7 +301,8 @@ class GuestSession(private val onRejoinRefused: () -> Unit = {}, private val sen
             is NetMessage.Lobby -> (now as? GuestState.Seated)?.copy(seats = message.seats) ?: now
             is NetMessage.Game -> {
                 val seat = seatOf(now) ?: return
-                if (message.number <= gameNumber) return
+                // The host resends its last game to a guest coming back: that one ends the reconnecting.
+                if (message.number < gameNumber || (message.number == gameNumber && now !is GuestState.Reconnecting)) return
                 val game = runCatching { SavedGameJson.decode(message.json) }.getOrNull() ?: return
                 gameNumber = message.number
                 GuestState.Playing(seat, game)

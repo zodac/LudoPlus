@@ -52,10 +52,9 @@ import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.model.withHouseRules
-import net.zodac.ludoplus.netplay.FoundGame
 import net.zodac.ludoplus.netplay.GuestState
 import net.zodac.ludoplus.netplay.LobbySeat
-import net.zodac.ludoplus.netplay.Nearby
+import net.zodac.ludoplus.netplay.Netplay
 import net.zodac.ludoplus.online.OnlineSyncRequests
 
 /**
@@ -296,7 +295,7 @@ class GameViewModel(
     }
 
     /**
-     * [startGame], with each Nearby seat's player named and coloured as they took it in the [lobby]; one that played the
+     * [startGame], with each Online seat's player named and coloured as they took it in the [lobby]; one that played the
      * [previous] game as the CPU (its guest left) is the CPU again.
      */
     private fun startGame(defaultName: (slot: Int) -> String, lobby: List<LobbySeat>?, previous: StartedGame? = null): Boolean {
@@ -304,7 +303,7 @@ class GameViewModel(
         val setup = setupForm.setup.value
         if (setup.duplicateNameSlots(defaultName).isNotEmpty()) return false
         val players = setupForm.playerConfigs(defaultName).mapIndexed { seat, player ->
-            val taken = lobby?.getOrNull(seat)?.takeIf { player.type == PlayerType.NEARBY }
+            val taken = lobby?.getOrNull(seat)?.takeIf { player.type == PlayerType.ONLINE }
             val left = previous?.players?.getOrNull(seat)?.takeIf { taken != null && it.type == PlayerType.AI }
             when {
                 left != null -> left
@@ -368,8 +367,8 @@ class GameViewModel(
      * False with none to bring back (one that can't be read is removed): the screen goes back to the menu.
      */
     suspend fun resumeGame(): Boolean {
-        // A Nearby game's guests aren't here to continue it: the CPU plays their seats.
-        val game = savedGame.load()?.let { saved -> saved.copy(players = saved.players.map { if (it.type == PlayerType.NEARBY) it.copy(type = PlayerType.AI) else it }) }
+        // An online game's guests aren't here to continue it: the CPU plays their seats.
+        val game = savedGame.load()?.let { saved -> saved.copy(players = saved.players.map { if (it.type == PlayerType.ONLINE) it.copy(type = PlayerType.AI) else it }) }
             ?: return false
         if (_game.value != null) return true
         playMark = elapsedMillis().takeIf { foreground.value }
@@ -622,7 +621,7 @@ class GameViewModel(
     private var automaticMove: Job? = null
 
     /**
-     * While a person played here (or on the host, a Nearby guest) awaits a move with one choice, makes it for them
+     * While a person played here (or on the host, an online guest) awaits a move with one choice, makes it for them
      * ([LudoEngine.automaticMove]) once the screen has caught up, unless they make it first. Never in the tutorial, and
      * never on a guest's phone: the host makes it.
      */
@@ -676,11 +675,11 @@ class GameViewModel(
         }
     }
 
-    // ---- Nearby (.claude/NETPLAY.md) ----
+    // ---- Netplay (.claude/NETPLAY.md) ----
 
-    /** This phone hosting a Nearby game: see [openLobby]. */
-    private val hosting = NearbyHosting(
-        object : NearbyHosting.Table {
+    /** This phone hosting an online game: see [openLobby]. */
+    private val hosting = NetHosting(
+        object : NetHosting.Table {
             override val scope get() = viewModelScope
             override val game get() = _game.value
             override suspend fun pausableDelay(millis: Long) = this@GameViewModel.pausableDelay(millis)
@@ -695,37 +694,40 @@ class GameViewModel(
         },
     )
 
-    /** This phone in a Nearby game another hosts: see [join]. */
-    private val joining = NearbyJoining(viewModelScope, ::pausableDelay, ::showGuestGame)
+    /** This phone in an online game another hosts: see [join]. */
+    private val joining = NetJoining(viewModelScope, ::pausableDelay, ::showGuestGame)
 
-    /** The Nearby seats whose phone has dropped out of the game this phone hosts: the CPU plays them until they're back. */
+    /** The Online seats whose phone has dropped out of the game this phone hosts: the CPU plays them until they're back. */
     val awaySeats: StateFlow<Set<Int>> = hosting.awaySeats
 
     /** The lobby's table while this phone hosts, or null while it doesn't. */
     val lobby: StateFlow<List<LobbySeat>?> = hosting.lobby
 
+    /** The join code of the room this phone hosts, once it has one; null while it hosts none. */
+    val roomCode: StateFlow<String?> = hosting.code
+
     /** Where this phone is in a game it joined, or null while it hasn't joined one. */
     val guestState: StateFlow<GuestState?> = joining.guestState
 
     /**
-     * Whether the computer plays the current player's turn: a CPU player's; and on the host, a Nearby seat's whose phone
+     * Whether the computer plays the current player's turn: a CPU player's; and on the host, an Online seat's whose phone
      * is away, or whose turn has run out.
      */
     private fun computerPlays(game: StartedGame): Boolean = game.currentIsComputer || hosting.computerPlaysFor(game)
 
-    /** Whether the form's game has a Nearby seat: Start then opens the lobby, rather than the board. */
-    val setupHasNearbySeats: Boolean get() = setupForm.setup.value.playerSlots.any { it.type == PlayerType.NEARBY }
+    /** Whether the form's game has an Online seat: Start then opens the lobby, rather than the board. */
+    val setupHasOnlineSeats: Boolean get() = setupForm.setup.value.playerSlots.any { it.type == PlayerType.ONLINE }
 
     /**
-     * Makes this phone findable over [nearby] as [hostName]'s game, with the form's seats at the table: each Nearby seat
-     * open until a guest takes it ([lobby]). Until [startHostedGame] or [closeLobby].
+     * Opens a room over [netplay] for [hostName]'s game, with the form's seats at the table: each Online seat open until a
+     * guest takes it ([lobby]), by the room's [roomCode]. Until [closeLobby].
      */
-    fun openLobby(nearby: Nearby, hostName: String, defaultName: (slot: Int) -> String) {
+    fun openLobby(netplay: Netplay, hostName: String, defaultName: (slot: Int) -> String) {
         if (hosting.isOpen) return
-        hosting.open(nearby, hostName, setupForm.playerConfigs(defaultName))
+        hosting.open(netplay, hostName, setupForm.playerConfigs(defaultName))
     }
 
-    /** Starts the lobby's game, once every Nearby seat is taken: false otherwise. Guests see it as it starts. */
+    /** Starts the lobby's game, once every Online seat is taken: false otherwise. Guests see it as it starts. */
     fun startHostedGame(defaultName: (slot: Int) -> String): Boolean {
         val seats = hosting.start() ?: return false
         return startGame(defaultName, seats).also { started -> if (started) _game.value?.let(hosting::send) }
@@ -734,8 +736,8 @@ class GameViewModel(
     /** Stops hosting: every guest is told the session is over. */
     fun closeLobby() = hosting.close()
 
-    /** Joins [found] over [nearby] as [name] in [colour] (the host may give another): see [guestState]. */
-    fun join(nearby: Nearby, found: FoundGame, name: String, colour: PlayerColour?) = joining.join(nearby, found, name, colour)
+    /** Joins the room under [code] over [netplay] as [name] in [colour] (the host may give another): see [guestState]. */
+    fun join(netplay: Netplay, code: String, name: String, colour: PlayerColour?) = joining.join(netplay, code, name, colour)
 
     /** Leaves the game joined, telling its host. */
     fun leaveJoined() = joining.leave()
@@ -764,14 +766,17 @@ class GameViewModel(
     }
 
     companion object {
-        /** How long a guest has for each roll and move before the CPU makes it: see [NearbyHosting]. */
+        /** How long a guest has for each roll and move before the CPU makes it: see [NetHosting]. */
         const val GUEST_TURN_MILLIS = 60_000L
 
         /** How long before a guest's turn runs out ([GUEST_TURN_MILLIS]) the host warns it. */
         const val TURN_WARNING_MILLIS = 15_000L
 
-        /** How long a guest whose link dropped looks for its host before giving up. */
+        /** How long a guest whose link dropped tries to join its room again before giving up. */
         const val RECONNECT_MILLIS = 120_000L
+
+        /** How long a guest reconnecting waits after a failed link before trying again. */
+        const val REJOIN_RETRY_MILLIS = 3_000L
 
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer {
@@ -826,18 +831,18 @@ data class StartedGame(
     /** How many times its [state] has changed since it started: of two copies of one game, the one with more is further on. */
     val steps: Int = 0,
     /**
-     * The seat this phone plays, on a guest's phone in a Nearby game (`.claude/NETPLAY.md`): every other seat is played
+     * The seat this phone plays, on a guest's phone in an online game (`.claude/NETPLAY.md`): every other seat is played
      * elsewhere. Null on the host and in a game on one phone. Never saved.
      */
     val guestSeat: Int? = null,
     /**
-     * Every move in the game so far, first first ([MoveLog]): saved with it, but not sent to a Nearby guest, whose phone
+     * Every move in the game so far, first first ([MoveLog]): saved with it, but not sent to an online guest, whose phone
      * builds its own from the host's states as they come.
      */
     val log: List<LogEntry> = emptyList(),
 ) {
     /**
-     * Whether the player whose turn it is isn't played at this phone: the computer, a Nearby seat on the host, or, on a
+     * Whether the player whose turn it is isn't played at this phone: the computer, an Online seat on the host, or, on a
      * guest's phone, anyone but its own seat. The screen takes no roll or move for them.
      */
     val currentIsCpu: Boolean

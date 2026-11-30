@@ -5,8 +5,8 @@ import androidx.activity.ComponentActivity
 import net.zodac.ludoplus.ads.Ads
 import net.zodac.ludoplus.ads.NoAds
 import net.zodac.ludoplus.device.AndroidProgressFiles
-import net.zodac.ludoplus.netplay.Nearby
-import net.zodac.ludoplus.netplay.NoNearby
+import net.zodac.ludoplus.netplay.NoNetplay
+import net.zodac.ludoplus.netplay.Netplay
 import net.zodac.ludoplus.online.GameServices
 import net.zodac.ludoplus.online.NoGameServices
 import net.zodac.ludoplus.platform.ProgressFiles
@@ -30,8 +30,8 @@ internal object Distribution {
     /** None: the github app has no ads, and no network. */
     fun ads(activity: ComponentActivity): Ads = NoAds
 
-    /** None: netplay needs Google Play services. */
-    fun nearby(activity: ComponentActivity): Nearby = NoNearby
+    /** None: the github app has no network. */
+    fun netplay(activity: ComponentActivity): Netplay = NoNetplay
 
     /** [activity]'s progress files: registered as it's created, before it starts. */
     fun progressFiles(activity: ComponentActivity): ProgressFiles = AndroidProgressFiles.attach(activity)

@@ -33,7 +33,7 @@ class GameHaptics(createPlayer: () -> HapticsPlayer) {
         if (enabled) play(HapticEffect.CAPTURE_BUZZ)
     }
 
-    /** A Nearby guest's turn is nearly up: the capture's longer buzz. */
+    /** An online guest's turn is nearly up: the capture's longer buzz. */
     fun playTurnWarning() {
         if (enabled) play(HapticEffect.CAPTURE_BUZZ)
     }

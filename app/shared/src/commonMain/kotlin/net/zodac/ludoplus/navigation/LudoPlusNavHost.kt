@@ -186,12 +186,12 @@ private fun NavGraphBuilder.pages(navController: NavHostController, container: A
         }
     }
 
-    navigation(startDestination = Screen.JOIN_FIND, route = Screen.JOIN_GRAPH) {
-        composable(Screen.JOIN_FIND) { backStackEntry ->
+    navigation(startDestination = Screen.JOIN_CODE, route = Screen.JOIN_GRAPH) {
+        composable(Screen.JOIN_CODE) { backStackEntry ->
             val joinGraphEntry = remember(backStackEntry) { navController.getBackStackEntry(Screen.JOIN_GRAPH) }
             JoinScreen(
                 viewModel = viewModel<GameViewModel>(joinGraphEntry, factory = GameViewModel.factory(container)),
-                onPlaying = { change { navController.navigate(Screen.JOIN_GAME) { popUpTo(Screen.JOIN_FIND) { inclusive = true } } } },
+                onPlaying = { change { navController.navigate(Screen.JOIN_GAME) { popUpTo(Screen.JOIN_CODE) { inclusive = true } } } },
                 onBack = navigateUp,
             )
         }

@@ -72,13 +72,13 @@ object AchievementEngine {
     /**
      * What a new game for [players] earns as it starts, at [localHour] on the phone's clock. [previousGame] is
      * the finished game it replaced on the same screen ([Achievement.ONE_MORE_TIME] when this device's player lost it),
-     * or null. [mySeat] is this device's player's seat: seat 0, but for a guest's in a Nearby game. [game] is the new one's
+     * or null. [mySeat] is this device's player's seat: seat 0, but for a guest's in an online game. [game] is the new one's
      * state, for its mode and house rules.
      */
     fun atGameStart(players: List<PlayerConfig>, previousGame: GameState?, localHour: Int, mySeat: Int = 0, game: GameState? = null): GameFeats {
         val me = players.getOrNull(mySeat) ?: return GameFeats()
         if (me.type == PlayerType.AI) return GameFeats()
-        val people = setOf(PlayerType.HUMAN, PlayerType.NEARBY)
+        val people = setOf(PlayerType.HUMAN, PlayerType.ONLINE)
         val earned = buildSet {
             add(Achievement.THE_JOURNEY_BEGINS)
             if (game != null && game.mode != GameMode.CLASSIC) add(Achievement.WHERE_WERE_GOING_WE_DONT_NEED_RULES)

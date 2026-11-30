@@ -94,7 +94,7 @@ Sources: [Wikipedia, "Ludo"](https://en.wikipedia.org/wiki/Ludo),
     either (the maintainer, 2026-12-01): it moves by the first die with a move, then the other. Not when it brings a
     pawn out of the yard with none on the board, nor when either die brings that owner's last pawn home: the player
     makes those. Never in the tutorial. The screen asks for no pick meanwhile ("Alex rolled 3."), and rings no pawn. On
-    a Nearby game the host makes it.
+    an online game the host makes it.
 - **Exact roll home.** A pawn can't overshoot home. A roll too big for it can't move that pawn. If no other pawn can
     move, the turn passes.
 
@@ -217,7 +217,7 @@ it independent of board size from the start (Phase 8), and keep every rule a `Ga
     says what to do now; the end shows the winner. Under them, the move log
     (`MoveLogPanel.kt`, 2026-11-23): every move, roll with no move, and turn lost to a run of roll-again rolls, newest
     first, back to who went first, each after its time ("[14:05:09]", the phone's clock), in a card that scrolls back to
-    its top as each comes. It's saved with the game, and left out of Nearby messages (a guest's phone builds its own
+    its top as each comes. It's saved with the game, and left out of netplay messages (a guest's phone builds its own
     from the host's states, timed as they arrive). In portrait the log always has room for a line, and for two where it
     can (2026-11-24, `PortraitGame`; eight players on a 16:9 phone had a sliver): on a short screen the player cards
     close up, and the board gives up to a tenth of its width for the second line, and more
@@ -511,7 +511,8 @@ starting it before the launch). The design and the slices are in `NETPLAY.md`, "
 
 - [x] Confirm the relay and the new network use (the maintainer, 2026-12-01): Firebase Realtime Database on the free
     Spark plan, in the play app only, replacing Nearby.
-- [ ] Slice 1: a transport-neutral seam (`Netplay`), Nearby removed, the sessions tested over an in-memory relay.
+- [x] Slice 1 (2026-12-01): a transport-neutral seam (`Netplay`), Nearby removed, the sessions tested over an in-memory
+    relay.
 - [ ] Slice 2: the Firebase project (`NETPLAY.md`, "The maintainer's steps", part A: Spark, the play app, anonymous
     sign-in, the database, App Check, and the config values), and the play flavour's Firebase libraries, configured
     from repository variables; the APK's growth measured and the licence guard passed.

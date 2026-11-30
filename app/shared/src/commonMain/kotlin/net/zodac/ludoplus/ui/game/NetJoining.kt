@@ -1,0 +1,133 @@
+package net.zodac.ludoplus.ui.game
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import net.zodac.ludoplus.game.PawnRef
+import net.zodac.ludoplus.model.PlayerColour
+import net.zodac.ludoplus.netplay.GuestSession
+import net.zodac.ludoplus.netplay.GuestState
+import net.zodac.ludoplus.netplay.Joining
+import net.zodac.ludoplus.netplay.LinkEvent
+import net.zodac.ludoplus.netplay.NetCodec
+import net.zodac.ludoplus.netplay.Netplay
+import net.zodac.ludoplus.ui.game.GameViewModel.Companion.RECONNECT_MILLIS
+import net.zodac.ludoplus.ui.game.GameViewModel.Companion.REJOIN_RETRY_MILLIS
+
+/**
+ * This phone in an online game another hosts ([GameViewModel]'s; `.claude/NETPLAY.md`): joining its room by code, its
+ * rolls and moves sent to the host, and joining the room again when the link drops. Each of the host's games is handed to
+ * [onGame], with this phone's seat; [pausableDelay] doesn't run while the game is off screen.
+ */
+internal class NetJoining(
+    private val scope: CoroutineScope,
+    private val pausableDelay: suspend (millis: Long) -> Unit,
+    private val onGame: (StartedGame) -> Unit,
+) {
+
+    private var session: GuestSession? = null
+    private var link: Joining? = null
+
+    private val _guestState = MutableStateFlow<GuestState?>(null)
+
+    /** Where this phone is in a game it joined, or null while it hasn't joined one. */
+    val guestState: StateFlow<GuestState?> = _guestState.asStateFlow()
+
+    /** Whether this phone has joined a game: from [join] until [leave]. Its rolls and moves are then the host's to make. */
+    val isJoined: Boolean get() = session != null
+
+    /** While reconnecting: the time left before giving up, and the wait before joining the room again. */
+    private var reconnectTimeout: Job? = null
+    private var retry: Job? = null
+
+    /** While reconnecting: links to the room again, after a wait. */
+    private var relink: (() -> Unit)? = null
+
+    /** Joins the room under [code] over [netplay] as [name] in [colour] (the host may give another): see [guestState]. */
+    fun join(netplay: Netplay, code: String, name: String, colour: PlayerColour?) {
+        if (session != null) return
+        // A host that won't have this phone back has given its seat up: there's no other room to try.
+        val joined = GuestSession(onRejoinRefused = { session?.giveUp() }) { message -> link?.send(NetCodec.encode(message)) }
+        session = joined
+        link(netplay, joined, code, name) { joined.hello(name, colour) }
+        scope.launch {
+            joined.state.collect { state ->
+                _guestState.value = state
+                if (state is GuestState.Playing) onGame(state.game.copy(guestSeat = state.seat))
+                if (state is GuestState.Reconnecting) reconnect(netplay, joined, code, name) else stopReconnecting()
+            }
+        }
+    }
+
+    /** Asks the host for this phone's roll. */
+    fun roll() {
+        session?.roll()
+    }
+
+    /** Asks the host for this phone's move of [pawn] ([owner]'s, with [die], landed on [swap]). */
+    fun move(pawn: Int, owner: Int?, die: Int?, swap: PawnRef?) {
+        session?.move(pawn, owner, die, swap)
+    }
+
+    /** Leaves the game joined, telling its host. */
+    fun leave() {
+        session?.leave()
+        stopReconnecting()
+        link?.close()
+        session = null
+        link = null
+    }
+
+    /** Links [joined] to the room under [code] as [name], [onConnected] once it's up: its events count only while it's the link of the moment. */
+    private fun link(netplay: Netplay, joined: GuestSession, code: String, name: String, onConnected: () -> Unit) {
+        var made: Joining? = null
+        made = netplay.join(code, name) { event ->
+            if (link !== made) return@join
+            when (event) {
+                is LinkEvent.Connected -> onConnected()
+                is LinkEvent.Received -> joined.received(event.bytes)
+                is LinkEvent.Disconnected -> {
+                    link = null
+                    joined.lost()
+                    // A new link that failed: try again, after a wait.
+                    relink?.invoke()
+                }
+            }
+        }
+        link = made
+    }
+
+    /**
+     * Joins the room under [code] again, and, once linked, asks for [joined]'s seat back: a link that fails is tried again
+     * every [REJOIN_RETRY_MILLIS], for [RECONNECT_MILLIS] at most (each while the game is on screen), then it gives up.
+     */
+    private fun reconnect(netplay: Netplay, joined: GuestSession, code: String, name: String) {
+        if (reconnectTimeout != null) return
+        link?.close()
+        link = null
+        val tryLink = { link(netplay, joined, code, name, joined::rejoin) }
+        relink = {
+            retry?.cancel()
+            retry = scope.launch {
+                pausableDelay(REJOIN_RETRY_MILLIS)
+                if (link == null) tryLink()
+            }
+        }
+        tryLink()
+        reconnectTimeout = scope.launch {
+            pausableDelay(RECONNECT_MILLIS)
+            joined.giveUp()
+        }
+    }
+
+    private fun stopReconnecting() {
+        relink = null
+        retry?.cancel()
+        retry = null
+        reconnectTimeout?.cancel()
+        reconnectTimeout = null
+    }
+}

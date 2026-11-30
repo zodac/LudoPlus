@@ -21,10 +21,10 @@ NavHost(start = "menu")
   "menu"         MenuScreen - Play (New Game | Continue), Achievements, Leaderboard, Statistics, Styles, Rules, Settings
   "play" graph   one GameViewModel scoped to the graph (no player lists through nav args), shared by:
     setup        GameSetupScreen
-    lobby        HostLobbyScreen (a Nearby game's host)
+    lobby        HostLobbyScreen (an online game's host)
     game         GameScreen, then GameOverScreen and the board again to review (Continue comes straight here and loads
                  the saved game)
-  "join" graph   finding and joining a Nearby game, then its board
+  "join" graph   joining an online game by its code, then its board
   leaderboard, statistics, achievements, styles, rules, settings
   tutorial       GameScreen on a GameViewModel of its own, playing TutorialScript.CLASSIC (Rules' How to Play page, or New Game)
 ```
@@ -34,7 +34,7 @@ The routes are `Screen` (`navigation/`); the pages are in `LudoPlusNavHost`.
 ## Game setup
 
 - **Players.** 2 to 8, four at first. Player 1 is always a person, and the only seat that earns achievements. The others
-    are a person, the computer (Easy, Medium, or Hard; Medium at first), or in the play app a phone nearby. A computer
+    are a person, the computer (Easy, Medium, or Hard; Medium at first), or in the play app a phone online. A computer
     player's name is generated as the game starts, unique in it (`AiNameGenerator`).
 - **Names.** An empty name field shows a localised "Player N" hint, and the game uses that. Names are sanitised as
     they're typed (`model/PlayerName.kt`) and held to the most players' cap (`GameSetupForm`, `model/NameWidth.kt`: 8),
@@ -84,7 +84,7 @@ game's `GameRules`.
     (`LudoEngine.automaticMove`), never in the tutorial.
 - **A free pawn** (`IMPLEMENTATION.md`, "Turns") is a move of its own (`Move.free`), awaited as the player's turn
     starts (`TurnPhase.AwaitingMove.free`: no roll, no dice; the die keeps showing the last), so it animates, is logged
-    (in the turn it starts), and goes over Nearby as any move does; it always makes itself, and the player then rolls.
+    (in the turn it starts), and goes to an online game's guests as any move does; it always makes itself, and the player then rolls.
     The prompt says "Sam still has no pawn out after 5 turns, so one comes out free.", and the log "Sam brought Pawn 1
     out free, with none out after 5 turns." Saved as `"free": true` with no roll, and `pityFrom`; a game saved before it
     counts from the next pawn out. Whether a player has had a pawn out is worked out (`PlayerState.haveLeftYard`), not
@@ -234,13 +234,13 @@ still (`TurnPhase.AwaitingMove.swapping`), whose moves each go nowhere (`from` i
 come late on the pawn that landed is no pick. With nobody to swap with, nothing is asked, and the log says so: "Alex took
 Swap, but there was no pawn to swap with." (`PowerUpEffect.nobodyToSwap`; the maintainer, 2026-12-01). What the roll and the landing
 earned is kept until the pick (`earned`); with two dice, so is the other die. The pick is never made for a person. The CPU
-weighs a landing by its best swap (`LudoEngine.swapsAfter`), then picks in its turn, as does one for a Nearby guest whose
+weighs a landing by its best swap (`LudoEngine.swapsAfter`), then picks in its turn, as does one for an online guest whose
 time is up. A person picks once the landing has played out: the pawns to swap with ringed, with the rest of the board faded
 (`UI_BOARD.md`), or Don't swap. The prompt is "Alex, pick a pawn to swap with."; TalkBack's actions, there and on each pawn's
 square, are "Swap places with Green pawn 2". The log has a line for each: "Alex's Pawn 1 moved 2 tiles. Alex took Swap.",
 then "Alex swapped Pawn 1 with Sam's Pawn 2."; a log of 1.1.0's has them in one.
 
-Every chance is drawn from `GameState.seed`, which each draw moves on, so a saved game and a Nearby one play on the same;
+Every chance is drawn from `GameState.seed`, which each draw moves on, so a saved game and an online one play on the same;
 the CPU weighs a move with its power-up left alone (`LudoEngine.moveWithoutChances`), so it never sees what a chance will
 be. What a power-up did is the move's `GameEvent.Moved.effect`. TalkBack: "Tile 4, Shield power-up, empty", "Green pawn
 1, 47 tiles from home, shielded", "Move Red pawn 1 2 tiles, taking Shield", "Yellow yard, 4 pawns waiting, 1 doubled roll left"; the log adds a
@@ -697,7 +697,7 @@ Each category is two lists in the same order:
     yard (`CAPTURE_FLIGHT_MILLIS`). A pawn reaching home pops, in a gold ring and one of its colour, with sparks
     (`HOME_FLOURISH_MILLIS`). All of it is the Pawn moves motion group's: with it off, the pawns snap. A CPU, the
     tutorial, and the results page wait it out (`GamePacing.waitAfter`).
-- **Haptics** (`ui/game/Haptics.kt`). A tick for a pawn moved, and a longer buzz for a capture or a Nearby guest's turn
+- **Haptics** (`ui/game/Haptics.kt`). A tick for a pawn moved, and a longer buzz for a capture or an online guest's turn
     running out. Settings switches sound and vibration off separately; vibration is wired like sound
     (`rememberAppHaptics`).
 - **The roll.** The die tumbles for `DIE_TUMBLE_MILLIS`, flicking through random faces as it turns, and lands on its result;

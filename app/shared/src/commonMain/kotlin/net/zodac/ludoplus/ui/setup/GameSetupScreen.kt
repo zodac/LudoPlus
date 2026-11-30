@@ -60,7 +60,7 @@ import net.zodac.ludoplus.model.HouseRule
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.model.TeamMode
-import net.zodac.ludoplus.netplay.LocalNearby
+import net.zodac.ludoplus.netplay.LocalNetplay
 import net.zodac.ludoplus.resources.Res
 import net.zodac.ludoplus.resources.common_cancel
 import net.zodac.ludoplus.resources.common_cpu_cd
@@ -83,9 +83,9 @@ import net.zodac.ludoplus.resources.setup_house_rules_active_note
 import net.zodac.ludoplus.resources.setup_house_rules_custom
 import net.zodac.ludoplus.resources.setup_house_rules_description
 import net.zodac.ludoplus.resources.setup_house_rules_locked
-import net.zodac.ludoplus.resources.setup_join_nearby
+import net.zodac.ludoplus.resources.setup_join_code
 import net.zodac.ludoplus.resources.setup_names_unique
-import net.zodac.ludoplus.resources.setup_nearby_seat
+import net.zodac.ludoplus.resources.setup_online_seat
 import net.zodac.ludoplus.resources.setup_partner_captures
 import net.zodac.ludoplus.resources.setup_player_count_spoken
 import net.zodac.ludoplus.resources.setup_player_name_cd
@@ -98,7 +98,7 @@ import net.zodac.ludoplus.resources.setup_teams_two_teams_description
 import net.zodac.ludoplus.resources.setup_teams_unavailable
 import net.zodac.ludoplus.resources.setup_title
 import net.zodac.ludoplus.resources.setup_tutorial_link
-import net.zodac.ludoplus.resources.setup_type_nearby
+import net.zodac.ludoplus.resources.setup_type_online
 import net.zodac.ludoplus.resources.setup_type_user
 import net.zodac.ludoplus.ui.common.ChoicePicker
 import net.zodac.ludoplus.ui.common.FittedSegmentedChoiceRow
@@ -144,9 +144,9 @@ fun GameSetupScreen(
     modifier: Modifier = Modifier,
     showTutorialLink: Boolean = false,
     onTutorial: () -> Unit = {},
-    /** Opens the lobby, for a game with a Nearby seat. */
+    /** Opens the lobby, for a game with an Online seat. */
     onHost: () -> Unit = {},
-    /** Opens joining a game hosted on a phone nearby, where there can be one. */
+    /** Opens joining a game another phone hosts, by its code, where there can be one. */
     onJoin: () -> Unit = {},
 ) {
     val setup by viewModel.setupForm.setup.collectAsStateWithLifecycle()
@@ -193,7 +193,7 @@ fun GameSetupScreen(
                     // keyboard up, for the frames the next screen takes to arrive.
                     focusManager.clearFocus()
                     when {
-                        viewModel.setupHasNearbySeats -> onHost()
+                        viewModel.setupHasOnlineSeats -> onHost()
                         viewModel.startGame(defaultName) -> onStartGame()
                     }
                 },
@@ -202,10 +202,10 @@ fun GameSetupScreen(
             ) {
                 Text(text = stringResource(Res.string.setup_start), style = MaterialTheme.typography.titleMedium)
             }
-            // A game hosted on a phone nearby, where this one can join one.
-            if (LocalNearby.current.available) {
+            // A game another phone hosts, where this one can join one.
+            if (LocalNetplay.current.available) {
                 TextButton(onClick = onJoin, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(Res.string.setup_join_nearby))
+                    Text(stringResource(Res.string.setup_join_code))
                 }
             }
         }
@@ -468,8 +468,8 @@ private fun PlayerRow(
                     modifier = Modifier.weight(1f),
                 )
 
-                PlayerType.NEARBY -> Text(
-                    text = stringResource(Res.string.setup_nearby_seat),
+                PlayerType.ONLINE -> Text(
+                    text = stringResource(Res.string.setup_online_seat),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).padding(start = 12.dp),
@@ -483,11 +483,11 @@ private fun PlayerRow(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val labelStyle = MaterialTheme.typography.labelLarge.copy(fontFamily = SoraFontFamily, fontWeight = FontWeight.Bold)
-    val nearbyLabel = stringResource(Res.string.setup_type_nearby)
-    val nearby = LocalNearby.current.available
+    val onlineLabel = stringResource(Res.string.setup_type_online)
+    val online = LocalNetplay.current.available
     val labelWidth = with(density) {
-        // "Nearby" only where the chip can show it.
-        listOfNotNull(userLabel, cpuLabel, nearbyLabel.takeIf { nearby }).maxOf { measurer.measure(it, labelStyle).size.width }.toDp()
+        // "Online" only where the chip can show it.
+        listOfNotNull(userLabel, cpuLabel, onlineLabel.takeIf { online }).maxOf { measurer.measure(it, labelStyle).size.width }.toDp()
     }
     val typeControlWidth = maxOf(TYPE_CONTROL_WIDTH * fontScale.coerceAtLeast(1f), labelWidth + TYPE_CHIP_PADDING)
     val typeControl: @Composable () -> Unit = {
@@ -496,13 +496,13 @@ private fun PlayerRow(
         } else {
             FilterChip(
                 selected = slot.type != PlayerType.HUMAN,
-                // Player, then CPU, then (where phones nearby can join) a Nearby player, then Player again.
+                // Player, then CPU, then (where other phones can join) an Online player, then Player again.
                 onClick = {
                     onTypeChange(
                         when (slot.type) {
                             PlayerType.HUMAN -> PlayerType.AI
-                            PlayerType.AI -> if (nearby) PlayerType.NEARBY else PlayerType.HUMAN
-                            PlayerType.NEARBY -> PlayerType.HUMAN
+                            PlayerType.AI -> if (online) PlayerType.ONLINE else PlayerType.HUMAN
+                            PlayerType.ONLINE -> PlayerType.HUMAN
                         },
                     )
                 },
@@ -515,7 +515,7 @@ private fun PlayerRow(
                         val label = when (slot.type) {
                             PlayerType.HUMAN -> userLabel
                             PlayerType.AI -> cpuLabel
-                            PlayerType.NEARBY -> nearbyLabel
+                            PlayerType.ONLINE -> onlineLabel
                         }
                         Text(label, fontFamily = SoraFontFamily, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }

@@ -438,8 +438,6 @@ dependencies {
     // test ads need nothing more. See .claude/ADS.md, "Code".
     "playImplementation"(libs.play.services.ads.api)
     "playImplementation"(libs.user.messaging.platform)
-    // Nearby Connections: netplay between phones in the same room (netplay/NearbyConnections). The play flavour's alone.
-    "playImplementation"(libs.play.services.nearby)
     constraints {
         // play-services-base asks for androidx.fragment 1.1.0, which Play Console flags as an outdated SDK.
         "playImplementation"(libs.androidx.fragment)

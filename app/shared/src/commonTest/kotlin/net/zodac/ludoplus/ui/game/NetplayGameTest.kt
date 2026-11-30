@@ -30,74 +30,16 @@ import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
-import net.zodac.ludoplus.netplay.Discovery
-import net.zodac.ludoplus.netplay.FoundGame
 import net.zodac.ludoplus.netplay.GuestState
-import net.zodac.ludoplus.netplay.Hosting
-import net.zodac.ludoplus.netplay.Joining
-import net.zodac.ludoplus.netplay.LinkEvent
-import net.zodac.ludoplus.netplay.Nearby
-import net.zodac.ludoplus.netplay.NetCodec
+import net.zodac.ludoplus.netplay.InMemoryRelay
 import net.zodac.ludoplus.netplay.NetMessage
 import net.zodac.ludoplus.netplay.PROTOCOL_VERSION
 import net.zodac.ludoplus.netplay.RefusedReason
+import net.zodac.ludoplus.netplay.ScriptedGuest
+import net.zodac.ludoplus.netplay.ScriptedHost
 import net.zodac.ludoplus.netplay.SeatKind
 
-/** A Nearby that links nothing: what's sent, kept; each side's events, delivered by hand. */
-internal class FakeNearby : Nearby {
-    override val available = true
-    var hostEvents: ((LinkEvent) -> Unit)? = null
-    var joinEvents: ((LinkEvent) -> Unit)? = null
-    val hostSent = mutableListOf<Pair<String, NetMessage>>()
-    val guestSent = mutableListOf<NetMessage>()
-    var findable = true
-    var found: ((List<FoundGame>) -> Unit)? = null
-    val joined = mutableListOf<FoundGame>()
-
-    override suspend fun requestPermissions() = true
-
-    override fun host(name: String, events: (LinkEvent) -> Unit): Hosting {
-        hostEvents = events
-        return object : Hosting {
-            override fun send(endpoint: String, bytes: ByteArray) {
-                hostSent += endpoint to checkNotNull(NetCodec.decode(bytes))
-            }
-
-            override fun setFindable(findable: Boolean) {
-                this@FakeNearby.findable = findable
-            }
-
-            override fun close() = Unit
-        }
-    }
-
-    override fun discover(found: (List<FoundGame>) -> Unit): Discovery {
-        this.found = found
-        return object : Discovery {
-            override fun stop() {
-                this@FakeNearby.found = null
-            }
-        }
-    }
-
-    override fun join(game: FoundGame, name: String, events: (LinkEvent) -> Unit): Joining {
-        joinEvents = events
-        joined += game
-        return object : Joining {
-            override fun send(bytes: ByteArray) {
-                guestSent += checkNotNull(NetCodec.decode(bytes))
-            }
-
-            override fun close() = Unit
-        }
-    }
-
-    fun fromGuest(endpoint: String, message: NetMessage) = checkNotNull(hostEvents)(LinkEvent.Received(endpoint, NetCodec.encode(message)))
-
-    fun fromHost(message: NetMessage) = checkNotNull(joinEvents)(LinkEvent.Received("host", NetCodec.encode(message)))
-}
-
-/** A game across phones, through the view model: the host's lobby and game, and a guest's. */
+/** A game across phones over the relay ([InMemoryRelay]), through the view model: the host's lobby and game, and a guest's. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NetplayGameTest {
 
@@ -122,18 +64,27 @@ class NetplayGameTest {
             runCurrent()
         }
 
-    /** A host with seat 2 a Nearby seat, Jo's phone in it, and the game started. */
-    private fun TestScope.hostWithGuest(nearby: FakeNearby, seed: Int = 1): GameViewModel {
+    private val relay = InMemoryRelay()
+
+    /** What the host, Sam's phone, has sent: to whom, and what. */
+    private val hostSent get() = relay.sent.filter { it.from == "sam" }.map { it.to to it.message }
+
+    /** Jo's phone in the host's game: what it sends is the test's to say. */
+    private lateinit var jo: ScriptedGuest
+
+    /** A host with seat 2 an Online seat, Jo's phone in it, and the game started. */
+    private fun TestScope.hostWithGuest(seed: Int = 1): GameViewModel {
         val host = viewModel(seed = seed)
         host.setupForm.setPlayerCount(2)
-        host.setupForm.setPlayerType(2, PlayerType.NEARBY)
-        assertTrue(host.setupHasNearbySeats)
-        host.openLobby(nearby, "Sam") { "Player $it" }
+        host.setupForm.setPlayerType(2, PlayerType.ONLINE)
+        assertTrue(host.setupHasOnlineSeats)
+        host.openLobby(relay.phone("sam"), "Sam") { "Player $it" }
         runCurrent()
-        assertEquals(SeatKind.NEARBY, host.lobby.value?.get(1)?.kind)
+        assertEquals(SeatKind.ONLINE, host.lobby.value?.get(1)?.kind)
         assertFalse(host.startHostedGame { "Player $it" })
-        checkNotNull(nearby.hostEvents)(LinkEvent.Connected("jo"))
-        nearby.fromGuest("jo", NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
+        jo = ScriptedGuest(relay, "jo", checkNotNull(host.roomCode.value))
+        runCurrent()
+        jo.send(NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
         runCurrent()
         assertEquals("Jo", host.lobby.value?.get(1)?.name)
         assertTrue(host.startHostedGame { "Player $it" })
@@ -141,19 +92,31 @@ class NetplayGameTest {
         return host
     }
 
+    /** Sam's phone hosting a room, scripted, and Jo's ([guest]) joined to it by its code, seated at seat 2. */
+    private fun TestScope.joinedGuest(guest: GameViewModel): ScriptedHost {
+        val host = ScriptedHost(relay)
+        guest.join(relay.phone("jo"), host.code, "Jo", null)
+        runCurrent()
+        assertEquals("jo" to NetMessage.Hello(PROTOCOL_VERSION, "Jo", null), host.received.single())
+        host.send("jo", NetMessage.Welcome(1, "t1"))
+        runCurrent()
+        return host
+    }
+
+    private val players = listOf(PlayerConfig(1, PlayerType.HUMAN, "Sam"), PlayerConfig(2, PlayerType.ONLINE, "Jo"))
+
     @Test
     fun `the host starts with the guest in its seat - sends it the game - and takes its roll only on its turn`() = runTest(dispatcher) {
-        val nearby = FakeNearby()
-        val host = hostWithGuest(nearby, samNoSix)
+        val host = hostWithGuest(samNoSix)
         val game = assertNotNull(host.game.value)
-        assertEquals(PlayerType.NEARBY, game.players[1].type)
+        assertEquals(PlayerType.ONLINE, game.players[1].type)
         assertEquals("Jo", game.players[1].name)
         // Sam, player 1, goes first.
         assertEquals(0, game.state.current)
-        assertIs<NetMessage.Game>(nearby.hostSent.last().second)
+        assertIs<NetMessage.Game>(hostSent.last().second)
 
         // Jo's roll is no roll of Sam's.
-        nearby.fromGuest("jo", NetMessage.Roll)
+        jo.send(NetMessage.Roll)
         runCurrent()
         assertEquals(game.state, host.game.value?.state)
         passToJo(host)
@@ -162,10 +125,10 @@ class NetplayGameTest {
         // Sam's tap is no roll of Jo's.
         host.roll()
         assertEquals(TurnPhase.AwaitingRoll, host.game.value?.state?.phase)
-        nearby.fromGuest("jo", NetMessage.Roll)
+        jo.send(NetMessage.Roll)
         runCurrent()
         assertEquals(1, host.game.value!!.state.lastEvent?.player)
-        assertEquals(SavedGameJson.encode(host.game.value!!, withLog = false), (nearby.hostSent.last().second as NetMessage.Game).json)
+        assertEquals(SavedGameJson.encode(host.game.value!!, withLog = false), (hostSent.last().second as NetMessage.Game).json)
     }
 
     /** A seed whose first roll, Sam's, isn't a 6: with every pawn in the yard, the turn passes to Jo. */
@@ -188,43 +151,38 @@ class NetplayGameTest {
 
     @Test
     fun `a guest that leaves a game under way is played by the CPU`() = runTest(dispatcher) {
-        val nearby = FakeNearby()
-        val host = hostWithGuest(nearby)
-        nearby.fromGuest("jo", NetMessage.Leave)
+        val host = hostWithGuest()
+        jo.send(NetMessage.Leave)
         runCurrent()
         assertEquals(PlayerType.AI, host.game.value?.players?.get(1)?.type)
         assertTrue(host.awaySeats.value.isEmpty())
     }
 
     @Test
-    fun `a guest whose phone drops out is played by the CPU until it's back - the host findable meanwhile`() = runTest(dispatcher) {
-        val nearby = FakeNearby()
-        val host = hostWithGuest(nearby, samNoSix)
+    fun `a guest whose phone drops out is played by the CPU until it's back - over a new link - with its token`() = runTest(dispatcher) {
+        val host = hostWithGuest(samNoSix)
         passToJo(host)
-        assertFalse(nearby.findable)
-        checkNotNull(nearby.hostEvents)(LinkEvent.Disconnected("jo"))
+        relay.drop("jo")
         runCurrent()
         assertEquals(setOf(1), host.awaySeats.value)
-        assertEquals(PlayerType.NEARBY, host.game.value?.players?.get(1)?.type)
-        assertTrue(nearby.findable)
+        assertEquals(PlayerType.ONLINE, host.game.value?.players?.get(1)?.type)
         // The CPU rolls for Jo, after its usual wait.
         advanceTimeBy(1_000)
         runCurrent()
         assertEquals(1, host.game.value?.state?.lastEvent?.player)
 
-        val token = nearby.hostSent.first { it.first == "jo" && it.second is NetMessage.Welcome }.second.let { (it as NetMessage.Welcome).token }
-        checkNotNull(nearby.hostEvents)(LinkEvent.Connected("jo-again"))
-        nearby.fromGuest("jo-again", NetMessage.Hello(PROTOCOL_VERSION, "Jo", null, token))
+        val token = hostSent.first { it.first == "jo" && it.second is NetMessage.Welcome }.second.let { (it as NetMessage.Welcome).token }
+        val back = ScriptedGuest(relay, "jo", checkNotNull(host.roomCode.value))
+        runCurrent()
+        back.send(NetMessage.Hello(PROTOCOL_VERSION, "Jo", null, token))
         runCurrent()
         assertTrue(host.awaySeats.value.isEmpty())
-        assertFalse(nearby.findable)
-        assertEquals(SavedGameJson.encode(host.game.value!!, withLog = false), (nearby.hostSent.last { it.first == "jo-again" }.second as NetMessage.Game).json)
+        assertEquals(SavedGameJson.encode(host.game.value!!, withLog = false), (back.received.last() as NetMessage.Game).json)
     }
 
     @Test
     fun `a guest that lets its turn run out has the rest of it played by the CPU`() = runTest(dispatcher) {
-        val nearby = FakeNearby()
-        val host = hostWithGuest(nearby, samNoSix)
+        val host = hostWithGuest(samNoSix)
         passToJo(host)
         advanceTimeBy(GameViewModel.GUEST_TURN_MILLIS - 1)
         runCurrent()
@@ -246,13 +204,12 @@ class NetplayGameTest {
 
     @Test
     fun `a guest that plays once its time is out takes its turn back from the CPU`() = runTest(dispatcher) {
-        val nearby = FakeNearby()
-        val host = hostWithGuest(nearby, joSixAfterSam)
+        val host = hostWithGuest(joSixAfterSam)
         passToJo(host)
         advanceTimeBy(GameViewModel.GUEST_TURN_MILLIS)
         runCurrent()
         // The CPU is about to roll for Jo, but Jo rolls first: a 6.
-        nearby.fromGuest("jo", NetMessage.Roll)
+        jo.send(NetMessage.Roll)
         runCurrent()
         val rolled = assertNotNull(host.game.value).state
         assertIs<TurnPhase.AwaitingMove>(rolled.phase)
@@ -264,25 +221,53 @@ class NetplayGameTest {
     }
 
     @Test
-    fun `a guest shows the host's game at its own seat - sends its roll on its turn - and records only its own seat`() = runTest(dispatcher) {
-        val nearby = FakeNearby()
+    fun `a guest is warned before its turn runs out - and only then`() = runTest(dispatcher) {
+        passToJo(hostWithGuest(samNoSix))
+        advanceTimeBy(GameViewModel.GUEST_TURN_MILLIS - GameViewModel.TURN_WARNING_MILLIS - 1)
+        runCurrent()
+        assertTrue(hostSent.none { it.second == NetMessage.TurnEnding })
+        advanceTimeBy(2)
+        runCurrent()
+        assertEquals(listOf("jo"), hostSent.filter { it.second == NetMessage.TurnEnding }.map { it.first })
+    }
+
+    @Test
+    fun `the host's Play Again keeps each guest in its seat - the CPU in a seat whose guest left - and sends the new game`() = runTest(dispatcher) {
+        val host = hostWithGuest()
+        val first = assertNotNull(host.game.value)
+        relay.sent.clear()
+        assertTrue(host.playAgain { "Player $it" })
+        runCurrent()
+        val again = assertNotNull(host.game.value)
+        assertTrue(again.id != first.id)
+        assertEquals(PlayerType.ONLINE, again.players[1].type)
+        assertEquals("Jo", again.players[1].name)
+        assertEquals(SavedGameJson.encode(again, withLog = false), (hostSent.first { it.first == "jo" }.second as NetMessage.Game).json)
+
+        jo.send(NetMessage.Leave)
+        runCurrent()
+        assertTrue(host.playAgain { "Player $it" })
+        runCurrent()
+        val third = assertNotNull(host.game.value)
+        assertEquals(PlayerType.AI, third.players[1].type)
+        assertEquals("Jo", third.players[1].name)
+    }
+
+    @Test
+    fun `a guest joins by code - shows the host's game at its own seat - sends its roll on its turn - and records only its own seat`() = runTest(dispatcher) {
         val dao = InMemoryGameResultDao()
         val guest = viewModel(GameRecordRepository(dao))
-        guest.join(nearby, FoundGame("host", "Sam"), "Jo", null)
-        checkNotNull(nearby.joinEvents)(LinkEvent.Connected("host"))
-        assertEquals(NetMessage.Hello(PROTOCOL_VERSION, "Jo", null), nearby.guestSent.single())
-        nearby.fromHost(NetMessage.Welcome(1, "t1"))
-        runCurrent()
+        val host = joinedGuest(guest)
         assertIs<GuestState.Seated>(guest.guestState.value)
 
-        val players = listOf(PlayerConfig(1, PlayerType.HUMAN, "Sam"), PlayerConfig(2, PlayerType.NEARBY, "Jo"))
         val start = StartedGame(GameMode.CLASSIC, players, GameState.new(GameMode.CLASSIC, 2, first = 1), first = 1, id = "a".repeat(32))
-        nearby.fromHost(NetMessage.Game(1, SavedGameJson.encode(start)))
+        host.send("jo", NetMessage.Game(1, SavedGameJson.encode(start)))
         runCurrent()
         assertEquals(1, guest.game.value?.guestSeat)
         assertFalse(guest.game.value!!.currentIsCpu)
         guest.roll()
-        assertEquals(NetMessage.Roll, nearby.guestSent.last())
+        runCurrent()
+        assertEquals("jo" to NetMessage.Roll, host.received.last())
         // Nothing rolled here: the host rolls.
         assertNull(guest.game.value?.state?.lastEvent)
 
@@ -293,7 +278,7 @@ class NetplayGameTest {
             playMillis = 60_000,
             finishMillis = mapOf(1 to 50_000L, 0 to 60_000L),
         )
-        nearby.fromHost(NetMessage.Game(2, SavedGameJson.encode(finished)))
+        host.send("jo", NetMessage.Game(2, SavedGameJson.encode(finished)))
         runCurrent()
         val rows = dao.allByPlayer()
         assertEquals(listOf("Jo"), rows.map { it.playerName })
@@ -301,93 +286,83 @@ class NetplayGameTest {
     }
 
     @Test
-    fun `a guest that loses the host in a game finds it again - gets its seat back - and plays on - or gives up in time`() = runTest(dispatcher) {
-        val nearby = FakeNearby()
+    fun `a code with no game behind it is lost`() = runTest(dispatcher) {
         val guest = viewModel()
-        guest.join(nearby, FoundGame("host", "Sam"), "Jo", null)
-        checkNotNull(nearby.joinEvents)(LinkEvent.Connected("host"))
-        nearby.fromHost(NetMessage.Welcome(1, "t1"))
-        val players = listOf(PlayerConfig(1, PlayerType.HUMAN, "Sam"), PlayerConfig(2, PlayerType.NEARBY, "Jo"))
+        guest.join(relay.phone("jo"), "ABCDEF", "Jo", null)
+        runCurrent()
+        assertEquals(GuestState.Lost, guest.guestState.value)
+    }
+
+    @Test
+    fun `a guest that loses the host in a game joins its room again - gets its seat back - and plays on - or gives up in time`() = runTest(dispatcher) {
+        val guest = viewModel()
+        val host = joinedGuest(guest)
         val start = StartedGame(GameMode.CLASSIC, players, GameState.new(GameMode.CLASSIC, 2, first = 0), first = 0, id = "a".repeat(32))
-        nearby.fromHost(NetMessage.Game(1, SavedGameJson.encode(start)))
+        host.send("jo", NetMessage.Game(1, SavedGameJson.encode(start)))
         runCurrent()
 
-        checkNotNull(nearby.joinEvents)(LinkEvent.Disconnected("host"))
+        relay.offline("jo")
         runCurrent()
         assertIs<GuestState.Reconnecting>(guest.guestState.value)
         // The board stays up meanwhile.
         assertEquals(1, guest.game.value?.guestSeat)
-        // Another game, then the host's, under a new id.
-        checkNotNull(nearby.found)(listOf(FoundGame("other", "Ada")))
-        checkNotNull(nearby.found)(listOf(FoundGame("other", "Ada"), FoundGame("host2", "Sam")))
-        assertEquals(FoundGame("host2", "Sam"), nearby.joined.last())
-        checkNotNull(nearby.joinEvents)(LinkEvent.Connected("host2"))
-        assertEquals(NetMessage.Hello(PROTOCOL_VERSION, "Jo", null, token = "t1"), nearby.guestSent.last())
-        nearby.fromHost(NetMessage.Welcome(1, "t1"))
-        nearby.fromHost(NetMessage.Game(2, SavedGameJson.encode(start.copy(state = start.state.copy(current = 1)))))
+        // Still offline: each try fails, and the next waits its turn.
+        advanceTimeBy(GameViewModel.REJOIN_RETRY_MILLIS * 3)
+        runCurrent()
+        assertIs<GuestState.Reconnecting>(guest.guestState.value)
+        assertEquals(1, host.received.count { it.second is NetMessage.Hello })
+
+        // Back online: the next try joins the room by its code, and asks for the seat back with its token.
+        relay.online("jo")
+        advanceTimeBy(GameViewModel.REJOIN_RETRY_MILLIS)
+        runCurrent()
+        assertEquals("jo" to NetMessage.Hello(PROTOCOL_VERSION, "Jo", null, token = "t1"), host.received.last())
+        host.send("jo", NetMessage.Welcome(1, "t1"))
+        host.send("jo", NetMessage.Game(2, SavedGameJson.encode(start.copy(state = start.state.copy(current = 1)))))
         runCurrent()
         assertIs<GuestState.Playing>(guest.guestState.value)
-        assertNull(nearby.found)
         guest.roll()
-        assertEquals(NetMessage.Roll, nearby.guestSent.last())
+        runCurrent()
+        assertEquals("jo" to NetMessage.Roll, host.received.last())
 
-        // Lost again, and the host not found in time.
-        checkNotNull(nearby.joinEvents)(LinkEvent.Disconnected("host2"))
+        // Lost again, and the room not joined in time.
+        relay.offline("jo")
         runCurrent()
         assertIs<GuestState.Reconnecting>(guest.guestState.value)
         advanceTimeBy(GameViewModel.RECONNECT_MILLIS + 1)
         runCurrent()
         assertEquals(GuestState.Lost, guest.guestState.value)
-        assertNull(nearby.found)
+        // And it stops trying.
+        relay.online("jo")
+        advanceTimeBy(GameViewModel.REJOIN_RETRY_MILLIS * 2)
+        runCurrent()
+        assertEquals(GuestState.Lost, guest.guestState.value)
+        assertEquals(1, host.received.count { (it.second as? NetMessage.Hello)?.token != null })
     }
 
     @Test
-    fun `a guest is warned before its turn runs out - and only then`() = runTest(dispatcher) {
-        val nearby = FakeNearby()
-        passToJo(hostWithGuest(nearby, samNoSix))
-        advanceTimeBy(GameViewModel.GUEST_TURN_MILLIS - GameViewModel.TURN_WARNING_MILLIS - 1)
+    fun `a guest whose host won't have it back gives up`() = runTest(dispatcher) {
+        val guest = viewModel()
+        val host = joinedGuest(guest)
+        val start = StartedGame(GameMode.CLASSIC, players, GameState.new(GameMode.CLASSIC, 2, first = 0), first = 0, id = "a".repeat(32))
+        host.send("jo", NetMessage.Game(1, SavedGameJson.encode(start)))
         runCurrent()
-        assertTrue(nearby.hostSent.none { it.second == NetMessage.TurnEnding })
-        advanceTimeBy(2)
+        relay.drop("jo")
         runCurrent()
-        assertEquals(listOf("jo"), nearby.hostSent.filter { it.second == NetMessage.TurnEnding }.map { it.first })
-    }
-
-    @Test
-    fun `the host's Play Again keeps each guest in its seat - the CPU in a seat whose guest left - and sends the new game`() = runTest(dispatcher) {
-        val nearby = FakeNearby()
-        val host = hostWithGuest(nearby)
-        val first = assertNotNull(host.game.value)
-        nearby.hostSent.clear()
-        assertTrue(host.playAgain { "Player $it" })
+        assertEquals("jo" to NetMessage.Hello(PROTOCOL_VERSION, "Jo", null, token = "t1"), host.received.last())
+        host.send("jo", NetMessage.Refused(RefusedReason.STARTED))
         runCurrent()
-        val again = assertNotNull(host.game.value)
-        assertTrue(again.id != first.id)
-        assertEquals(PlayerType.NEARBY, again.players[1].type)
-        assertEquals("Jo", again.players[1].name)
-        assertEquals(SavedGameJson.encode(again, withLog = false), (nearby.hostSent.first { it.first == "jo" }.second as NetMessage.Game).json)
-
-        nearby.fromGuest("jo", NetMessage.Leave)
-        runCurrent()
-        assertTrue(host.playAgain { "Player $it" })
-        runCurrent()
-        val third = assertNotNull(host.game.value)
-        assertEquals(PlayerType.AI, third.players[1].type)
-        assertEquals("Jo", third.players[1].name)
+        assertEquals(GuestState.Lost, guest.guestState.value)
     }
 
     @Test
     fun `a guest can't play again itself - and shows the host's next game afresh`() = runTest(dispatcher) {
-        val nearby = FakeNearby()
         val guest = viewModel()
-        guest.join(nearby, FoundGame("host", "Sam"), "Jo", null)
-        checkNotNull(nearby.joinEvents)(LinkEvent.Connected("host"))
-        nearby.fromHost(NetMessage.Welcome(1, "t1"))
-        val players = listOf(PlayerConfig(1, PlayerType.HUMAN, "Sam"), PlayerConfig(2, PlayerType.NEARBY, "Jo"))
+        val host = joinedGuest(guest)
         val start = StartedGame(GameMode.CLASSIC, players, GameState.new(GameMode.CLASSIC, 2, first = 0), first = 0, id = "a".repeat(32))
-        nearby.fromHost(NetMessage.Game(1, SavedGameJson.encode(start)))
+        host.send("jo", NetMessage.Game(1, SavedGameJson.encode(start)))
         runCurrent()
-        nearby.fromHost(NetMessage.Game(2, SavedGameJson.encode(start.copy(state = start.state.copy(current = 1)))))
+        host.send("jo", NetMessage.Game(2, SavedGameJson.encode(start.copy(state = start.state.copy(current = 1)))))
         runCurrent()
         assertEquals(1, guest.game.value?.steps)
 
@@ -395,44 +370,10 @@ class NetplayGameTest {
         assertEquals("a".repeat(32), guest.game.value?.id)
 
         val next = start.copy(id = "b".repeat(32), startedAtEpochMillis = 2_000L)
-        nearby.fromHost(NetMessage.Game(3, SavedGameJson.encode(next)))
+        host.send("jo", NetMessage.Game(3, SavedGameJson.encode(next)))
         runCurrent()
         assertEquals("b".repeat(32), guest.game.value?.id)
         assertEquals(0, guest.game.value?.steps)
         assertEquals(1, guest.game.value?.guestSeat)
-    }
-
-    @Test
-    fun `a guest reconnecting to another host of the same name is refused - and tries the next one`() = runTest(dispatcher) {
-        val nearby = FakeNearby()
-        val guest = viewModel()
-        guest.join(nearby, FoundGame("host", "Sam"), "Jo", null)
-        checkNotNull(nearby.joinEvents)(LinkEvent.Connected("host"))
-        nearby.fromHost(NetMessage.Welcome(1, "t1"))
-        val players = listOf(PlayerConfig(1, PlayerType.HUMAN, "Sam"), PlayerConfig(2, PlayerType.NEARBY, "Jo"))
-        val start = StartedGame(GameMode.CLASSIC, players, GameState.new(GameMode.CLASSIC, 2, first = 0), first = 0, id = "a".repeat(32))
-        nearby.fromHost(NetMessage.Game(1, SavedGameJson.encode(start)))
-        runCurrent()
-        checkNotNull(nearby.joinEvents)(LinkEvent.Disconnected("host"))
-        runCurrent()
-
-        val sams = listOf(FoundGame("other-sam", "Sam"), FoundGame("host2", "Sam"))
-        checkNotNull(nearby.found)(sams)
-        assertEquals(FoundGame("other-sam", "Sam"), nearby.joined.last())
-        checkNotNull(nearby.joinEvents)(LinkEvent.Connected("other-sam"))
-        nearby.fromHost(NetMessage.Refused(RefusedReason.STARTED))
-        runCurrent()
-        assertIs<GuestState.Reconnecting>(guest.guestState.value)
-        assertEquals(FoundGame("host2", "Sam"), nearby.joined.last())
-        // The search finding both again doesn't send it back to the one that refused it.
-        checkNotNull(nearby.found)(sams)
-        assertEquals(FoundGame("host2", "Sam"), nearby.joined.last())
-
-        checkNotNull(nearby.joinEvents)(LinkEvent.Connected("host2"))
-        assertEquals(NetMessage.Hello(PROTOCOL_VERSION, "Jo", null, token = "t1"), nearby.guestSent.last())
-        nearby.fromHost(NetMessage.Welcome(1, "t1"))
-        nearby.fromHost(NetMessage.Game(2, SavedGameJson.encode(start)))
-        runCurrent()
-        assertIs<GuestState.Playing>(guest.guestState.value)
     }
 }

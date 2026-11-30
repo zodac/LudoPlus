@@ -1,8 +1,8 @@
 # LudoPlus: netplay
 
 **Phase 13 from 2026-12-01: online play replaces Nearby.** Phones anywhere play one game together through a relay
-(Firebase Realtime Database), joined by a short code. Nearby (Phase 12, below until slice 1 removes it) was never
-released to players: the play app isn't on the store yet, and the github app never had it. This file is the plan and
+(Firebase Realtime Database), joined by a short code. Nearby (Phase 12, removed by slice 1) was never released to
+players: the play app isn't on the store yet, and the github app never had it. This file is the plan and
 the one source on the subject. Commits go under `[Netplay]`.
 
 ## Decisions
@@ -26,7 +26,7 @@ the one source on the subject. Commits go under `[Netplay]`.
 - **The host is the authority.** It runs the game as now (its `GameViewModel`): it rolls, applies every action, and
     sends the whole game to every phone after each change. A joining phone (a **guest**) never runs the engine: it shows
     the game it was sent, and sends the host its player's roll or move, which the host checks as it checks a tap.
-- **The protocol** (`netplay/NetMessage.kt`): small JSON messages, each with a type, over Nearby's byte payloads.
+- **The protocol** (`netplay/NetMessage.kt`): small JSON messages, each with a type, sent as the transport's bytes.
     The host's game is sent as `SavedGameJson`, the format that already round-trips every state.
     - Guest to host: `Hello` (protocol version, the player's name and colour, and, coming back, its seat's token),
         `Roll`, `Move` (pawn, owner, die, and once it has landed on a Swap, whose pawn to swap with), `Leave`.
@@ -34,63 +34,31 @@ the one source on the subject. Commits go under `[Netplay]`.
         another version), `Lobby` (the seats and who has taken them), `Game` (the whole game, numbered), `Ended`.
     - A version mismatch is refused at `Hello`, with "update the app". Version 3 (2026-11-25): a Swap's landing and its pick
         are two moves, Call Ups are banked, and Colour Rush's stars are claimed.
-- **Sessions** (`HostSession`, `GuestSession`): the lobby and the game's messages as pure state machines over a
-    `NetLink` (send, receive, connected): tested without radios.
-- **The transport seam** (`netplay/Nearby.kt`): advertise, discover, connect, accept, send, receive, disconnect;
-    `NearbyConnections` in the play flavour (`Strategy.P2P_STAR`: the host the star's centre), `NoNearby`
-    elsewhere. Its permissions (Bluetooth and nearby Wi-Fi, and location up to Android 12) are asked for when the player
-    first hosts or joins, never at launch.
-- **The device's own seat** is no longer always seat 1 in a Nearby game: what records and achievements count as "this
+- **Sessions** (`HostSession`, `GuestSession`): the lobby and the game's messages as pure state machines over a link
+    (send, receive, connected): tested without a network.
+- **The transport seam** (`netplay/Netplay.kt`, from slice 1): `host(name)` opens a room and gives a `Hosting`, whose
+    `code` is the room's join code once it has one; `join(code, name)` gives a `Joining`. `LinkEvent`s (connected,
+    received, disconnected) name the other side by its id: a guest's (the relay's anonymous uid) on the host, the host's on
+    a guest. A code with no room behind it is a disconnect with no connect before it. Callbacks come on the main thread,
+    never inside the call that set them off. `NoNetplay` for previews, tests, and the github app, and in the play app
+    until slice 4; `InMemoryRelay` (`commonTest`) for the tests, with the relay's rooms, inboxes, and presence.
+- **The join code** (`JoinCode`): 6 characters from 30 (no 0/O, 1/I/L, or U): about 729 million codes. The join page
+    upper-cases what's typed and drops what the alphabet leaves out.
+- **The device's own seat** is no longer always seat 1 in an online game: what records and achievements count as "this
     device's" is the seat the game names (`StartedGame.guestSeat`), 0 everywhere else.
+- **A guest coming back** joins its room again by code (its uid unchanged) and says `Hello` with its seat's token; a
+    failed link is tried again every `REJOIN_RETRY_MILLIS` (3 s) for `RECONNECT_MILLIS` (2 minutes on screen). A host
+    that refuses it, or seats it afresh, has given its seat up: it's `Lost`. The host's resent last game, under the number
+    the guest already has, ends its reconnecting.
 
 ## Phase 12: Nearby (removed in Phase 13, slice 1)
 
-1. **Done** (2026-11-18): the protocol and the sessions, pure and tested (`NetplaySessionsTest`).
-2. **Built** (2026-11-18; untested on phones): the transport (`NearbyConnections`, its permissions asked for as the
-    lobby or join page opens) and the lobby: New Game's type chip cycles Player, CPU, Nearby (where Nearby is
-    available); Start with a Nearby seat opens the lobby (`PLAY_LOBBY`), whose Start is enabled once every Nearby seat is
-    taken; "Join a game nearby" under New Game's Start opens the join page (`JOIN_GRAPH`), listing the games found.
-3. **Built** (2026-11-18; untested on phones): the game over the link (`NetplayGameTest`). The host's `GameViewModel`
-    sends the game after every change and takes a guest's roll or move only for its own seat on its turn; its own taps
-    don't play a Nearby seat (`StartedGame.currentIsCpu` covers them); a guest that leaves is played by the CPU, and a
-    hosted game continued later has the CPU in every Nearby seat. The guest's `GameViewModel` shows the host's game at
-    its own seat (`StartedGame.guestSeat`), sends its roll and move, saves nothing, and records and earns for its own
-    seat alone (`AchievementTracker(mySeat)`, `AchievementEngine.atGameStart(mySeat)`, `GameRecordRepository.recordGame`).
-    A finished game can now be sent (`SavedGameJson`'s `finished` flag), never continued.
-    The `GameViewModel` keeps hosting in `NearbyHosting` (the lobby, guests' actions, turn timeouts, away seats) and
-    joining in `NearbyJoining` (the link, rolls and moves sent, reconnecting); each reaches the game only through it.
-4. **Built** (2026-11-18; untested on phones): reconnecting, turn timeouts, and the CPU stepping in.
-    - A guest that sends `Leave` is gone for good: the CPU takes its seat (`PlayerType.AI`) and its token is forgotten.
-    - A guest whose link drops in the game is **away** (`HostSession.away`): its seat stays Nearby, the CPU plays it,
-        and the host is findable again (`Hosting.setFindable`) while any seat is away. The guest
-        (`GuestState.Reconnecting`, the board still up) looks for a game under its host's name for `RECONNECT_MILLIS`
-        (2 minutes on screen) and says `Hello` with its token over the new link; the host gives the seat back with
-        `Welcome` and the latest `Game`. A token's seat is taken back even from a link the host hasn't yet seen drop.
-        Not found in time, or refused, it's `Lost`. A link lost in the lobby, or after the game, is lost for good.
-    - **Turn timeout**: on the host, a guest has `GUEST_TURN_MILLIS` (60 s, while the host's game is on screen) for each
-        roll and move; one it doesn't make, the CPU makes, and the rest of that turn. A roll or move from the guest
-        takes the turn back. `TURN_WARNING_MILLIS` (15 s) before the end, the host sends that guest `TurnEnding`
-        (2026-11-23): its board says "Your turn is nearly up: play now, or the CPU will." and its phone buzzes, until
-        the next game it's sent. An older guest reads the message as nothing, so the protocol's version stays 1.
-    - **Reconnecting to the right host**: a host refuses a `Hello` carrying a token it never gave (`STARTED`), in the
-        lobby too; a guest coming back that's refused, or welcomed under another token (an older host of the same
-        name seating it afresh), stays `Reconnecting`, drops that link, and tries the next game of its host's name,
-        never again the one that refused it, until `RECONNECT_MILLIS` runs out (2026-11-23).
-    - The board says so in a line over the players (a polite live region): the guest's "Reconnecting to the host...",
-        "Lost the host's phone.", or "The host ended the game."; the host's "Jo dropped out: the CPU plays for now"
-        (or how many did) (`NetplayNoticeTest`).
-5. **Done but the phones** (2026-11-18): the privacy policy (section 4a, a dropped phone's rejoining too), the
-    data-safety draft (`PUBLISHING.md`, "Data safety": nothing collected, as the phones talk directly), `CLAUDE.md`'s
-    aims, and `README.md` and the store description (`assets/full-description.txt`). Left for the maintainer: the check
-    on two phones, which needs a Play-signed build from an internal testing track (`PLAY_GAMES.md`, "Testing"), so a
-    Play Console project first, and the data-safety form itself.
-
-**Playing again** (2026-11-23): the host's Game Over Play Again starts the next game with each guest in its seat, as
-named in the lobby, the CPU in a seat whose guest left, and sends it at once. A guest's Game Over has no Play Again:
-while it's linked, a line says "If the host plays again, the new game starts here.", and the host's next game (a new
-id) replaces the finished one there, set up afresh for its own seat's achievements and records.
-
-Known gap: a host that leaves ends the session for everyone (each guest sees "The host ended the game").
+Built 2026-11-18 to 2026-11-23 over Google's Nearby Connections, never on phones, and removed on 2026-12-01 (`git log
+--grep Nearby`). What it built carries on over the relay: the protocol and the sessions, the host as the authority, a
+guest that leaves played by the CPU, an away seat played by the CPU until its guest is back, turn timeouts with
+`TurnEnding`'s warning, the board's notices (`NetplayNoticeTest`), and Play Again keeping each guest in its seat. What
+went with Nearby: discovery by host name, the host's findability, and the permissions (Bluetooth, nearby Wi-Fi, and
+location).
 
 ## The online plan (Phase 13)
 
@@ -99,8 +67,8 @@ from the maintainer; slice 2 needs the Firebase project.
 
 ### The relay's shape
 
-- **Rooms.** `rooms/{code}`, under a 6-character join code from an alphabet with no look-alikes (no 0/O, 1/I/L):
-    about 700 million codes. The host claims a code in a transaction, retrying on a clash. There's no matchmaking and
+- **Rooms.** `rooms/{code}`, under a 6-character join code (`JoinCode`) from an alphabet with no look-alikes (no 0/O,
+    1/I/L, or U): about 729 million codes. The host claims a code in a transaction, retrying on a clash. There's no matchmaking and
     no list of rooms: players meet only people they gave the code to, so nothing needs moderating.
 
     ```text
@@ -125,7 +93,7 @@ from the maintainer; slice 2 needs the Firebase project.
 
 ### Slices
 
-1. **A transport-neutral seam, Nearby removed** (pure; no Firebase yet).
+1. **Done** (2026-12-01): **a transport-neutral seam, Nearby removed** (pure; no Firebase yet).
     - `netplay/Nearby.kt` becomes `netplay/Netplay.kt`: `host(name)` gives a `Hosting` with its room `code`,
         `join(code, name)` a `Joining`; discovery, `FoundGame`, `setFindable`, and `requestPermissions` go. `LinkEvent`
         stays, its endpoint the guest's id. `NoNetplay` for previews, tests, and the github app.
@@ -137,6 +105,9 @@ from the maintainer; slice 2 needs the Firebase project.
         `NetplaySessionsTest` and `NetplayGameTest` through the new seam.
     - Player text: "Nearby player" becomes "Online player", "Join a game nearby" becomes "Join with a code", the
         permission texts go (`I18N.md`). Each change keeps its spoken text asserted word for word.
+    - Also done here: the join code's alphabet, generation, and reading (`JoinCodeTest`, slice 3's pure part), and a
+        plain lobby code and join field, which slice 5 finishes. The privacy policy, `README.md`, and the store
+        description still describe Nearby until slice 7.
 2. **The Firebase project and the build.**
     - The maintainer's steps: a Firebase project on Spark, linked to the Play Console's Google Cloud project; the play
         app registered (`net.zodac.ludoplus`); anonymous sign-in on; the Realtime Database in one region

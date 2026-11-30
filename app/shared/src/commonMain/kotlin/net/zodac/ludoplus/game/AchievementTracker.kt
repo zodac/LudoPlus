@@ -24,11 +24,11 @@ import net.zodac.ludoplus.model.portalAt
  */
 class AchievementTracker(
     private val players: List<PlayerConfig>,
-    /** The seat this device's player is in: seat 0, but for a guest's in a Nearby game (`.claude/NETPLAY.md`). */
+    /** The seat this device's player is in: seat 0, but for a guest's in an online game (`.claude/NETPLAY.md`). */
     private val mySeat: Int = 0,
 ) {
 
-    private val active = players.getOrNull(mySeat)?.type.let { it == PlayerType.HUMAN || it == PlayerType.NEARBY }
+    private val active = players.getOrNull(mySeat)?.type.let { it == PlayerType.HUMAN || it == PlayerType.ONLINE }
 
     /** Player 1's rolls, 6s, and squares moved not yet handed over: see the class doc. */
     private val pending = mutableMapOf<AchievementCounter, Int>()
