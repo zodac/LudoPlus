@@ -12,6 +12,7 @@ import net.zodac.ludoplus.game.GameState
 import net.zodac.ludoplus.game.LogEntry
 import net.zodac.ludoplus.game.LudoEngine
 import net.zodac.ludoplus.game.MoveLog
+import net.zodac.ludoplus.game.Portals
 import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.model.BoardGeometry
 import net.zodac.ludoplus.model.Difficulty
@@ -211,24 +212,34 @@ class SavedGameJsonTest {
             if (i == 0) side.copy(pawns = listOf(1, PawnPosition.YARD_PROGRESS, PawnPosition.YARD_PROGRESS, PawnPosition.YARD_PROGRESS)) else side
         })
         val json = SavedGameJson.encode(game(state).copy(mode = GameMode.PORTALS))
-        val old = json.replace(Regex(""","portals":\[[^\]]*\]"""), "").replace(Regex(""","seed":"[^"]*""""), "")
-        assertTrue(""""portals":""" !in old && """"seed":""" !in old, old)
+        val old = json.replace(Regex(""","portals":\[[^\]]*\]"""), "").replace(Regex(""","portalOpenings":\d+"""), "").replace(Regex(""","seed":"[^"]*""""), "")
+        assertTrue(""""portals":""" !in old && """"portalOpenings":""" !in old && """"seed":""" !in old, old)
         val back = SavedGameJson.decode(old).state
         assertEquals(BoardGeometry.CLASSIC.portals, back.portals)
         assertEquals(0L, back.seed)
-        assertEquals(state.copy(seed = 0), back)
+        assertEquals(state.copy(seed = 0, portals = BoardGeometry.CLASSIC.portals, portalOpenings = Portals.GUARDED_OPENINGS), back)
+    }
+
+    @Test
+    fun `a Portals game saved with every pair - before a game had one - comes back with them all - and its openings past the guarded ones`() {
+        val state = GameState.new(GameMode.PORTALS, 4, seed = 99).copy(portals = BoardGeometry.CLASSIC.portals)
+        val json = SavedGameJson.encode(game(state).copy(mode = GameMode.PORTALS))
+        val old = json.replace(Regex(""","portalOpenings":\d+"""), "")
+        assertTrue(""""portalOpenings":""" !in old && """"portals":""" in old, old)
+        assertEquals(state.copy(portalOpenings = Portals.GUARDED_OPENINGS), SavedGameJson.decode(old).state)
+        assertEquals(state, SavedGameJson.decode(json).state)
     }
 
     @Test
     fun `a Portals game whose portals don't fit isn't read`() {
-        val json = SavedGameJson.encode(game(GameState.new(GameMode.PORTALS, 4)).copy(mode = GameMode.PORTALS))
+        val json = SavedGameJson.encode(game(GameState.new(GameMode.PORTALS, 4).copy(portals = BoardGeometry.CLASSIC.portals)).copy(mode = GameMode.PORTALS))
         val pairs = checkNotNull(Regex(""""portals":\[[^\]]*\]""").find(json)).value
         for (bad in listOf(
-            // A safe square, the square before a start, two pairs on one square, a pair missing, and a pair twice.
+            // A safe square, the square before a start, two pairs on one square, no pair at all, and a pair twice.
             pairs.replace("""{"seat":0,"long":false,"first":3}""", """{"seat":0,"long":false,"first":8}"""),
             pairs.replace("""{"seat":0,"long":false,"first":3}""", """{"seat":0,"long":false,"first":12}"""),
             pairs.replace("""{"seat":0,"long":false,"first":3}""", """{"seat":0,"long":false,"first":16}"""),
-            pairs.replace("""{"seat":0,"long":false,"first":3},""", ""),
+            """"portals":[]""",
             pairs.replace("""{"seat":0,"long":false,"first":3}""", """{"seat":1,"long":false,"first":3}"""),
         )) {
             assertTrue(bad != pairs)

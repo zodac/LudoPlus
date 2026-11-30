@@ -14,6 +14,7 @@ import net.zodac.ludoplus.model.PawnPosition.Companion.YARD_PROGRESS
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.model.PowerUp
+import net.zodac.ludoplus.model.firstPortal
 import net.zodac.ludoplus.model.withHouseRules
 
 private const val RED = 0
@@ -31,6 +32,8 @@ private val table = List(4) { PlayerConfig(it + 1, if (it == 0) PlayerType.HUMAN
 private fun game(mode: GameMode, vararg pawns: List<Int>, current: Int = RED, houseRules: Set<HouseRule> = emptySet()): GameState {
     val new = GameState.new(mode, 4, first = current, rules = mode.rules.withHouseRules(houseRules), seed = 5)
     return new.copy(players = new.players.mapIndexed { i, side -> side.copy(pawns = pawns.getOrElse(i) { side.pawns }) }, powerUps = emptyMap())
+        // Portals' one pair where it was first laid out: red's 3 and 10.
+        .let { if (it.rules.portals) it.copy(portals = listOf(it.board.firstPortal)) else it }
 }
 
 private fun GameState.red(change: (PlayerState) -> PlayerState) = copy(players = players.mapIndexed { i, side -> if (i == RED) change(side) else side })

@@ -36,6 +36,7 @@ import net.zodac.ludoplus.model.BoardGeometry
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.model.PowerUp
+import net.zodac.ludoplus.model.portals
 import net.zodac.ludoplus.ui.style.MovableRing
 import net.zodac.ludoplus.ui.theme.BoardIvory
 import net.zodac.ludoplus.ui.theme.LudoPlusTheme
@@ -66,7 +67,8 @@ class BoardTilesTest : UiTest() {
     }
 
     private fun game(mode: GameMode, vararg red: Int, powerUps: Map<Int, PowerUp> = emptyMap()): GameState {
-        val new = GameState.new(mode, 4)
+        // A Portals game with every pair where it was first laid out, as one saved before a game had one.
+        val new = GameState.new(mode, 4).let { if (it.rules.portals) it.copy(portals = it.board.portals) else it }
         return new.copy(players = new.players.mapIndexed { i, it -> if (i == 0) it.copy(pawns = List(4) { pawn -> red.getOrElse(pawn) { Y } }) else it }, powerUps = powerUps)
     }
 

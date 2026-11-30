@@ -36,6 +36,7 @@ import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.model.PowerUp
 import net.zodac.ludoplus.model.TeamMode
+import net.zodac.ludoplus.model.firstPortal
 import net.zodac.ludoplus.model.withHouseRules
 import net.zodac.ludoplus.platform.LocalPlatformServices
 import net.zodac.ludoplus.platform.SilentPlatformServices
@@ -121,14 +122,13 @@ class BoardSemanticsTest : UiTest() {
 
     @Test
     fun `portals - each says where it leads - and a move through one says so`() = uiTest(TestScreen(411, 891)) {
-        val new = GameState.new(GameMode.PORTALS, 4)
+        // The game's one pair where it was first laid out: 3 and 10.
+        val new = GameState.new(GameMode.PORTALS, 4).let { it.copy(portals = listOf(it.board.firstPortal)) }
         val pawns = listOf(listOf(1, 12, Y, Y), listOf(49, Y, Y, Y))
         show(LudoEngine.applyRoll(new.copy(players = new.players.mapIndexed { i, p -> p.copy(pawns = pawns.getOrElse(i) { listOf(Y, Y, Y, Y) }) }), 2))
         listOf(
             "Tile 4, portal to tile 11, empty",
             "Tile 11, portal to tile 4, Green pawn 1, 7 tiles from home",
-            "Tile 7, portal to tile 23, empty",
-            "Tile 23, portal to tile 7, empty",
         ).forEach { compose.onNodeWithContentDescription(it).assertExists() }
         compose.onNodeWithContentDescription("Tile 2, Red pawn 1, 55 tiles from home")
             .assert(onClickLabel("Move Red pawn 1 2 tiles, through a portal to tile 11, capturing Green pawn 1"))

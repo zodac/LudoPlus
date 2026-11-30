@@ -144,7 +144,9 @@ roll and 6 counters.
 portal open (2026-11-24), Untouchable (5.3%, against 1.3%). Squares moved are those
 walked, not those a portal skips. With pairs used up and opened again elsewhere (2026-11-26), There And Back Again is a
 pair (by its symbol) gone through one way and later the other, wherever it has opened since, not its same squares: 62%
-of games, from 45%; Double Delivery 12% and Untouchable 3.2% (from 10% and 4.5%, the same 1,000 games).
+of games, from 45%; Double Delivery 12% and Untouchable 3.2% (from 10% and 4.5%, the same 1,000 games). These figures
+are from games with every pair; a game has had one (its first four openings within a player's stretch) since
+2026-12-01, not yet measured.
 
 ## Survival (a mode)
 

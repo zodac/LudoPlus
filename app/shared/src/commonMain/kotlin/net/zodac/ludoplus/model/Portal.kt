@@ -19,11 +19,22 @@ data class Portal(val seat: Int, val long: Boolean, val first: Int, val second: 
 }
 
 /**
- * The board's portals as a game starts: for each seat, a short pair within its own stretch of the track and a long one
- * into the next seat's, the same for every seat so none is favoured, and open to all. None is on a safe square.
+ * The board's pairs of portals, each where it was first laid out: for each seat, a short pair within its own stretch of the
+ * track and a long one into the next seat's, open to all. None is on a safe square. A game starts with one of them
+ * ([firstPortal]); a game saved before then has them all.
  */
 val BoardGeometry.portals: List<Portal>
     get() = (0..<seats).flatMap { listOf(shortPortal(it), longPortal(it)) }
+
+/** The one pair a Portals game has: the first seat's short one, opened wherever the game starts it. */
+val BoardGeometry.firstPortal: Portal get() = shortPortal(0)
+
+/**
+ * Whether [portal] lies within one player's stretch of the track, players at [seats]: none of their start squares is
+ * between its ends, so it never takes a pawn past one.
+ */
+fun BoardGeometry.isWithinStretch(portal: Portal, seats: List<Int>): Boolean =
+    seats.none { (startSquare(it) - portal.first).mod(trackLength) in 1..portal.steps }
 
 private fun BoardGeometry.shortPortal(seat: Int): Portal = portal(seat, long = false, from = SHORT_FROM, to = SHORT_TO)
 

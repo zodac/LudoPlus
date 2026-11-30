@@ -32,6 +32,8 @@ data class GameState(
     val knockedOut: List<Int> = emptyList(),
     /** Where the rules have portals, each pair open on the track ([Portals]): empty otherwise. */
     val portals: List<Portal> = emptyList(),
+    /** Where the rules have portals, how many times a pair has opened this game, the start's included ([Portals.GUARDED_OPENINGS]). */
+    val portalOpenings: Int = 0,
     /** Where the rules have power-ups, each one on the board, by its absolute track square. */
     val powerUps: Map<Int, PowerUp> = emptyMap(),
     /** Where the rules have power-ups, how many turns until a new one comes, as the last of them starts. */

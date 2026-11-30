@@ -1235,9 +1235,9 @@
     <string name="rules_two_dice_1">Two Dice rolls two dice at once. Move a pawn by each die, one after the other, in either order: the same pawn twice, or two pawns. Tap a die to pick the one your next move uses.</string>
     <string name="rules_two_dice_2">A 6 on either die brings a pawn out of the yard, and the other die can move it on. If a die has no move, it's lost.</string>
     <string name="rules_two_dice_3">Roll a double and you roll again once both dice are moved, but three doubles in a row end your turn. A capture, or a pawn brought home, still earns another roll.</string>
-    <string name="rules_portals_1">Portals come in pairs, told by their colour and symbol. If your move ends on one, your pawn comes out at the other, whether that's further on or further back. Passing over a portal does nothing. Once a pawn goes through a pair, it closes and opens again somewhere else.</string>
+    <string name="rules_portals_1">There's one pair of portals on the track. If your move ends on one, your pawn comes out at the other, whether that's further on or further back. Passing over a portal does nothing. Once a pawn goes through the pair, it closes and opens again somewhere else.</string>
     <string name="rules_portals_2">Your pawn only captures where it comes out. While it waits on a portal, rivals who land there go through without capturing it, but one coming out there captures it.</string>
-    <string name="rules_portals_3">Long portals, with a split ring, are further apart than short ones, and keep their length wherever they open. One that reaches past your own start tile takes your pawn most of the way home, or most of the way back.</string>
+    <string name="rules_portals_3">The pair is always 7 tiles apart. For its first four places, the start's included, it stays between two players' start tiles. After that, it can open across your own start tile, and then it takes your pawn most of the way home, or most of the way back.</string>
     <string name="rules_survival_1">In Survival there's no home to reach. Each player's six pawns start out on their start tile and go round the track until one player is left.</string>
     <string name="rules_survival_2">A captured pawn is out of the game. Lose all six and you're out: the last player with a pawn left wins, and everyone else is placed by how long they lasted.</string>
     <string name="rules_survival_3">Start tiles and star tiles are safe at first. In Overtime the start tiles stop being safe, and in Sudden Death the star tiles do too. The line above the board counts the rounds: with more players it takes longer, and each player knocked out brings it sooner.</string>
@@ -1272,7 +1272,7 @@
     <!-- What TalkBack says for the board on each Game Modes page of the Rules (ui/rules/RulesBoard.kt). -->
     <string name="rules_colour_rush_board_cd">Board: a game of Colour Rush. The tiles each player has claimed are in their colour, behind their pawns. Red has claimed the most.</string>
     <string name="rules_two_dice_board_cd">Board: a game of Two Dice, with pawns of every colour out on the track. Under it, the dice show 6 and 3.</string>
-    <string name="rules_portals_board_cd">Board: a game of Portals, with every pair of portals on the track. A red pawn waits on one.</string>
+    <string name="rules_portals_board_cd">Board: a game of Portals, with its pair of portals on the track. A red pawn waits on one.</string>
     <string name="rules_survival_board_cd">Board: a game of Survival in the Cataclysm. Six tiles of the track have vanished, the start and star tiles are crossed out as no longer safe, and each yard crosses out the pawns its player has lost.</string>
     <string name="rules_chaos_board_cd">Board: a game of Chaos, with one of each power-up on the track. A green pawn has a shield, and Red's yard shows 2 doubled rolls left and 1 Call Up banked.</string>
     <string name="rules_haunted_house_board_cd">Board: a game of Haunted House, with its two ghosts on the track, one 2 tiles ahead of a red pawn.</string>

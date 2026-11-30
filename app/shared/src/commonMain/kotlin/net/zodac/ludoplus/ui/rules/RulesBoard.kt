@@ -26,6 +26,7 @@ import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PawnPosition
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.model.PowerUp
+import net.zodac.ludoplus.model.firstPortal
 import net.zodac.ludoplus.resources.Res
 import net.zodac.ludoplus.resources.rules_chaos_board_cd
 import net.zodac.ludoplus.resources.rules_colour_rush_board_cd
@@ -73,8 +74,11 @@ private val TWO_DICE_BOARD = staged(GameMode.TWO_DICE, listOf(4, 20, Y, Y), list
 /** The roll the Two Dice board shows: a 6, to bring a pawn out, and a 3 to move it on. */
 private val TWO_DICE_ROLL = listOf(6, 3)
 
-/** Portals: every pair on the track, a pawn waiting on one, the others around them. */
-private val PORTALS_BOARD = staged(GameMode.PORTALS, listOf(10, 1, Y, Y), listOf(17, Y, Y, Y), listOf(5, Y, Y, Y), listOf(20, 12, Y, Y))
+/** Portals: the one pair on the track, a pawn waiting on one end, the others around them. */
+private val PORTALS_BOARD = staged(GameMode.PORTALS, listOf(10, 1, Y, Y), listOf(17, Y, Y, Y), listOf(5, Y, Y, Y), listOf(20, 12, Y, Y)) {
+    // Red's 3 and 10, red's pawn waiting on 10.
+    copy(portals = listOf(board.firstPortal))
+}
 
 /** Survival: the Cataclysm come, squares gone from the track, the start and star squares marked unsafe, and pawns lost. */
 private val SURVIVAL_BOARD = staged(

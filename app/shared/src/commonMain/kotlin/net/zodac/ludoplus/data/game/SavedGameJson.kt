@@ -34,6 +34,7 @@ import net.zodac.ludoplus.game.LudoEngine
 import net.zodac.ludoplus.game.Move
 import net.zodac.ludoplus.game.PawnRef
 import net.zodac.ludoplus.game.PlayerState
+import net.zodac.ludoplus.game.Portals
 import net.zodac.ludoplus.game.PowerUpEffect
 import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.model.BoardGeometry
@@ -215,6 +216,7 @@ object SavedGameJson {
         // The portals open, each pair by its name and its first square; absent where the rules have none.
         if (state.rules.portals) {
             put("portals", JsonArray(state.portals.map { buildJsonObject { put("seat", it.seat); put("long", it.long); put("first", it.first) } }))
+            put("portalOpenings", state.portalOpenings)
         }
         // The power-ups on the board, the turns until the next, and what their chances are drawn from; absent where the rules have none.
         if (state.rules.powerUps) {
@@ -243,8 +245,8 @@ object SavedGameJson {
     }
 
     /**
-     * The portals open in [obj], each of [board]'s pairs ([portals]) once, where it opens: anywhere a portal may be, no two
-     * sharing a square. The board's own where [obj] has none.
+     * The portals open in [obj], one or more of [board]'s pairs ([portals]), each once, where it opens: anywhere a portal may
+     * be, no two sharing a square. All the board's own where [obj] has none.
      */
     private fun decodePortals(obj: JsonObject, board: BoardGeometry): List<Portal> {
         if ("portals" !in obj) return board.portals
@@ -254,7 +256,7 @@ object SavedGameJson {
             require(first in 0..<board.trackLength) { "A portal is off the track" }
             pair.openAt(board, first)
         }
-        require(open.size == board.portals.size && board.portals.all { pair -> open.count(pair::isPair) == 1 }) { "The portals aren't the board's pairs" }
+        require(open.isNotEmpty() && board.portals.all { pair -> open.count(pair::isPair) <= 1 }) { "The portals aren't the board's pairs" }
         val ends = open.flatMap { listOf(it.first, it.second) }
         require(ends.distinct().size == ends.size && ends.all(board::canHavePortal)) { "A portal is where one can't be" }
         return open
@@ -352,6 +354,9 @@ object SavedGameJson {
         require(pityFrom == null || (pityFrom.size == playerCount && pityFrom.indices.all { pityFrom[it] in 0..players[it].turns })) { "The turns a free pawn counts from don't fit" }
         // A Portals game saved before its portals moved has the board's own, and no seed: the first drawn from 0.
         val portals = if (rules.portals) decodePortals(obj, board) else emptyList()
+        // Absent in a game saved before a game had one pair, whose openings are all past the guarded ones.
+        val portalOpenings = if (rules.portals) obj.intOrNull("portalOpenings") ?: Portals.GUARDED_OPENINGS else 0
+        require(portalOpenings >= 0) { "The portals' openings don't fit" }
         val seed = when {
             !rules.hasChances -> 0
             rules.portals && "portals" !in obj -> 0
@@ -370,6 +375,7 @@ object SavedGameJson {
                 roundsPlayed = roundsPlayed,
                 knockedOut = knockedOut,
                 portals = portals,
+                portalOpenings = portalOpenings,
                 powerUps = powerUps,
                 turnsToPowerUp = turnsToPowerUp,
                 claimed = claimed,
@@ -410,6 +416,7 @@ object SavedGameJson {
             roundsPlayed = roundsPlayed,
             knockedOut = knockedOut,
             portals = portals,
+            portalOpenings = portalOpenings,
             powerUps = powerUps,
             turnsToPowerUp = turnsToPowerUp,
                 claimed = claimed,
