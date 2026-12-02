@@ -30,7 +30,8 @@ interface GameServices {
     /** The ids of the achievements the service says are unlocked, or null if it couldn't be asked. */
     suspend fun unlockedAchievementIds(): Set<String>?
 
-    suspend fun unlock(achievementId: String)
+    /** True once the service has it to keep (offline too), or there's nothing of it to send; false if it couldn't be handed over. */
+    suspend fun unlock(achievementId: String): Boolean
 
     /**
      * Forward-only and idempotent: [steps] lower than the service already holds changes nothing. True once the service

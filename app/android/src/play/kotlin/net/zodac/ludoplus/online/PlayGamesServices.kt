@@ -215,15 +215,16 @@ class PlayGamesServices private constructor(private val application: Application
     }
 
     /** An incremental achievement is unlocked by filling its steps; Play takes it (offline too) and shows its own pop-up. */
-    override suspend fun unlock(achievementId: String) {
-        val activity = signedInActivity() ?: return
-        val achievement = achievementsById[achievementId] ?: return
-        val playId = playAchievementIds[achievement] ?: return
+    override suspend fun unlock(achievementId: String): Boolean {
+        val activity = signedInActivity() ?: return false
+        val achievement = achievementsById[achievementId] ?: return true
+        val playId = playAchievementIds[achievement] ?: return true
         val client = PlayGames.getAchievementsClient(activity)
         when (val type = achievement.playType) {
             is PlayAchievementType.Incremental -> client.setSteps(playId, type.steps)
             PlayAchievementType.Standard -> client.unlock(playId)
         }
+        return true
     }
 
     /** [steps] is the achievement's own progress, in Play's steps for an incremental one; a standard one has none. */
@@ -339,7 +340,7 @@ class PlayGamesServices private constructor(private val application: Application
         val activity = signedInActivity() ?: return
         scope.launch {
             val intent = PlayGames.getAchievementsClient(activity).achievementsIntent.awaitOrNull("getAchievementsIntent") ?: return@launch
-            launchPlayScreen(activity, ACHIEVEMENTS_UI_KEY, intent)
+            launchPlayScreen(ACHIEVEMENTS_UI_KEY, intent)
         }
     }
 
@@ -361,12 +362,16 @@ class PlayGamesServices private constructor(private val application: Application
         }
         scope.launch {
             val intent = task.awaitOrNull("getLeaderboardIntent") ?: return@launch
-            launchPlayScreen(activity, LEADERBOARD_UI_KEY, intent)
+            launchPlayScreen(LEADERBOARD_UI_KEY, intent)
         }
     }
 
-    /** Opens one of Play's own screens, which Play needs started for a result (it reads the caller), though none comes back. */
-    private fun launchPlayScreen(activity: ComponentActivity, key: String, intent: Intent) {
+    /**
+     * Opens one of Play's own screens, which Play needs started for a result (it reads the caller), though none comes back.
+     * From the Activity attached now, not the one that asked for the screen: that one may have gone while Play answered.
+     */
+    private fun launchPlayScreen(key: String, intent: Intent) {
+        val activity = signedInActivity() ?: return
         lateinit var launcher: ActivityResultLauncher<Intent>
         launcher = activity.activityResultRegistry.register(key, ActivityResultContracts.StartActivityForResult()) {
             launcher.unregister()

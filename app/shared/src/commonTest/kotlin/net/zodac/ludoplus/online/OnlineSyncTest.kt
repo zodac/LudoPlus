@@ -30,9 +30,10 @@ private class SyncServices(account: String?, var remote: Set<String>? = emptySet
     var takesProgress = true
     var asked = 0
     override suspend fun unlockedAchievementIds(): Set<String>? = remote.also { asked++ }
-    override suspend fun unlock(achievementId: String) {
-        unlocked += achievementId
-    }
+    /** While [takesUnlocks] is false it can't be handed any. */
+    var takesUnlocks = true
+    override suspend fun unlock(achievementId: String): Boolean =
+        takesUnlocks.also { if (it) unlocked += achievementId }
     override suspend fun setProgress(achievementId: String, steps: Int): Boolean =
         takesProgress.also {
             if (it) {
@@ -202,6 +203,20 @@ class OnlineSyncTest {
         val sentThisLaunch = services.progressSends.size
         sync(services, store, settings).reconcile()
         assertEquals(first.map { it.first }.toSet(), services.progressSends.drop(sentThisLaunch).map { it.first }.toSet())
+    }
+
+    @Test
+    fun `an unlock the service couldn't be handed leaves the sync unsettled - so coming back syncs again`() = runTest {
+        val services = SyncServices("ann")
+        val sync = sync(services, InMemoryAchievementStore(state(Achievement.GOTCHA)), OnlineSettingsRepository(InMemoryPreferences()))
+        services.takesUnlocks = false
+        sync.reconcile()
+        assertTrue(sync.needsSyncOnReturning())
+
+        services.takesUnlocks = true
+        sync.reconcile()
+        assertEquals(listOf(Achievement.GOTCHA.id), services.unlocked)
+        assertFalse(sync.needsSyncOnReturning())
     }
 
     @Test

@@ -18,7 +18,7 @@ object NoGameServices : GameServices {
 
     override suspend fun unlockedAchievementIds(): Set<String>? = null
 
-    override suspend fun unlock(achievementId: String) = Unit
+    override suspend fun unlock(achievementId: String): Boolean = false
 
     override suspend fun setProgress(achievementId: String, steps: Int): Boolean = false
 

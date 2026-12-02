@@ -212,7 +212,7 @@ class OnlineSync(
         var allSent = true
         for (achievement in Achievement.entries) {
             when {
-                state.isUnlocked(achievement) -> if (achievement.id !in remote) services.unlock(achievement.id)
+                state.isUnlocked(achievement) -> if (achievement.id !in remote && !services.unlock(achievement.id)) allSent = false
                 achievement.progressStyle == ProgressStyle.CUMULATIVE -> {
                     val progress = AchievementEngine.progressOf(achievement, state.counters)
                     if (progress > 0 && !sendProgress(account.accountKey, achievement, progress)) allSent = false
