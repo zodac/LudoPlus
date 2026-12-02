@@ -4,8 +4,8 @@ How the listing's graphics are made, what to change, and the traps. **Running th
 The rest of the Play submission is in `PUBLISHING.md`.
 
 The generator makes the **screenshots** and the **feature graphic**'s GIF, which the README shows, the **hi-res icon**,
-the feature graphic's PNG, and the **promo video**, back for the Play listing in Phase 10 (`StoreArtGeneratorTest`, approved
-2026-11-18; the video's scenes in `StoreScreensGeneratorTest`). `scripts/generate-store-assets.sh` makes the screenshots
+the feature graphic's PNG, and the **promo video** (`StoreArtGeneratorTest`; the video's scenes in
+`StoreScreensGeneratorTest`). `scripts/generate-store-assets.sh` makes the screenshots
 alone by default; `--parts icon,feature,video` the rest.
 
 - **Icon** (`icon` part): the launcher icon's two layers, the middle 76dp of their 108dp canvas, so it follows the

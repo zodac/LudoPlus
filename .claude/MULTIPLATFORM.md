@@ -23,23 +23,26 @@ app/
 │       ├── commonMain/kotlin/net/zodac/ludoplus/
 │       │   ├── model/ game/     the rules engine and StartedGame; game/style/ is which styles exist and what unlocks
 │       │   │                    them (no art), and the saved picks (SavedStyles)
-│       │   ├── data/            Room (scores), DataStore (settings, achievements, in-progress game), SavedGameJson
+│       │   ├── data/            Room (game records), DataStore (settings, achievements, in-progress game), SavedGameJson
 │       │   ├── app/             AppContainer, BuildInfo, and the services every screen shares: AchievementUnlocker,
-│       │   │                    the achievement events (AchievementEvents, announce), ProgressResets
+│       │   │                    the achievement events (AchievementEvents, announce), PlayTimeTracker, ResumeAttempt
 │       │   ├── platform/        PlatformServices and its parts (ui/common/SilentPlatformServices for previews/tests)
 │       │   ├── diagnostics/     Breadcrumbs, the last actions a crash report shows; below every other package
-│       │   ├── online/          the Play Games seam (PLAY_GAMES.md)
-│       │   ├── purchases/       the store seam, for the one purchase (PURCHASES.md)
+│       │   ├── online/          the Play Games seam and the cloud save (PLAY_GAMES.md)
+│       │   ├── purchases/       the store seam (PURCHASES.md)
+│       │   ├── ads/             the ad banner seam (ADS.md)
+│       │   ├── netplay/         the netplay seam, protocol, and sessions (NETPLAY.md)
 │       │   └── navigation/ ui/  Compose; ui/LudoPlusApp.kt is the root. ui/ draws and asks; a rule or constraint it
 │       │                        needs lives below it (a check the form shows is model/'s or game/'s to own)
 │       ├── commonMain/composeResources/   strings, drawables, fonts, files (Res.*)
 │       ├── androidMain/         Android's actuals
 │       ├── commonTest/          logic, view-model and UI tests (kotlin.test), platform-neutral (see "Tests")
 │       └── androidHostTest/     Android's test actuals, the shared tests that hold only on Android, and the checks
-│                                that read the source tree (the i18n guards, the perfect-play table)
+│                                that read the source tree (the i18n guards)
 ├── android/     :app:android - the APK: MainActivity.kt; device/ (AndroidPlatformServices: SoundPool, Vibrator,
 │                SensorManager, Toast, licence JSON; AndroidAppContainer; TextViewLicenceDocument); the play and
-│                github flavours (src/play: Play Games and Play Billing; src/github: AndroidProgressFiles). Its tests are of it alone.
+│                github flavours (src/play: Play Games, Play Billing, and AdMob; src/github: AndroidProgressFiles).
+│                Its tests are of it alone.
 ├── audio/       the sound effects' sources; each app packages them its own way (Android: normalised into res/raw)
 └── licensing/   licence records for everything the app ships (see its README)
 ```
@@ -63,7 +66,7 @@ app/
         namespace, dependencies and anything only it has.
 - **SDK levels** are read from `gradle/android-sdk.properties` (`BuildSettings.kt`'s `androidSdk`). The dependency
     update script and `.github/scripts/android_sdk_packages.sh` read and edit it, so keep each a plain `name=value` line.
-    A module that needs another minSdk (the Baseline Profile's 28, from Phase 5) sets it itself.
+    A module that needs another minSdk (the Baseline Profile's 28) sets it itself.
 - **The Java version** is `toolchainVersion` in `gradle/gradle-daemon-jvm.properties` (`javaVersion`).
 - **The app's version** is the `VERSION` file (`appVersion`).
 - **Custom tasks** (`tasks/`): the audio normalising, and the licence checks (`VerifyLicenseReportTask`,
@@ -93,7 +96,7 @@ app/
 
 - **`commonTest`** is the default home, for UI tests too. It stays platform-neutral, like `commonMain` (the same
     guard). A UI test extends `UiTest` and runs each test in `uiTest { }`, where `compose` drives it as an Android
-    test's rule would (`Showcase`, `UiTestSupport.kt` for the in-memory view models and `AppContainer`).
+    test's rule would (`UiTestSupport.kt` for the in-memory view models and `AppContainer`).
     - It runs under Robolectric (`PlatformUiTest.android.kt`), behind the `runUiTest` test `expect`.
     - `uiTest(TestScreen(360, 800, 3f))` sets the screen. With none given, it's Robolectric's default (320 by 470dp).
     - A platform call a test needs goes behind a test `expect` too (`setTimeZone`).
@@ -106,8 +109,7 @@ app/
         inside a composition (`delayWhileResumed` in an effect or a gesture), which waits in real time there; seconds of
         the clock over a busy page (the Styles tests), which it draws frame by frame in software.
 - **The checks that read the source tree from disk** are in `androidHostTest` too, as they need nothing from a
-    target: the i18n guards (`StringChecks`), the perfect-play table, `NoBackgroundTimersTest`,
-    `CommonCodeIsPlatformNeutralTest`.
+    target: the i18n guards (`StringChecks`), `NoBackgroundTimersTest`, and `CommonCodeIsPlatformNeutralTest`.
 - **`:app:android`'s tests** are of the app itself: `MainActivity`, `device/`, the manifest, the flavours, Room on
     Android's SQLite, and the store-asset generators. It runs `src/test` once per flavour.
 
@@ -125,7 +127,9 @@ app/
     - `SoundEffects` and `Haptics` are shared wrappers.
 - **Build info.** `BuildInfo` (version, debug flag). Superuser tests pass `isDebugBuild` explicitly, and a test pins
     that release builds never activate it.
-- **Text.** `expect fun stripDiacritics`.
+- **Text.** `expect fun normalizeNfc` (player names), and `formatList`, `formatOrdinal`, and `isRightToLeft` beside
+    the formatters.
+- **Local time.** `expect fun localHourOfDay` (`game/LocalHour.kt`).
 - **Persistence.**
     - Room KMP: `@ConstructedBy(AppDatabaseConstructor)`, KSP per target (`kspAndroid`). Android uses the framework's
         SQLite; a desktop app would bring a driver of its own (bundled SQLite).
@@ -164,14 +168,15 @@ app/
 ## Adding a target back
 
 The JVM target was removed in the commit that made the app Android-only
-(`git log --grep "drop the shared code's JVM target"`); its files are in that commit's parent. To add it, or another target, back:
+(`git log --grep "drop the shared code's JVM target"`); its files are in that commit's parent. To add it, or another
+target, back:
 
 - **Build.** `jvm()` (with `jvmTarget`) in `KotlinMultiplatformConventionPlugin`, `kspJvm` for Room's compiler in
     `app/shared/build.gradle.kts`, and the desktop UI test runtime (`jetbrains-compose-desktop-jvm`, in the build for
     the host's OS and architecture) for `jvmTest`.
-- **Actuals.** One per `expect`: the seven in `jvmMain` (formatting through ICU4J, the library `android.icu`
-    repackages, so both format alike) and the two test ones in `jvmTest` (`PlatformUiTest`, with a test
-    `Dispatchers.Main` on the test clock, and `setTimeZone`).
+- **Actuals.** One per `expect` (`grep -rn 'expect ' app/shared/src/commonMain app/shared/src/commonTest`): formatting
+    through ICU4J, the library `android.icu` repackages, so both format alike; and the test ones (`PlatformUiTest`, with
+    a test `Dispatchers.Main` on the test clock, `runUiTest`, and `setTimeZone`).
 - **Lint.** With a JVM target, `lintJvm` reads Room's generated code for it as the module's: restore
     `app/shared/lint.xml`'s `RestrictedApi` exception for `build/generated/ksp/**`. `FontScale.kt`
     already suppresses the desktop target's `RestrictedApi`.

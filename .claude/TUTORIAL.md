@@ -1,8 +1,7 @@
 # Tutorials
 
 How the guided Classic tutorial is built, the rules its script follows, and how to add one for another mode. The
-player-facing summary is in `DESIGN.md`, "The tutorial". DiceFive's dice tutorial, whose framework this one adapts, is in
-commit `5423b6c`.
+player-facing summary is in `DESIGN.md`, "The tutorial".
 
 ## What it is
 

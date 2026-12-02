@@ -1,6 +1,6 @@
 ---
 name: store-assets
-description: Generate and review the README's (and, from Phase 10, the Play listing's) phone and 10-inch tablet screenshots with scripts/generate-store-assets.sh. Details and traps in .claude/STORE_ASSETS.md.
+description: Generate and review the README's and the Play listing's phone and 10-inch tablet screenshots with scripts/generate-store-assets.sh. Details and traps in .claude/STORE_ASSETS.md.
 ---
 
 # Store listing assets
@@ -25,4 +25,5 @@ Intermediate files go to `build/store-assets/`.
 2. **Send it for review** before anything is pushed, and expect a round or two.
 3. Check that `assets/full-description.txt` and `scripts/store-assets/captions.txt` are still true of the app. The
    banned-word rule applies to both.
-4. After pushing, refresh the README's images: `gh workflow run readme-assets.yml` (on demand only before 1.0.0).
+4. A push to `main` that changes the app refreshes the README's images (`readme-assets.yml`); run it by hand with
+   `gh workflow run readme-assets.yml` otherwise.

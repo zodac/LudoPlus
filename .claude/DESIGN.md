@@ -196,8 +196,8 @@ the gaps (`GameState.stepOn`); progress still counts every square, and a move sa
 turn has played out (`VanishMotion`, `VANISH_MILLIS`), with a buzz; the log's line ends "2 tiles vanished.", the line over
 the board counts the turns, and TalkBack's board leaves the square out.
 
-**Chaos** (`GameRules.powerUps`, `model/PowerUp.kt`, `game/PowerUps.kt`; the maintainer, 2026-11-24, reversing Phase 9's
-"power-up squares weren't picked"). At least one of each kind is on the track at any time: a game starts with one of each,
+**Chaos** (`GameRules.powerUps`, `model/PowerUp.kt`, `game/PowerUps.kt`; the maintainer, 2026-11-24). At least one of
+each kind is on the track at any time: a game starts with one of each,
 and the last of a kind is replaced at once as it's taken, somewhere else (`PowerUps.restock`; the maintainer, 2026-11-25,
 in place of one for each player at the start). It's drawn once the pawn that took it has landed. Besides those, one of any
 kind, all as likely, comes every one to five turns (anyone's, a run of rolls being one; `GameState.turnsToPowerUp`, as the
@@ -420,8 +420,7 @@ can't is a page saying so, with the stack trace to report. The app never just cl
         started or resumed, and every roll and move in it, whoever's: `GameBreadcrumbs`), oldest first. They hold ids and
         numbers, never a name or anything typed. A failure `orNullOnFailure` swallows adds one naming the error's class.
     - Only a process's first error opens the page; another thread's waits for it, then ends with it. Installing again
-      (each Robolectric test's Application) replaces the
-        handler rather than stacking it. With no platform handler (a plain JVM), the error is printed.
+        (each Robolectric test's Application) replaces the handler rather than stacking it. With no platform handler (a plain JVM), the error is printed.
     - `CrashActivity` runs in a process of its own (`:crash`, the manifest's), since the app's own is on its way down.
         `LudoPlusApplication` sets up nothing there except Compose resources' context. Their ContentProvider gives it
         only to the app's own process, so `CrashActivity.provideComposeResourcesContext` sets the library's field by
@@ -447,8 +446,7 @@ can't is a page saying so, with the stack trace to report. The app never just cl
             whole of it (`ScrollingColumn`, its bar in the page's margin); on a screen too short to leave 160dp it gets that
             much, and the page scrolls too. The database page's details are
             always shown.
-- **A saved game that can't be resumed** goes to the crash page, then goes for good (`ResumeAttempt`; the crash page's
-    half was lost in Phase 4 and restored 2026-11-24).
+- **A saved game that can't be resumed** goes to the crash page, then goes for good (`ResumeAttempt`).
     - `ResumeAttempt` marks what counts: Continue's load and the board's first frames (`LudoPlusNavHost`). Any error
         nothing caught during one, on any thread, counts. One after it, such as on the next roll, is an ordinary crash.
     - `CrashHandler` then writes `SavedGameDiscardFile`, whether or not a page opens, and `CrashPage` says the game will be
@@ -507,46 +505,31 @@ in `GameRecordRepository.statistics`, off the main thread. Each figure is read w
 ## Achievements
 
 `model/Achievement.kt` (110: 100 counted, 10 Easter Eggs), `game/AchievementTracker.kt` and `game/AchievementEngine.kt`
-(pure), `data/achievements/`, `app/AchievementUnlocker.kt`, `ui/achievements/`. Rebuilt for Ludo in Phase 6; DiceFive's
-110 are in `5423b6c`.
+(pure), `data/achievements/`, `app/AchievementUnlocker.kt`, `ui/achievements/`.
 
 - **Ids.**
     - The enum constant is the English title in snake case; the stored `id` is that in lower case
         (`GETTING_COMFORTABLE`/`"getting_comfortable"`), and a title renamed since release leaves both alone (Revenge Is Sweet is
         `PAYBACK`, and Public Nuisance `PUBLIC_ENEMY`). `AchievementEngineTest` enforces it. Permanent once released.
-    - Removed achievements' ids are kept in `RETIRED_ACHIEVEMENT_IDS`, never to be used again (eleven,
-        2026-11-23, ten, 2026-11-24, four, 2026-11-25, and one, 2026-11-26: Centurion's, which became Seasoned with a new id, at
-        the maintainer's word, as no one had earned it).
+    - Removed achievements' ids are kept in `RETIRED_ACHIEVEMENT_IDS`, never to be used again.
     - String keys follow the constant: `achievement_<constant>_title`, `_description`.
 - **Player 1 only.** The person in seat 1 earns them; every other seat, person or CPU, is an opponent. The tutorial
     earns nothing.
 - **The catalog** is `model/Achievement.kt` itself, in display order: Milestones (20, Pest and Completionist among
     them, Completionist last), The Die (5), Captures (10), Racing (10), Winning (15), Game Modes (15), Misfortune (15), Miscellaneous (10,
-    hidden), and Easter Eggs (10, hidden, outside Completionist and the page's total): 100 counted. Each entry's
-    description is its rule; the thresholds are the tracker's constants (`AchievementTracker`'s companion). The maintainer asked for 100, plus 10
-    Easter Eggs, on 2026-11-17 ("a variety of them in groups, like DiceFive"), removed eleven on 2026-11-23,
-    twelve on 2026-11-24 (two of them never released), and four on 2026-11-25, and is
-    adding new ones: My Favourite Spot (every pawn on one square, not the start square, home column included) and
-    We're All Friends Here (every player with a pawn on one track square, by anyone's move) on 2026-11-23, when Pest and
-    Completionist moved to Milestones and the Collection category went. Loaded Dice (one number 5 times in a
-    row) replaced Full Spread, and Visiting The Neighbours (a pawn of player 1's on every player's start square at once, their
-    own included) Buddy System, on 2026-11-25. Visiting The Neighbours is kept out of nothing, though four pawns can't do it
+    hidden), and Easter Eggs (10, hidden, outside Completionist and the page's total): 100 counted, as the maintainer
+    asked (2026-11-17). Each entry's description is its rule; the thresholds are the tracker's constants
+    (`AchievementTracker`'s companion). Visiting The Neighbours is kept out of nothing, though four pawns can't do it
     against more than three others (the maintainer).
-    - Speed Demon is a win within 5 minutes of the game on screen (`StartedGame.playMillis`, as Time Flies counts it; the
-        maintainer, 2026-11-23). Locked Out is 5 turns.
-    - The climbs were shortened on 2026-11-26 (the maintainer): Getting Comfortable, Regular, Seasoned, Old Hand, and Lifetime
-        Achievement are 5, 10, 25, 50, and 100 games; Champion, Hall Of Famer, and Living Legend 5, 10, and 25 wins; Globetrotter
-        500 pawns home; and Ultramarathon 50,000 squares.
-    - Stop Hitting Yourself (15 captured) comes from simulated games: a player is captured about 6 times a game.
+    - Speed Demon and Time Flies count the game's time on screen (`StartedGame.playMillis`).
     - Easter Eggs: Alliteration (every name starting with one letter), Are You A Developer? (the version tapped seven
         times), Big Fan (a person named "zodac", exactly), Can't Wait To Get Going (the main menu's logo pawn tapped,
-        which hops three times; added 2026-11-23), Full Retreat (every pawn on the board at once, then every one back in the yard,
-        captured or caught by a ghost; in place of Who's Ludo?, 2026-11-25), Hungry For 6s (every pawn of player 1's out of the yard before any other
-        player, a partner included, has brought one out; in place of Sideways, 2026-11-25), Midnight Run (a new game from midnight to 6am), One By One
-        (every pawn home, none ever brought out with another on the track, by a move or Call Up, banked or not, seen from the first roll;
-        one in its home column is off the track, 2026-11-26),
-        The Great Escape (all four pawns out together, each brought out within the last four turns; both 2026-11-24),
-        and Time Flies (an hour of one game on screen).
+        which hops three times), Full Retreat (every pawn on the board at once, then every one back in the yard, captured
+        or caught by a ghost), Hungry For 6s (every pawn of player 1's out of the yard before any other player, a partner
+        included, has brought one out), Midnight Run (a new game from midnight to 6am), One By One (every pawn home, none
+        ever brought out with another on the track, by a move or Call Up, banked or not, seen from the first roll; one in
+        its home column is off the track), The Great Escape (all four pawns out together, each brought out within the last
+        four turns), and Time Flies (an hour of one game on screen).
     - Wire To Wire needs the whole game seen (from player 1's first roll): one continued from its save can't earn it.
     - Opening About (Who Made This?) earns a hidden one. So does tapping the menu's logo pawn (Can't Wait To Get Going,
         `MenuScreen`'s `onLogoPawnTapped`, unlocked in `LudoPlusNavHost`). The tutorial earns nothing.
@@ -597,8 +580,6 @@ in `GameRecordRepository.statistics`, off the main thread. Each figure is read w
     - a long press on the banner toggles everything.
     - On Settings > About, tapping the author's name (`zodac`) `DebugCrashes.TAP_TARGET` (5) times turns on the crash
         mode (see "Errors").
-- **Not brought back yet.** Style rewards and the styles banners (Phase 7), the Play Games mirror and cloud merge
-    (Phase 10).
 
 ## Table art (Styles)
 
@@ -621,8 +602,8 @@ seat 0) with three pawns, one on its start square, and the next seat's pawn on t
 with the player's pick of the other.
 
 The boards are Classic, Wood, Ocean, Comic, Patchwork, Candy, Obsidian, Disco, Retro, Paper, Starry, Groovy, Stone,
-Meadow, Circuit, Bestagons, and Neon. Every family but Classic is a `LayeredBoardStyle` (`ui/style/BoardFamilies.kt`,
-and `PlayfulBoardFamilies.kt`, 2026-11-24): a ground, the squares, the yards, the home triangles, the safe squares'
+Meadow, Circuit, Bestagons, and Neon. Every family but Classic is a `LayeredBoardStyle` (`ui/style/BoardFamilies.kt`
+and `PlayfulBoardFamilies.kt`): a ground, the squares, the yards, the home triangles, the safe squares'
 marks, the start squares' borders, and a finish over it all (grain, speckle), each the family's own, with the seats' colours drawn through its
 `seatTone` (tinted towards the material, never so far that two seats look alike). `LudoBoard` draws the board on a
 Canvas of its own under the pawns, which reads only the style and the seat colours, so a texture isn't redrawn on every
@@ -630,8 +611,8 @@ frame of a move.
 
 The pawns are Classic, Counter, Chess (Rook, Knight, and Queen), Shapes (Star, Heart, and Cube), Cone, Token, Glass,
 Monster (Cyclops and Horned), Animal (Cat, Duck, Frog, and Penguin), Retro, Toadstool, Cake, Gems, Space (Rocket and
-Saucer), Robot, Neon, Googly, and Devil. Every family but Classic is a `GridPawnStyle` (`ui/style/PawnFamilies.kt`, and
-`PlayfulPawnFamilies.kt`, 2026-11-24), which draws the shadow and the movable ring on one footprint for all of them and
+Saucer), Robot, Neon, Googly, and Devil. Every family but Classic is a `GridPawnStyle` (`ui/style/PawnFamilies.kt` and
+`PlayfulPawnFamilies.kt`), which draws the shadow and the movable ring on one footprint for all of them and
 leaves the family its body. Retro, Cake, Gems, Neon, Googly, and Devil take the lock of the die of their name. The rest
 open at a count of their own: Counter 5, Chess 10, Shapes 20, Cone 20, Token 25, Glass 30, Monster 35, Animal 40,
 Toadstool 50, Space 70, and Robot 80.
@@ -671,15 +652,14 @@ Each category is two lists in the same order:
     - A count is of **every** earned achievement, Easter Eggs included (`AchievementsState.unlockedCount`; the
         maintainer, 2026-11-23), unlike the Achievements page's total, which leaves the Easter Eggs out. No count lock
         is above 100, and every one is within the achievements there are (`StyleRegistryTest`).
-    - The styles DiceFive locked behind its own achievements (2026-11-17): the Starry die and background open with
-        Midnight Run; Devil (and its pawn) with Too Much Of A Good Thing; Maths with Counting Up (Number Cruncher's until it was
-        removed, 2026-11-23); D20 and the Floating Dice background at 55, the one count no other style uses
+    - Locked behind one achievement: the Starry die and background open with Midnight Run; Devil (and its pawn) with
+        Too Much Of A Good Thing; Maths with Counting Up; D20 and the Floating Dice background at 55, the one count no other style uses
         (`D20_UNLOCK`). The Irish, golden Egg, and D20 colours
         that DiceFive kept secret are ordinary colours of their families. Googly (and its pawn; Completionist), Glitch (Big Fan), and
         Wireframe (Are You A Developer?) keep their achievements.
     - A colour can still be secret (`StyleVariant.secretAchievement`): not offered at all until earned. None is yet.
-    - Every lock takes a `StyleAccess`: the achievements, and `ownsAllStyles`, which meets every lock. Until the
-        purchase (Phase 11), only a debug build's pretend switch sets it: five taps on the Styles page's unlocked count.
+    - Every lock takes a `StyleAccess`: the achievements, and `ownsAllStyles`, which meets every lock: the purchase
+        (`PURCHASES.md`), or a debug build's pretend switch (five taps on the Styles page's unlocked count).
     - A locked saved pick draws the default but stays saved.
 - **Unlock banners.** Earning a style's achievement, or crossing its count, puts up a styles banner after the unlock
     (`announce`); a long press opens the one category's page its styles are in, or the Styles page with their fields
@@ -691,7 +671,7 @@ Each category is two lists in the same order:
 - **Clips** (LudoPlus): `mat_landing` (the die landing), `pawn_step` (at 0.5 volume, once for each square a pawn moves,
     in time with it), `capture` and `pawn_home` (in place of the landing's step), a step again as a captured pawn lands
     back in its yard, and `celebration` (a person's win, with gold fireworks). All CC0 from Freesound, chosen by the
-    maintainer 2026-11-17 (`capture`, a cartoon punch, and `pawn_home`, a sparkle, 2026-11-23). The cues are
+    maintainer. The cues are
     `moveSoundCues` (`ui/game/GamePacing.kt`): with Pawn moves motion off, only the landing's sound.
     - The sources are `app/audio/*.ogg`.
     - They're peak-normalised to -0.8 dBFS by ffmpeg at build time (`scripts/normalize-audio.sh`): never `res/raw/`,
@@ -737,8 +717,7 @@ Each category is two lists in the same order:
     `android:appCategory="game"` is what lets the lock hold on a large screen: Android 16+ ignores it there otherwise.
     Tests: `ScreenOrientationSettingTest`, `OrientationLockTest`.
 - **Foot of the page.** The version pill is the last thing on the page (not pinned), after About and **Licences**: every
-  library, font and sound, with its licence
-    text, generated at build time (`app/licensing/README.md`).
+    library, font and sound, with its licence text, generated at build time (`app/licensing/README.md`).
 - **Licence guards.** The build fails on a copyleft or unknown licence, a missing text or copyright line, or an
     unlisted bundled asset.
 - **The Licences list** is one card per licence. On Android each card is **one platform `TextView`**
@@ -789,8 +768,8 @@ Two apps from one source, one per way the app reaches players: product flavours 
     (data, backups and installs are per package), signed by different keys (Play re-signs the bundle). Nor can an
     edited `adb` backup: up to Android 11 the play app's backup holds only the settings (`PLAY_GAMES.md`, "Account and
     sign-in"). Pinned by `GithubFlavourTest` and `PlayFlavourTest`.
-- **The github app is a different app.** It installs beside the play app, not over it; a GitHub install from before
-    the split (`net.zodac.ludoplus`, 1.0.0) doesn't update to it.
+- **The github app is a different app.** It installs beside the play app, not over it; 1.0.0's GitHub APK
+    (`net.zodac.ludo.github`, before the package rename) doesn't update to it.
 - **Progress files** (`online/ProgressFileCodec`, `ProgressTransfer`; on Android `AndroidProgressFiles`, through the
     system's pickers, with no storage permission).
     - **What's in one**: everything a cloud save holds (`CloudSaveStore.snapshot`), as its own bytes (`CloudSaveCodec`).
@@ -821,7 +800,7 @@ Two apps from one source, one per way the app reaches players: product flavours 
 
 - **Version.** `VERSION` at the repo root, the one app's single source: `versionName` is its contents, and
     `versionCode` is `major*1000000 + minor*1000 + patch` (`AppVersion`). Up to 1.2.1 it was `major*10000 + minor*100 +
-      patch`; every new code is above every old one, so updates install over them.
+    patch`; every new code is above every old one, so updates install over them.
     - `scripts/set-version.sh X.Y.Z` writes it, and `scripts/bump-patch-version.sh` bumps its patch. The `android-v` tag
         prefix leaves room for another app.
     - Debug builds are signed with the repo's `app/android/debug.keystore`, so every debug APK shares one SHA-1 (which

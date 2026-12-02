@@ -1,9 +1,10 @@
 # LudoPlus: netplay
 
 **Phase 13 from 2026-12-01: online play replaces Nearby.** Phones anywhere play one game together through a relay
-(Firebase Realtime Database), joined by a short code. Nearby (Phase 12, removed by slice 1) was never released to
-players: the play app isn't on the store yet, and the github app never had it. This file is the plan and
-the one source on the subject. Commits go under `[Netplay]`.
+(Firebase Realtime Database), joined by a short code. Nearby (Phase 12, built 2026-11-18 over Nearby Connections,
+removed 2026-12-01 by slice 1; `git log --grep Nearby`) was never released to players; its protocol, sessions, CPU
+stand-ins, turn timeouts, and Play Again carry on over the relay. This file is the plan and the one source on the
+subject. Commits go under `[Netplay]`.
 
 ## Decisions
 
@@ -51,15 +52,6 @@ the one source on the subject. Commits go under `[Netplay]`.
     that refuses it, or seats it afresh, has given its seat up: it's `Lost`. The host's resent last game, under the number
     the guest already has, ends its reconnecting.
 
-## Phase 12: Nearby (removed in Phase 13, slice 1)
-
-Built 2026-11-18 to 2026-11-23 over Google's Nearby Connections, never on phones, and removed on 2026-12-01 (`git log
---grep Nearby`). What it built carries on over the relay: the protocol and the sessions, the host as the authority, a
-guest that leaves played by the CPU, an away seat played by the CPU until its guest is back, turn timeouts with
-`TurnEnding`'s warning, the board's notices (`NetplayNoticeTest`), and Play Again keeping each guest in its seat. What
-went with Nearby: discovery by host name, the host's findability, and the permissions (Bluetooth, nearby Wi-Fi, and
-location).
-
 ## The online plan (Phase 13)
 
 Each slice ends with a build that compiles, passes the gate, and, from slice 4, plays. Slices 1 and 3 need nothing
@@ -67,9 +59,9 @@ from the maintainer; slice 2 needs the Firebase project.
 
 ### The relay's shape
 
-- **Rooms.** `rooms/{code}`, under a 6-character join code (`JoinCode`) from an alphabet with no look-alikes (no 0/O,
-    1/I/L, or U): about 729 million codes. The host claims a code in a transaction, retrying on a clash. There's no matchmaking and
-    no list of rooms: players meet only people they gave the code to, so nothing needs moderating.
+- **Rooms.** `rooms/{code}`, under a join code (`JoinCode`, "Design"). The host claims a code in a transaction,
+    retrying on a clash. There's no matchmaking and no list of rooms: players meet only people they gave the code to,
+    so nothing needs moderating.
 
     ```text
     rooms/{code}/meta              host uid, host name, protocol, created (server time)
@@ -93,21 +85,11 @@ from the maintainer; slice 2 needs the Firebase project.
 
 ### Slices
 
-1. **Done** (2026-12-01): **a transport-neutral seam, Nearby removed** (pure; no Firebase yet).
-    - `netplay/Nearby.kt` becomes `netplay/Netplay.kt`: `host(name)` gives a `Hosting` with its room `code`,
-        `join(code, name)` a `Joining`; discovery, `FoundGame`, `setFindable`, and `requestPermissions` go. `LinkEvent`
-        stays, its endpoint the guest's id. `NoNetplay` for previews, tests, and the github app.
-    - `NearbyHosting`/`NearbyJoining` become `NetHosting`/`NetJoining`; `PlayerType.NEARBY` becomes `ONLINE`, its id
-        `"NEARBY"` kept; `JOIN_GRAPH` finds by code. The guest's reconnect looks up its room by code, not by host name.
-    - Removed: `NearbyConnections.kt`, the play manifest's Nearby permissions, `play-services-nearby` and its licence
-        record. `Distribution.kt` provides `NoNetplay` until slice 4.
-    - An `InMemoryRelay` in `commonTest` with the relay's semantics (inboxes, presence, a dropped link) runs
-        `NetplaySessionsTest` and `NetplayGameTest` through the new seam.
-    - Player text: "Nearby player" becomes "Online player", "Join a game nearby" becomes "Join with a code", the
-        permission texts go (`I18N.md`). Each change keeps its spoken text asserted word for word.
-    - Also done here: the join code's alphabet, generation, and reading (`JoinCodeTest`, slice 3's pure part), and a
-        plain lobby code and join field, which slice 5 finishes. The privacy policy, `README.md`, and the store
-        description still describe Nearby until slice 7.
+1. **Done** (2026-12-01): **a transport-neutral seam, Nearby removed** ("Design"): `Netplay`, `NetHosting`/`NetJoining`,
+    `PlayerType.ONLINE` (id `"NEARBY"` kept), `NoNetplay` in the play app until slice 4, `InMemoryRelay` running
+    `NetplaySessionsTest` and `NetplayGameTest`, the join code (`JoinCodeTest`), and "Online player" / "Join with a
+    code" in place of Nearby's words. The privacy policy, `README.md`, and the store description still describe Nearby
+    until slice 7.
 2. **The Firebase project and the build.**
     - The maintainer's steps: a Firebase project on Spark, linked to the Play Console's Google Cloud project; the play
         app registered (`net.zodac.ludoplus`); anonymous sign-in on; the Realtime Database in one region
@@ -115,8 +97,8 @@ from the maintainer; slice 2 needs the Firebase project.
         current limits first (2026-11-18: 100 connections at once, 1 GB stored, 10 GB downloaded a month).
     - The code: the Firebase BoM, `firebase-database`, `firebase-auth`, and `firebase-appcheck-playintegrity` in the
         play flavour only. `FirebaseOptions` built from `BuildConfig` fields fed by repository variables (as
-        `PLAY_LICENCE_KEY` is), not the google-services plugin, so the github flavour stays untouched. Empty values: no online play, its
-        buttons hidden, as before the Console ids.
+        `PLAY_LICENCE_KEY` is), not the google-services plugin, so the github flavour stays untouched. Empty values: no
+        online play, its buttons hidden.
     - The APK's growth measured (play app), and the licence guard passed.
 3. **Done** (2026-12-01): **rooms and their rules, tested.** `firebase/database.rules.json`, and its tests
     (`firebase/tests/rules.test.js`, node's test runner and `@firebase/rules-unit-testing`) on the Firebase emulator

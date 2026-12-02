@@ -47,10 +47,10 @@ shows up late. Leave out `runOnIdle` and it can be missed.
 - **Dice (the reference).** Put seven 54dp dice in a `Row` (`LocalDieIndex` 0-6) and capture **only that row**
     (`onNodeWithTag(...).captureToImage()`). Run 80 frames at rest, against a `_blank` style whose
     `Die` is an empty `Box`. A whole-screen capture adds a 9-12ms floor that buries the differences.
-- **Styles pages.** Use `StylesScreen(StylesViewModel(savedStyles = flow), onBack = {}, onOpenCategory = {})`, or a
-    category's `StyleCategoryScreen(viewModel, category, onBack = {})` (the dice have the most tiles), with
-    `AchievementsState(unlockedAt = Achievement.entries.associateWith { 1L })`, so every style is shown, under
-    `@Config(qualifiers = "w411dp-h891dp-xxhdpi")`.
+- **Styles pages.** Use `StylesScreen(stylesViewModel(), ...)` (`UiTestSupport.kt`), or a category's
+    `StyleCategoryScreen(viewModel, category, ...)` (the dice have the most tiles), with every achievement unlocked
+    (`AchievementsState(unlockedAt = Achievement.entries.associateWith { 1L })`) so every style is shown, under
+    `@Config(qualifiers = "w411dp-h891dp-xxhdpi")`. `StyleCategoryPageTest` sets one up.
 - **Opening a page, frame by frame.** Use `setContent { key(generation) { if (generation % 2 == 1) StylesScreen(...) } }`
     and bump `generation` to open or close the page. Time the next ~40 `advanceTimeByFrame()` + `waitForIdle()` pairs.
     Advance a few seconds between openings. The first opening is cold (~400ms), so compare the later ones.

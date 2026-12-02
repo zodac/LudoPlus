@@ -33,25 +33,17 @@ Steps 1 and 2, the upload key, and the CI secrets: done (the maintainer, 2026-11
 **Console-only configuration**:
 
 - **The listing.** Text, graphics, category and contact.
-- **Declarations.** The content rating, data safety form, and target audience. Each is revisited when the purchase
-    ships (`PURCHASES.md`, Phase 7). They're under Play Console > the app > **Policy and programs > App content**; the data safety answers are below.
+- **Declarations.** The content rating, data safety form, and target audience, under Play Console > the app > **Policy
+    and programs > App content**; the data safety answers are below. The purchases' are in `PURCHASES.md`, "To do:
+    declarations and release".
 - **Play App Signing.** Play takes the upload certificate from the first signed `.aab`
     (`keytool -export -rfc -alias upload` if App integrity asks first).
-- **The upload key**, made as DiceFive's was (its certificate: `CN=DiceFiveUpload, O=zodac, C=NZ`, RSA 2048, 10,000
-    days), on the maintainer's own machine:
-
-    ```text
-    keytool -genkeypair -v -keystore upload.jks -storetype PKCS12 -alias upload \
-      -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=LudoPlusUpload, O=zodac, C=NZ"
-    ```
-
-    - It asks only for the password: PKCS12 keeps one for the store and the key, so `RELEASE_KEYSTORE_PASSWORD` and
-        `RELEASE_KEY_PASSWORD` are the same, and `RELEASE_KEY_ALIAS` is `upload`.
-    - `RELEASE_KEYSTORE_BASE64` is `base64 -w0 upload.jks`. Back up the file and its password: a lost upload key needs
-        Play support to reset.
+- **The upload key** (done 2026-11-23): `CN=LudoPlusUpload, O=zodac, C=NZ`, RSA 2048, PKCS12, alias `upload`, on the
+    maintainer's machine. PKCS12 keeps one password, so `RELEASE_KEYSTORE_PASSWORD` and `RELEASE_KEY_PASSWORD` are the
+    same; `RELEASE_KEYSTORE_BASE64` is `base64 -w0 upload.jks`. A lost upload key needs Play support to reset.
 - **Closed testing.** 12+ testers for 14+ days before requesting production.
-- **Play Games Services.** Link it, register the SHA-1s and add testers (`PLAY_GAMES.md`).
-- **The "Unlock all styles" product** and its license testers: done (`PURCHASES.md`).
+- **Play Games Services.** Set up in draft, with its SHA-1s (`PLAY_GAMES.md`, "Play Console" and "Release").
+- **The three purchase products** and license testers: done (`PURCHASES.md`).
 
 ## Data safety
 
@@ -196,7 +188,7 @@ The sole holder can relicense later.
 
 - **The "Unlock all styles" purchase**, the app's only one: `PURCHASES.md` has the plan, the payments profile, the
     product, license testers and the declarations it changes. GitHub release APKs continue, with no purchase shown.
-- **The ad banner** (`ADS.md`; the maintainer, 2026-11-18, reversing DiceFive's "No ads, ever"): AdMob in the play app.
+- **The ad banner** (`ADS.md`; the maintainer, 2026-11-18): AdMob in the play app.
     Play Console: "Contains ads: Yes"; Advertising ID declaration: yes, for advertising (the play manifest has `AD_ID`);
     target audience 13 and over. The github APK has no ad SDK, no `AD_ID`, and no `INTERNET` (`GithubFlavourTest`).
 

@@ -4,8 +4,7 @@ The patterns that keep frames cheap, what the art costs today, and what's still 
 stutter, or before adding art that draws every frame. **How to measure** is the `benchmark` skill.
 
 The short version: **keep per-frame work out of what a roll or a move redraws.** A pawn's move is where a player
-notices first. Numbers from before 2026-11-16 were DiceFive's, measured on art and pages the two apps share; those of
-its cups, mats, scorecard, and toss are in this file's history.
+notices first. Numbers from before 2026-11-16 were DiceFive's, measured on art and pages the two apps share.
 
 ## Patterns that keep frames cheap
 

@@ -3,11 +3,9 @@
 Which achievements each mode, modifier, or rules setting blocks or makes easier, and how to audit a new one. Mode
 mechanics are in `GAME_MODES.md`; the achievements themselves in `DESIGN.md`, "Achievements".
 
-> DiceFive's audit (Quickfire, Stud, Third Wind, Hit List, D20, Tricolour, and its modifiers) is in commit `5423b6c`
-> (`git show 5423b6c:.claude/GAME_MODES_AUDIT.md`). Its fields came back on 2026-11-24, with every mode opened to the
-> ordinary achievements (the maintainer): `Achievement.mode`, `notEarnableIn`, `impossibleIn`, and
-> `earnableWithHouseRules`, judged by `isEarnableIn` and `GameFeats.earnableIn`. The Achievements screen's tip names the
-> modes left for one that is limited. `AchievementModeTest` pins each mode's sets.
+Every mode is open to the ordinary achievements (the maintainer, 2026-11-24). The fields: `Achievement.mode`,
+`notEarnableIn`, `impossibleIn`, and `earnableWithHouseRules`, judged by `isEarnableIn` and `GameFeats.earnableIn`. The
+Achievements screen's tip names the modes left for one that is limited. `AchievementModeTest` pins each mode's sets.
 
 ## How to audit
 

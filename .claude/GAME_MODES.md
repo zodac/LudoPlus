@@ -1,8 +1,7 @@
 # Game modes
 
-How LudoPlus's modes and house rules are built, and how to add one. DiceFive's version of this doc (its dice modes:
-Stud, Third Wind, Hit List, and the rest) is in commit `5423b6c` (`git show 5423b6c:.claude/GAME_MODES.md`). The
-achievement audit (what each mode or house rule blocks or guards) is in `GAME_MODES_AUDIT.md`.
+How LudoPlus's modes and house rules are built, and how to add one. The achievement audit (what each mode or house
+rule blocks or guards) is in `GAME_MODES_AUDIT.md`.
 
 | Mode | `id` | Different from Classic | Achievements |
 | --- | --- | --- | --- |
@@ -15,8 +14,8 @@ achievement audit (what each mode or house rule blocks or guards) is in `GAME_MO
 | `TWO_DICE` | `two_dice` | Two dice, each moved on its own (`dice = 2`); doubles roll again, not 6s (`rollAgainOnDoubles`, `rollAgainRolls` empty) | Its own, and all but a few |
 
 **Custom modes** (`model/CustomMode.kt`) are the player's own: a built-in base and house rules, saved under a name
-(`DESIGN.md`, "Game modes"); no new ones can be made (2026-11-24). They are data in the settings, not `GameMode` entries: a game of one is its base mode's,
-with the house rules on.
+(`DESIGN.md`, "Game modes"); no new ones can be made (2026-11-24). They are data in the settings, not `GameMode`
+entries: a game of one is its base mode's, with the house rules on.
 
 ## The one rule: a mode is data
 
@@ -25,8 +24,8 @@ with the house rules on.
 `GameState.rules`, never the mode.
 
 - `GameMode` fields: `id` (stored, permanent once released), `displayName`, `description` (New Game's one line: say
-    what's different), `rules`, `ranking` (what
-    its Leaderboard ranks wins by), and `onlineLeaderboardKey` (its Play boards, ranked the same).
+    what's different), `rules`, `ranking` (what its Leaderboard ranks wins by), and `onlineLeaderboardKey` (its Play
+    boards, ranked the same).
 - **A mode's Leaderboard icon is its win's achievement icon** (the achievement with `isModeWin`; Classic, with none,
     First Victory's): `PlayConsoleLeaderboardsExportTest` takes it from there, so the two never differ. A new mode
     needs a win achievement whose icon suits both.
@@ -41,7 +40,7 @@ with the house rules on.
 ## Checklist for a new mode
 
 - **The entry** in `GameMode`, its strings (`mode_<id>`, `mode_<id>_description`), and its colour in `GameMode.color`
-    (`ui/theme/Color.kt`; `GameModeColourTest`).
+    (`ui/theme/Color.kt`; `UI.md`, "Mode colours").
 - **The engine**: a rule no field covers yet becomes a `GameRules` field, read by `LudoEngine` (and by the CPU's
     reckoning in `CpuStrategy` where it changes what a pawn can reach), tested in its own engine test.
 - **Anything sized by the rules**: a pawn count other than 4 goes through `pawnsPerPlayer` (the header's dots, Game
@@ -55,6 +54,6 @@ with the house rules on.
 - **The Rules screen**: a page in the Game Modes group (`RulesContent.kt`), ending with its board: a staged game of
     the mode in `RulesBoardKind` (`RulesBoard.kt`; `RulesBoardTest`), described in `rules_<id>_board_cd`. And
     `RulesTextTest`'s words.
-- **Docs**: this table, `DESIGN.md`'s "Game modes", and `IMPLEMENTATION.md`'s Phase 9.
+- **Docs**: this table, and `DESIGN.md`'s "Game modes".
 - **Verify** with the `test` skill's full gate, render the board, then send the debug APK. Commit as
     `[Game Mode] ...`.

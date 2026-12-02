@@ -36,7 +36,7 @@ commit**, and tell the user so they can rename it before it spreads.
 | `[Performance]`  | Start-up, loading, storage and frame cost across the app                |
 | `[Play Games]`   | Google Play Games Services - sign-in, online sync, cloud save, Sidekick |
 | `[Project]`      | Repo-wide setup that isn't any one feature (tooling, docs, skills)      |
-| `[Purchases]`    | The "Unlock all styles" purchase - Play Billing and the entitlement     |
+| `[Purchases]`    | The in-app purchases - Play Billing, the entitlements, the offers       |
 | `[Release]`      | Version bumps and the release notes (`RELEASE_NOTES.md`)                |
 | `[Sandbox]`      | The sandbox and its emulator tooling (`ai-sandbox-configuration/`)      |
 | `[Settings]`     | The Settings screen and the preferences behind it                       |

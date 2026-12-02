@@ -2,8 +2,8 @@
 
 **Built for LudoPlus (Phase 10, 2026-11-18); its Play Console project, achievements, and boards made 2026-11-26/27, in
 draft.** Sign-in, achievements mirrored both ways, a leaderboard per mode and player count, cloud save across devices,
-and Play Games Sidekick, restored from DiceFive (`5423b6c`), where each was checked by the maintainer on real phones. In
-LudoPlus none has run against Play yet: every id is mapped (2026-11-27), and the first release carrying them is the
+and Play Games Sidekick, restored from DiceFive, where each was checked on real phones. In LudoPlus none has run
+against Play yet: every id is mapped (2026-11-27), and the first release carrying them is the
 first that can sign in ("Release"). This file is the one source on the subject: where
 another doc disagrees, follow this one.
 
@@ -136,20 +136,17 @@ so the local Leaderboard's captures tie-break doesn't carry.
 ## Cloud save
 
 One snapshot, `ludo-progress` (`CloudSaveCodec.SNAPSHOT_NAME`, permanent): versioned JSON, gzipped (okio), the same
-bytes a progress file seals (`DESIGN.md`, "Persistence"). The table and the notes under it are DiceFive's; Ludo's
-differences: records (by `GameResult.uuid`) in place of scores, no reset marker or dismissed cards, format version 1,
-and the game in progress's copies compared by `StartedGame.steps`.
-Always on while signed in, with no switch and no prompt. Every sync merges; nothing is picked or thrown away.
+bytes a progress file seals (`DESIGN.md`, "Persistence"). Always on while signed in, with no switch and no prompt.
+Every sync merges; nothing is picked or thrown away.
 
-| Data                                                                              | Merge                                                                                                                                                                                                                                                                                       |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Achievement unlocks                                                               | Union, earliest time                                                                                                                                                                                                                                                                        |
-| Achievement counters                                                              | `CounterMerge`: `SUM` keeps one share per install (`counter_share_id`, new on each reset) and adds them; `FLAGS` union; win streak `LATEST`                                                                                                                                                 |
-| Scores                                                                            | Union by `ScoreEntry.uuid`, less any at or before `scores_reset_at`                                                                                                                                                                                                                         |
-| Dismissed stats cards                                                             | Union, later kept; dropped once a later game under the name is in the save                                                                                                                                                                                                                  |
-| Style picks, New Game setup, Statistics sort, sound, vibration, confirm-leaving   | Last writer wins per key (`synced_at:<key>`); an unstamped one (a pick an older reset unstamped) beats one never set                                                                                                                                                                        |
-| In-progress game                                                                  | Newest wins (`saved_at`, never earlier than the last); of two copies of one game (`GameState.id`) the one with more rolls wins (`furtherOn`), so neither a clock set back nor another device takes back a roll; one finished here (`finished_id`) or one this app can't read is never taken |
-| Animations level, Orientation, Locked and Unlocked only switches                  | Not saved: they're about the device                                                                                                                                                                                                                                                         |
+| Data | Merge |
+| --- | --- |
+| Achievement unlocks | Union, earliest time |
+| Achievement counters | `CounterMerge`: `SUM` keeps one share per install (`counter_share_id`) and adds them; the streaks `LATEST` |
+| Game records | Union by `GameResult.uuid` (`GameRecordRepository.mergeCloud`) |
+| Synced settings (`SettingsRepository.SYNCED_KEYS`) | Last writer wins per key (`synced_at:<key>`); an unstamped one beats one never set |
+| In-progress game | Newest wins (`saved_at`, never earlier than the last); of two copies of one game (`StartedGame.id`) the one with more `steps` wins (`furtherOn`), so neither a clock set back nor another device takes back a move; one finished here (`finished_id`) or one this app can't read is never taken |
+| The Graphics page's settings and the list filters | Not saved: they're about the device |
 
 - **Ids, not enums**, so an older app carries a newer one's achievements, counters and settings through a merge.
 - **Versions.** Fields are only added within a `version`. An app reads a newer version's known fields but never writes

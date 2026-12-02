@@ -6,13 +6,12 @@ for particular screens:
 - `UI_BOARD.md`: the game screen. The page, the board, the player cards and names, the die and its line, the move log,
     and what TalkBack hears.
 - `UI_SCREENS.md`: "The achievements list", "Achievement banners", "Style locks", "The Styles screen", "The
-    Leaderboard and Statistics", and "The menu's backdrop and logo".
-
-Code comments that cite one of those sections under `UI.md` now find it in the companion file.
+    Leaderboard and Statistics", and "The menu's backdrop and logo". A code comment citing one under `UI.md` means the
+    companion file.
 
 All UI is shared Compose Multiplatform code in `app/shared/src/commonMain/kotlin/net/zodac/ludoplus/ui/`; the paths
-below are relative to it. It must stay platform-neutral: no Android or JVM API (`CommonCodeIsPlatformNeutralTest`; `MULTIPLATFORM.md`), resources
-through `Res.*`, and device work through `PlatformServices`.
+below are relative to it. It must stay platform-neutral: no Android or JVM API (`CommonCodeIsPlatformNeutralTest`;
+`MULTIPLATFORM.md`), resources through `Res.*`, and device work through `PlatformServices`.
 
 **In one line**: everything outside the game board is stock Material 3 wearing a brand-seeded palette. The board owns
 its own art and doesn't use colour roles.
@@ -43,7 +42,7 @@ palette per M3's mapping. That's what makes `primary`/`onPrimary` and the other 
 | error                     | M3 baseline red           |                                          |
 
 - **Never nudge single values by hand.** Change a seed and regenerate the whole set (Material Theme Builder or the M3
-    tonal maths; Phase 0 used Google's material-color-utilities, HCT).
+    tonal maths; the current set came from Google's material-color-utilities, HCT).
 - **Primary is never a player's colour.** Red, green, yellow, and blue are the players'; a violet "press this" can't be
     read as "your turn". Keep any later player colour clear of it.
 - **Dark only.** `LudoPlusTheme` takes no arguments and ignores system dark mode. Two things outside Compose depend on
@@ -60,25 +59,24 @@ palette per M3's mapping. That's what makes `primary`/`onPrimary` and the other 
 - **Sora (`SoraFontFamily`, `AppLogo.kt`) is for brand marks, never body text.**
     - It's used on:
         - the wordmark, and page and dialog titles;
-        - Rules headings, Leaderboard board titles, and unlock-banner titles;
+        - Rules headings and unlock-banner titles;
         - the Achievements and Styles category headers and their counts (`categoryHeaderStyle`), as written, not in
             capitals;
-        - totals-tooltip labels, the New Game player count (`SegmentedChoiceRow(brandFont = true)`) and the User/CPU chips;
-        - mode and modifier names and values (pickers, timer lengths, steppers, the stored-rolls cap), and New Game field
-            headlines;
-        - the game's marks: tile labels ("3x", "2+2", "Alibi"), Hit List targets, corner badges, rolls left, and scores on
-            tabs and Game Over.
+        - New Game's player count (`SegmentedChoiceRow(brandFont = true)`), Player/CPU chips, and field headlines;
+        - mode and modifier names and values (pickers, steppers, a modifier's number field);
+        - the coach card's name, Game Over's figures, and Statistics' time played.
     - Everything else uses the system font. That includes the descriptions under Sora names (bold Sora wrapped them).
     - **Columns of numbers stay in the system font.** Sora's digits are proportional; the maintainer declined `tnum`.
     - **The font file is weight 700 only**: ask for `FontWeight.Bold`.
-    - **ASCII and Latin-1 only.** Never put a player's name or other free text in Sora. The stored-rolls cap is the one
-        typed field in Sora, because it takes only 0-9. A new fixed Sora string must stay in U+0020-007E / U+00A0-00FF, or
+    - **ASCII and Latin-1 only.** Never put a player's name or other free text in Sora. A modifier's number field is the
+        one typed field in Sora, because it takes only 0-9. A new fixed Sora string must stay in U+0020-007E / U+00A0-00FF, or
         the font must be re-cut (the recipe is on `SoraFontFamily`).
 - **`primary` is the one brand accent: violet.** Examples: the scrollbar thumbs, the backdrop spotlight, page titles. Use
     it as a text or icon tint for emphasis, not `primaryContainer` as a fill, which would be a second accent. For violet
-    as a background, copy an existing use (a filled button). (DiceFive's was gold; older notes saying "gold" mean it.)
+    as a background, copy an existing use (a filled button).
 - **Fixed non-role colours only where M3 has no role**: the board palette, `PlayerColour`, the mode colours ("Mode
-    colours"), and the Leaderboard's `Silver` and `Bronze` (1st reuses `primary`). Never use one to dodge picking the right existing role.
+    colours"), and the Leaderboard's `Silver` and `Bronze` (1st reuses `primary`). Never use one to dodge picking the
+    right existing role.
 - **M3 Expressive is deferred.** `MaterialExpressiveTheme` is internal in material3 1.4.x. The public API (with
     `MotionScheme` and `ButtonGroup`) is only in the 1.5.0 pre-releases, and alpha libraries stay out of releases.
     Revisit when 1.5.0 is stable.
@@ -159,7 +157,8 @@ palette per M3's mapping. That's what makes `primary`/`onPrimary` and the other 
         `ModifierNumberField`. These show only while the modifier is on, opening beneath the switch over 220ms (none under
         reduced motion). The switch never moves.
     - Changes apply live; Done closes it.
-    - **To add a modifier**: a `ModifierSetting` in the setup list, plus a Rules page at the end of the Modifiers group.
+    - **To add a modifier**: a `ModifierSetting` in the setup list, plus a Rules page in the House Rules group
+        (`GAME_MODES.md`).
     - TalkBack: the field is a button named by its title, as it opens a page, with its value as state; rows are radio buttons or
         switches with collection positions (`ChoicePickerTest`).
 - **An option the form overrides is locked, not hidden** (`ModifierSetting.lockedNote`, `SegmentedChoiceRow`'s
@@ -295,7 +294,7 @@ file read three times (after 1s, 3s and 5s) and then stops, which nothing a play
     lifecycle callbacks, not from composition (a backgrounded app draws nothing), and also when another screen opens
     over the game.
 - **Every other wait**: `Lifecycle.delayWhileResumed` (`ui/common/ForegroundDelay.kt`). This covers banners, the
-    shake and settle, face flicker, the rabbit, the flowerpot, row flashes, warm-ups and superuser ticks. A wait cut off
+    backdrop, the page cover, row flashes, warm-ups, the game's clock, the progress-files card, and superuser ticks. A wait cut off
     by backgrounding restarts in full on return.
 - **Also stopped in the background**:
     - sounds (`SoundPlayer.pause`/`resume`, `SoundPool.autoPause`) and vibration (`HapticsPlayer.cancel`), through
@@ -537,15 +536,9 @@ never changes.** Every die and background follows it. Examples:
 **Every game mode has one expected colour**, turned into a `Color` only in `GameMode.color` (`ui/theme/Color.kt`).
 Nothing shows it yet; anything that marks a mode by colour uses it.
 
-| Mode    | Colour                   |
-| ------- | ------------------------ |
-| Classic | `primary` (brand violet) |
-
-- Classic is the main mode, so it takes the brand violet.
-- The rest (Phase 9) are light tones that read on the dark page. Each stays clear of the others, of the violet and of
-    red (`error`).
-- A new mode needs one: the `when` won't compile without it. `GameModeColourTest` checks they're distinct, Classic's
-    is `Primary` and none is `Error`.
+- Classic takes the brand violet (`Primary`). The rest are light tones that read on the dark page, each clear of the
+    others, of the violet, and of red (`error`).
+- A new mode needs one: the `when` won't compile without it.
 - Colour is never the only signal: the mode's name is always beside it.
 
 ## Gotchas
@@ -576,7 +569,7 @@ Nothing shows it yet; anything that marks a mode by colour uses it.
         Change the two together. Each pawn there is one path with every part wound clockwise, or the overlaps cancel
         into seams; the three behind are half-tone.
     - `ic_launcher.xml` is the only wrapper (`roundIcon` too).
-    - The icon (chosen 2026-11-23): the classic board tilted with red's yard nearest, in deeper, traditional colours
+    - The icon: the classic board tilted with red's yard nearest, in deeper, traditional colours
         than the players' (theirs looked dull there), clear in the middle and fading towards the brand navy at the
         edges (`ic_launcher_background.xml`), and four Classic pawns in the players' colours
         (`ic_launcher_foreground.xml`): red in focus at the front, edged in ivory so it doesn't sink into the board's

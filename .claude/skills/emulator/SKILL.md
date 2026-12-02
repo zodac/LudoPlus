@@ -47,8 +47,8 @@ emulator.sh stop
 - The journey (`app/baselineprofile/.../Journeys.kt`): a game's first turns (the player's rolls and moves, waiting out
     the CPUs'), Continue with a move in landscape, every Rules tab, the whole tutorial to its Game Over, Achievements
     scrolled through, the Leaderboard and Statistics, and Settings with its Graphics page and dialogs. First run here
-    2026-11-17: a lap takes about two and a half minutes. Under the two-core stress below the app draws under two frames a second: the tutorial alone
-    can take over six minutes, so each of its steps has a budget of its own.
+    2026-11-17: a lap takes about two and a half minutes. Under the two-core stress below the app draws under two frames
+    a second: the tutorial alone can take over six minutes, so each of its steps has a budget of its own.
 - Just after a boot on starved cores, the uninstall can fail with `DELETE_FAILED_INTERNAL_ERROR`, which the `2>/dev/null`
     above doesn't hide: try it again, or the benchmark install may not replace what's there.
 - Start with one lap. One lap doesn't prove a full run, because timing races can take several laps to show.
@@ -68,8 +68,8 @@ emulator.sh stop
 **Write journey steps for a slow device.** A hosted runner takes 2-4s per UiAutomator lookup.
 
 - Wait for things rather than checking once: `hasText` only after an `await`.
-- A tap whose effect later steps rely on goes through `tapUntil` (or `setChecked`, `selectTab`), which taps again until
-    that effect shows: a starved emulator drops taps.
+- A tap whose effect later steps rely on goes through `tapUntil` (or `tapTextUntil`), which taps again until that
+    effect shows: a starved emulator drops taps.
 - Open screens with `openFromMenu`, which retries until the "LudoPlus" wordmark is gone.
 - A check read straight after a tap can still see the screen from before it. So a tap's check must not hold before the
     tap: `tapUntil` won't tap while it holds (read once idle).

@@ -18,7 +18,6 @@ failure stops what follows.
 
 - `:app:baselineprofile:compileNonMinifiedReleaseKotlin` compiles the Baseline Profile journey, as CI's lint job does:
     nothing else builds it before a release's emulator job.
-
 - The root `testDebugUnitTest` runs both modules' test suites: `:app:shared`'s as Android runs them (`commonTest`
     and `androidHostTest`), and `:app:android`'s.
 - `app/android` has two flavours, `play` and `github` (`.claude/DESIGN.md`, "Distribution"). Its `testDebugUnitTest`
@@ -61,7 +60,8 @@ Add `--rerun` to re-run a test Gradle thinks is up to date. Otherwise it serves 
 Always `--rerun` when proving a guard can fail.
 
 `:app:android`'s classes run in two JVMs (`maxParallelForks` in `app/android/build.gradle.kts`), so a test can't count
-on the classes before it in the same JVM; nor can a shared one on what another class left behind. The configuration cache is on (`gradle.properties`).
+on the classes before it in the same JVM; nor can a shared one on what another class left behind. The configuration
+cache is on (`gradle.properties`).
 
 ## Where tests live
 
@@ -74,29 +74,27 @@ The tiers, and why a test isn't in the one above it, are in `.claude/MULTIPLATFO
 - **`app/shared/src/androidHostTest`**: a shared test that needs Android - another language (`@Config`), an Android
     API (`ShadowLooper`, `Bitmap`, `android.icu`), or something a desktop target's test harness couldn't do, should one
     be added back (`MULTIPLATFORM.md`, "Tests"); it says which. And the checks that read the source tree from disk (the
-    i18n guards, the perfect-play table, `CommonCodeIsPlatformNeutralTest`).
+    i18n guards, `CommonCodeIsPlatformNeutralTest`).
 - **`app/android/src/test`**: the app itself - `MainActivity`, `device/`, the manifest, Room on Android's SQLite, the
     store-asset generators. What only one app has goes in `src/testPlay` (Play Games, Sidekick, the Play Console sheets)
     or `src/testGithub` (progress files on Android).
 
 ## Traps
 
-- **A screen test** (`GameScreen`) needs `LocalPlatformServices provides SilentPlatformServices`. Under Robolectric,
-    step both `compose.mainClock` and the paused main looper (`ShadowLooper.idleMainLooper`), because the view model's
-    coroutines delay on the looper. `GameScreenCupGateTest.waitFor` is the pattern.
-- **View-model tests** run on a `StandardTestDispatcher`, which must also be passed as `aiDispatcher` (`gameViewModel()`
-    requires it). Use `advanceTimeBy` + `runCurrent` for timers. In a timed game, `advanceUntilIdle` plays every turn out
-    through timeouts.
-- **Nothing real by default.** The test `gameViewModel()`s deal seeded dice and read a 2pm clock (`TEST_LOCAL_HOUR` for a
-    screen test), so no result depends on when it runs - Rolling The Midnight Dice unlocks from midnight to 6am. Pass
-    `localHour` to test the time of day.
+- **A screen test** (`GameScreen`) needs `LocalPlatformServices provides SilentPlatformServices`; `TutorialScreenTest`
+    and `MoveLogRoomTest` are the pattern.
+- **View-model tests** set `Dispatchers.setMain(StandardTestDispatcher())` and `runTest` on that dispatcher. Use
+    `advanceTimeBy` + `runCurrent` for timers, and `setPacing(GamePacing(...))` to skip animation waits. In a timed
+    game, `advanceUntilIdle` plays every turn out through timeouts.
+- **Pin what's real.** `GameViewModel` defaults to `Random.Default`, the real clock and the phone's hour: pass a seeded
+    `Random`, `elapsedMillis`/`now`, and `localHour` (Midnight Run unlocks from midnight to 6am), so no result depends
+    on when it runs. `gameViewModel()` (`UiTestSupport.kt`) passes none of them.
 - **Only do what the UI allows.** The engine throws on impossible actions.
-- **Pick dice that tell the rules apart.** Use `LoadedDice` or `ScriptedDice` (`commonTest/.../TestDice.kt`), and work
-    out the expected values by hand before asserting. They fail a draw outside the range asked for, so script every draw
-    a roll makes - Unlucky Dice's odds and shuffle too (`AchievementTrackerTest`'s Bad Omen).
-- **Process-wide memories.** A screen that remembers its place for the process (`AchievementsScrollMemory`,
-    `RulesPageMemory`, the Scores warm-up) has a reset; call it before opening that screen.
-- **Fakes.** `InMemoryPreferences`, `InMemoryScoreDao` and `InMemoryAchievementStore` (commonTest) are the shared ones,
+- **Pick rolls that tell the rules apart.** Drive the engine with `LudoEngine.applyRoll`/`applyDice` (or a seed found
+    by search, as `GameViewModelTest.noSixFirst`), and work out the expected values by hand before asserting.
+- **Process-wide memories.** A screen that remembers its place for the process has a reset; call it before opening
+    that screen (`resetAchievementsScrollMemory`, `resetRulesPageMemory`, `resetLeaderboardWarmUpForTest`).
+- **Fakes.** `InMemoryPreferences`, `InMemoryGameResultDao`, `InMemoryAchievementStore`, and `InMemoryRelay` (commonTest) are the shared ones,
     with `UiTestSupport.kt`'s view models and `inMemoryAppContainer()`; reuse them rather than writing another.
     `:app:android` can't see them.
 - **Prove a guard can fail.** Remove the fix, watch the test fail, then put it back. Do this one guard at a time.

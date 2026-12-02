@@ -1,7 +1,7 @@
 # LudoPlus: the game screen (UI detail)
 
 The board, the player cards, the die, and the move log. The general rules are in `UI.md`, and what the game does is in
-`DESIGN.md`. DiceFive's scorecard screen is in commit `5423b6c`.
+`DESIGN.md`.
 
 ## The page
 

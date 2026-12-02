@@ -7,15 +7,10 @@
 A Ludo race game for Android: roll a die, bring your four pawns out of base, race them a lap of the board, and get
 them all home first. Releasing from 1.0.0 (2026-11-18).
 
-- **Where it came from.** The repo was copied whole from DiceFive (`github.com/zodac/DiceFive`, the maintainer's
-    five-dice scorecard game) and renamed. Its build, CI, scripts, sandbox, Claude set-up and app chrome are kept; its
-    dice game was gutted (Phase 0). **`.claude/IMPLEMENTATION.md` is the plan**: read it before any gameplay work, and
+- **Where it came from.** Copied from DiceFive (`github.com/zodac/DiceFive`, the maintainer's five-dice game), its
+    dice game gutted and every other feature since restored from commit `5423b6c` and made Ludo's. A doc that mentions
+    DiceFive does so for history. **`.claude/IMPLEMENTATION.md` is the plan**: read it before any gameplay work, and
     keep its phase status current.
-- **Bringing DiceFive's features back.** Achievements, styles, scores and Statistics, saved games, progress files, the
-    tutorial, Play Games and purchases were removed with the dice game. Their code, built and tested, is in commit
-    `5423b6c` (the renamed copy, before the gut): restore what a phase needs from there (`git show 5423b6c:<path>`)
-    rather than writing it again, then make it Ludo's. All of it is back (2026-11-24 for the last of
-    it); a doc that mentions DiceFive does so for its history.
 - **Players.** 2-8 per game: any mix of pass-and-play, CPU opponents, and, in the play app, other phones online
     (`NETPLAY.md`; Phase 13, under way).
 - **Content.** Game modes, house-rule modifiers, netplay, achievements, styles for the board, pawns and
@@ -23,17 +18,16 @@ them all home first. Releasing from 1.0.0 (2026-11-18).
 - **Aims.**
     - A polished, offline-first game for the Play Store: no account needed, and play never waits on the network; data
         stays on the device. The play app's only network use is its ad banner, the optional Play Games, Billing, and
-        cloud save, and Nearby games between phones in the same room (`NETPLAY.md`); the github app has none (decided
-        2026-11-18).
+        cloud save, and online games (`NETPLAY.md`); the github app has none (decided 2026-11-18).
     - Accessible: TalkBack and large fonts are first-class.
     - Smooth: 60fps minimum unless the player picks a lower Animations level.
     - Small APK.
     - Android-only (decided 2026-11-03). Kotlin/Compose Multiplatform is kept for segregation, so another target can
         be added back: shared code in `app/shared` (Android its one target), Android's platform code apart from it
         (`MULTIPLATFORM.md`).
-- **Google Play Games Services** (`PLAY_GAMES.md`) and the "Unlock all styles" purchase (`PURCHASES.md`) came over from
-    DiceFive; "Remove ads" and a combined purchase joined it. The Play Console account exists (2026-11-23), but none of
-    them is wired to it yet.
+- **Google Play Games Services** (`PLAY_GAMES.md`) and the purchases ("Unlock all styles", "Remove ads", and both;
+    `PURCHASES.md`) are built. Play Games' Console project and ids are in place, in draft; nothing is published or
+    checked against Play yet.
 - **Ads: one banner, in the play app only** (`ADS.md`; the maintainer, 2026-11-18, reversing DiceFive's "Never ads"):
     AdMob at the foot of every page but the game, under the achievement banners and untouchable while one shows, gone
     with "Remove ads". Personalised, behind Google's consent form; the listing's audience is 13 and over. The github app
@@ -45,8 +39,8 @@ them all home first. Releasing from 1.0.0 (2026-11-18).
 | | |
 | --- | --- |
 | Repo | `github.com/zodac/LudoPlus`, default branch `main`. Every push to `main` that changes what an app ships runs the checks and cuts a GitHub release (`android-v*`; `DESIGN.md`, "Release pipeline") |
-| Package | `net.zodac.ludoplus` (Kotlin root package; the play app's `applicationId`; the github APK is `net.zodac.ludoplus.github`; was `net.zodac.ludo` until 2026-11-19, which 1.0.0's github APK shipped as: a separate app no later release upgrades, left behind at the maintainer's word). The name is one word, `LudoPlus`, in code identifiers (`LudoPlusTheme`) and player text alike (the maintainer, 2026-11-19) |
-| Version | `VERSION` at the repo root (1.0.0 from 2026-11-18, set at the maintainer's word: releases are on). Never hand-edit for a debug install |
+| Package | `net.zodac.ludoplus` (Kotlin root package; the play app's `applicationId`; the github APK is `net.zodac.ludoplus.github`; 1.0.0's github APK shipped as `net.zodac.ludo.github`, a separate app no later release upgrades). The name is one word, `LudoPlus`, in code identifiers (`LudoPlusTheme`) and player text alike (the maintainer, 2026-11-19) |
+| Version | `VERSION` at the repo root (releases are on from 1.0.0). Only the maintainer changes it; never for a debug install |
 | Platforms | Android minSdk 26, targetSdk/compileSdk 37 (`gradle/android-sdk.properties`). Android only |
 | Stack | Kotlin Multiplatform, Compose Multiplatform, Material 3 (dark only), Navigation Compose, MVVM (`ViewModel` + `StateFlow`), DataStore (settings), Room (game records) |
 | Versions | `gradle/libs.versions.toml`, bumped monthly by CI (an entry tied to another is marked `# @update`); sandbox pins in `ai-sandbox-configuration/Dockerfile` |
@@ -144,6 +138,9 @@ them all home first. Releasing from 1.0.0 (2026-11-18).
 | `benchmark` | Measuring frame cost without a device |
 | `emulator` | Sandbox emulator: seeing the real app, the Baseline Profile journey |
 | `store-assets` | Generating and reviewing the Play Store graphics and video |
+| `add-achievement` | Adding, changing, retiring or renaming an achievement, Play Games side included |
+| `add-style` | Adding or reworking a board, pawn, die or background style, from registry to licences |
+| `doc-audit` | Finding stale references and broken section links in the Claude docs, and refreshing them |
 
 ## Reference docs (read the one for an area before changing it)
 
@@ -169,6 +166,6 @@ and limit; read a whole doc only when the change spans it.
 | `.claude/PUBLISHING.md` | Play Store submission checklist, the app's licence and third-party licence scope |
 | `.claude/PLAY_GAMES.md` | Anything touching Google Play Games Services: sign-in, achievement mirror, leaderboards, cloud save, Sidekick |
 | `.claude/PURCHASES.md` | The purchases (Unlock all styles, Remove ads, both): Play Billing, the entitlements, the offers, the maintainer's Play Console steps |
-| `.claude/NETPLAY.md` | Netplay: the decisions, the protocol, the sessions, Nearby (Phase 12), and the online plan replacing it (Phase 13): the relay, its slices, and the maintainer's Firebase steps |
+| `.claude/NETPLAY.md` | Netplay: the decisions, the protocol, the sessions, and the online plan (Phase 13): the relay, its slices, and the maintainer's Firebase steps |
 | `.claude/ADS.md` | The play app's ad banner: AdMob, consent, where it shows and when it doesn't, the ids, the maintainer's steps |
 | `.claude/MULTIPLATFORM.md` | Module layout and platform seams, KMP gotchas |
