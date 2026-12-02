@@ -1,5 +1,6 @@
 package net.zodac.ludoplus.ui.game
 
+import androidx.lifecycle.viewModelScope
 import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -12,6 +13,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -283,6 +285,40 @@ class NetplayGameTest {
         val rows = dao.allByPlayer()
         assertEquals(listOf("Jo"), rows.map { it.playerName })
         assertTrue(rows.single().isPrimaryPlayer)
+    }
+
+    /** How many coroutines [viewModel] has running. */
+    private fun running(viewModel: GameViewModel): Int = checkNotNull(viewModel.viewModelScope.coroutineContext[Job]).children.count { it.isActive }
+
+    @Test
+    fun `a lobby closed leaves nothing of it running - and one opened again has the new room's code`() = runTest(dispatcher) {
+        val host = viewModel()
+        host.setupForm.setPlayerCount(2)
+        host.setupForm.setPlayerType(2, PlayerType.ONLINE)
+        val before = running(host)
+        repeat(3) {
+            host.openLobby(relay.phone("sam"), "Sam") { "Player $it" }
+            runCurrent()
+            host.closeLobby()
+            runCurrent()
+        }
+        assertEquals(before, running(host))
+        assertNull(host.roomCode.value)
+
+        host.openLobby(relay.phone("sam"), "Sam") { "Player $it" }
+        runCurrent()
+        assertEquals(relay.codes.single(), host.roomCode.value)
+    }
+
+    @Test
+    fun `a game left leaves nothing of it running - and shows it ended`() = runTest(dispatcher) {
+        val guest = viewModel()
+        val before = running(guest)
+        joinedGuest(guest)
+        guest.leaveJoined()
+        runCurrent()
+        assertEquals(before, running(guest))
+        assertEquals(GuestState.Ended, guest.guestState.value)
     }
 
     @Test

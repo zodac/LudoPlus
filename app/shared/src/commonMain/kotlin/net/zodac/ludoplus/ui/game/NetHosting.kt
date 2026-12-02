@@ -56,7 +56,9 @@ internal class NetHosting(private val table: Table) {
 
     private var session: HostSession? = null
     private var link: Hosting? = null
-    private var guestActions: Job? = null
+
+    /** What [open] runs for the session, cancelled by [close]: the lobby, the guests' actions, and a guest's turn timed. */
+    private var sessionJob: Job? = null
 
     private val _awaySeats = MutableStateFlow<Set<Int>>(emptySet())
 
@@ -108,10 +110,12 @@ internal class NetHosting(private val table: Table) {
         }
         session = opened
         link = hosting
-        table.scope.launch { opened.seats.collect { _lobby.value = it } }
-        table.scope.launch { opened.away.collect { _awaySeats.value = it } }
-        table.scope.launch { hosting.code.collect { _code.value = it } }
-        guestActions = table.scope.launch { opened.actions.collect(::onGuestAction) }
+        sessionJob = table.scope.launch {
+            launch { opened.seats.collect { _lobby.value = it } }
+            launch { opened.away.collect { _awaySeats.value = it } }
+            launch { hosting.code.collect { _code.value = it } }
+            opened.actions.collect(::onGuestAction)
+        }
     }
 
     /** Starts the lobby's game, once every Online seat is taken: its seats, or null otherwise. */
@@ -152,8 +156,12 @@ internal class NetHosting(private val table: Table) {
     fun close() {
         session?.end()
         link?.close()
-        guestActions?.cancel()
+        sessionJob?.cancel()
+        sessionJob = null
         guestTurn?.cancel()
+        guestTurn = null
+        guestTurnState = null
+        timedOutSeat = null
         session = null
         link = null
         _lobby.value = null

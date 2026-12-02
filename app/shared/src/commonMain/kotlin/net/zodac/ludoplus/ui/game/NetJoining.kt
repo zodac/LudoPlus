@@ -31,6 +31,9 @@ internal class NetJoining(
     private var session: GuestSession? = null
     private var link: Joining? = null
 
+    /** Follows the session's state, from [join] until [leave]. */
+    private var following: Job? = null
+
     private val _guestState = MutableStateFlow<GuestState?>(null)
 
     /** Where this phone is in a game it joined, or null while it hasn't joined one. */
@@ -53,7 +56,7 @@ internal class NetJoining(
         val joined = GuestSession(onRejoinRefused = { session?.giveUp() }) { message -> link?.send(NetCodec.encode(message)) }
         session = joined
         link(netplay, joined, code, name) { joined.hello(name, colour) }
-        scope.launch {
+        following = scope.launch {
             joined.state.collect { state ->
                 _guestState.value = state
                 if (state is GuestState.Playing) onGame(state.game.copy(guestSeat = state.seat))
@@ -75,6 +78,10 @@ internal class NetJoining(
     /** Leaves the game joined, telling its host. */
     fun leave() {
         session?.leave()
+        // The session's last state, Ended, is shown before it stops being followed.
+        session?.let { _guestState.value = it.state.value }
+        following?.cancel()
+        following = null
         stopReconnecting()
         link?.close()
         session = null
