@@ -23,11 +23,9 @@ object AndroidAppContainer {
     private fun create(appContext: Context): AppContainer = AppContainer.create(
         // One file per PreferencesFile, in filesDir/datastore.
         dataDir = appContext.filesDir.resolve("datastore").absolutePath,
-        // No driver set: on Android, Room opens it on the framework's own SQLite.
-        databaseBuilder = Room.databaseBuilder<AppDatabase>(
-            context = appContext,
-            name = appContext.getDatabasePath(AppDatabase.FILE_NAME).absolutePath,
-        ),
+        // No driver set: on Android, Room opens it on the framework's own SQLite. A bare file name, which Room finds in
+        // the app's databases folder as it opens the database, off the main thread.
+        databaseBuilder = Room.databaseBuilder<AppDatabase>(context = appContext, name = AppDatabase.FILE_NAME),
         buildInfo = BuildInfo(versionName = BuildConfig.VERSION_NAME, isDebug = BuildConfig.DEBUG),
         savedGameDiscard = SavedGameDiscardFile(appContext),
     )

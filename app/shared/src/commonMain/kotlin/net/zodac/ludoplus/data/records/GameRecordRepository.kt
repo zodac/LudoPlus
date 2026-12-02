@@ -98,8 +98,6 @@ class GameRecordRepository(
             LeaderboardRanking.MOST_SQUARES -> dao.leaderboardBySquares(gameMode.id, playerCount, limit = pageSize, offset = pageIndex * pageSize)
         }
 
-    suspend fun leaderboardCount(gameMode: GameMode, playerCount: Int): Int = dao.leaderboardCount(gameMode.id, playerCount)
-
     /**
      * Opens the database with a read, so it is migrated to this build's schema now: throws whatever the opening does (a
      * migration missing or failing, a schema this build doesn't know).
@@ -112,7 +110,7 @@ class GameRecordRepository(
     suspend fun modesFinished(): Int = dao.modesFinished().let { finished -> GameMode.entries.count { it.id in finished } }
 
     /** Whether any game has been recorded: a person has finished one. */
-    suspend fun hasFinishedGame(): Boolean = dao.count() > 0
+    suspend fun hasFinishedGame(): Boolean = dao.hasAny()
 
     /**
      * Player 1's best win in [mode] with [playerCount] players under the mode's own rules, by its [GameMode.ranking], from
@@ -199,13 +197,11 @@ data class UnpostedWin(val score: Int, val newestEpochMillis: Long)
 /** [GameResultDao.unpostedFewestTurns]'s and the like's one row: both null with no such win. */
 data class UnpostedWinRow(val score: Int?, val newestEpochMillis: Long?)
 
-/** One player's Statistics: their games added up across every mode, and each mode's on its own ([modes]). */
+/** One player's Statistics: their games on a page ([Statistics.players]) added up. */
 data class PlayerStatistics(
     /** The name of their latest game. */
     val playerName: String,
     val totals: RecordTotals,
-    /** Each mode they've played, in [GameMode] order. A mode this build doesn't know counts in [totals] only. */
-    val modes: List<Pair<GameMode, RecordTotals>>,
 )
 
 /** A run of games added up. */
@@ -227,11 +223,7 @@ data class RecordTotals(
 }
 
 /** [rows], one player's, oldest first, added up. */
-private fun statisticsOf(rows: List<GameResult>): PlayerStatistics = PlayerStatistics(
-    playerName = rows.last().playerName,
-    totals = totalsOf(rows),
-    modes = GameMode.entries.mapNotNull { mode -> rows.filter { it.gameModeId == mode.id }.takeIf { it.isNotEmpty() }?.let { mode to totalsOf(it) } },
-)
+private fun statisticsOf(rows: List<GameResult>): PlayerStatistics = PlayerStatistics(playerName = rows.last().playerName, totals = totalsOf(rows))
 
 /** The ids of the modes whose win isn't a race home. */
 private val NO_RACE_IDS = GameMode.entries.filter { it.ranking != LeaderboardRanking.FEWEST_TURNS }.map { it.id }.toSet()

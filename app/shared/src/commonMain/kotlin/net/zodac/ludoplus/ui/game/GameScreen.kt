@@ -282,6 +282,16 @@ fun GameScreen(viewModel: GameViewModel, onBackToMenu: () -> Unit, onNewGame: ()
     }
 }
 
+/** [value], or the equal one it last handed out: the same instance while it's equal, so a composable it's passed to can skip. */
+@Composable
+private fun <T> rememberEqual(value: T): T {
+    val kept = remember { Kept(value) }
+    if (kept.value != value) kept.value = value
+    return kept.value
+}
+
+private class Kept<T>(var value: T)
+
 /**
  * How an online game's link stands, where it isn't as it should be: on a guest's phone, the host's phone lost (for now or
  * for good) or the game ended by the host; on the host's, the guests' phones that dropped out. Null otherwise.
@@ -429,9 +439,13 @@ fun GameContent(
     reviewing: Boolean = false,
     playMillis: () -> Long = { started.playMillis },
 ) {
-    val seatColours = List(started.state.board.seats) { seat ->
-        started.state.players.indexOfFirst { it.seat == seat }.takeIf { it >= 0 }?.let { started.players[it].colour }
-    }
+    // Each list handed down is kept as the same instance while it's equal, so the board and the log skip a recomposition
+    // that changes nothing of theirs (the action settling).
+    val seatColours = rememberEqual(
+        List(started.state.board.seats) { seat ->
+            started.state.players.indexOfFirst { it.seat == seat }.takeIf { it >= 0 }?.let { started.players[it].colour }
+        },
+    )
     val phase = started.state.phase
     val finished = started.state.isFinished
     // A finished game's last move is on its way until the results come up.
@@ -456,8 +470,8 @@ fun GameContent(
     val dice = DiceChoice(selectedDie, onSelect = pick.takeIf { dieValues.size > 1 })
     // Landed on a Swap: whose to swap with, or nobody, by the pawn's swap with itself.
     val keepPlace = allMoves.firstOrNull { it.swap == PawnRef(it.ownerIn(started.state), it.pawn) }
-    val offered = allMoves - setOfNotNull(keepPlace)
-    val moves = offered.filter { it.roll == null || it.roll == selectedDie }
+    val offered = rememberEqual(allMoves - setOfNotNull(keepPlace))
+    val moves = rememberEqual(offered.filter { it.roll == null || it.roll == selectedDie })
     val declineSwap: (() -> Unit)? = keepPlace?.let { move -> { onMove(move) } }
     val rollStep = tutorial?.step is TutorialStep.Roll
     val players = @Composable { compact: Boolean ->

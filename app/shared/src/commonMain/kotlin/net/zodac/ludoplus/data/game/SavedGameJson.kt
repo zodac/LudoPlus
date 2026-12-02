@@ -145,6 +145,28 @@ object SavedGameJson {
         )
     }
 
+    /** The format of a log file's lines ([SavedGameLog]). One from a newer app, with a higher version, isn't read. */
+    private const val LOG_VERSION = 1
+
+    /** A log file's first line: whose log it is, by the game's [StartedGame.id] ("" for a game with none). */
+    fun encodeLogHeader(gameId: String?): String = buildJsonObject {
+        put("version", LOG_VERSION)
+        put("game", gameId.orEmpty())
+    }.toJson()
+
+    /** Whether [header] ([encodeLogHeader]'s) begins [gameId]'s log, in a format this app reads. */
+    fun isLogOf(header: String, gameId: String?): Boolean = runCatching {
+        val obj = parseJson(header) as JsonObject
+        obj.int("version") in 1..LOG_VERSION && obj.string("game") == gameId.orEmpty()
+    }.getOrDefault(false)
+
+    /** One entry of a game's move log ([StartedGame.log]) as one line of a log file: JSON, with no line break in it. */
+    fun encodeLogLine(entry: LogEntry): String = encodeLogEntry(entry).toJson()
+
+    /** [encodeLogLine]'s entry back, for a game of [playerCount]: throws for a line that can't be read. */
+    fun decodeLogLine(line: String, playerCount: Int): LogEntry =
+        decodeLogEntry(parseJson(line) as? JsonObject ?: throw JsonParseException("Not a JSON object"), playerCount)
+
     private fun encodePlayer(player: PlayerConfig): JsonObject = buildJsonObject {
         put("slot", player.slot)
         put("type", player.type.id)

@@ -367,7 +367,8 @@ will map to Play Games.
     gives it to the collector; after the third, it stops.
     - `settings`. A key no version reads any more is listed in `RETIRED_KEYS` and removed at launch (`forgetRetired`).
     - `achievements`: unlock times and counters, plus the counter shares and the streaks' stamps.
-    - `in_progress_game`, stamped `saved_at` on every save and clear.
+    - `in_progress_game`, stamped `saved_at` on every save and clear, with `log_size`, its move log's entry count. The log
+        itself is beside it, in `in_progress_game.log` (below).
     - `online`: Play Games choices and the cloud save's bookkeeping.
     - `purchases`: what the store last said (`PURCHASES.md`). It isn't in the cloud save.
 - **Progress files** (the github app only): the same snapshot, sealed, in a file the player keeps. "Distribution",
@@ -375,6 +376,15 @@ will map to Play Games.
 - **The in-progress game.** `InProgressGameRepository` holds at most one, saved as JSON (`SavedGameJson`) after every change
     and cleared when the game ends.
     - Writes are queued and conflated in a process-lifetime scope, so leaving a game can't lose its last move.
+    - **The move log is kept apart** (`SavedGameLog`, the file `datastore/in_progress_game.log`): a header line naming
+        the game, then a line an entry. A save adds only the entries new since the last; a process's first save writes
+        it whole, through a temporary file. With the whole log in every save, a 4-player game wrote ~32 MB and a long
+        8-player one ~4.3 GB; now ~1.3 MB and ~29 MB (2026-12-02, Hard CPUs).
+        - The log is written before its game. One ahead of it is cut back to `log_size`; one behind it (the app stopped
+            between the two) is shown as far as it goes.
+        - A game saved by an older app, or taken from a merge, has its log in its JSON and no `log_size`. The cloud save
+            is given the game with its log in it, as before.
+        - Kept out of backups up to Android 11 with its game (`backup_rules.xml`).
     - A save that can't be read, or that the rules couldn't have reached (`SavedGameJson.decode` checks it), is removed
         as Continue loads it. A merge never takes one.
     - One that can be read but not drawn: "Errors", `ResumeAttempt`.

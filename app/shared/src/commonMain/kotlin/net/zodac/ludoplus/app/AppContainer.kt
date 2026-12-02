@@ -21,7 +21,9 @@ import net.zodac.ludoplus.data.PreferencesFile
 import net.zodac.ludoplus.data.achievements.AchievementStore
 import net.zodac.ludoplus.data.achievements.AchievementsRepository
 import net.zodac.ludoplus.data.createPreferencesDataStore
+import net.zodac.ludoplus.data.game.FileSavedGameLog
 import net.zodac.ludoplus.data.game.InProgressGameRepository
+import net.zodac.ludoplus.data.game.SAVED_GAME_LOG_FILE_NAME
 import net.zodac.ludoplus.data.game.SavedGameDiscard
 import net.zodac.ludoplus.data.records.AppDatabase
 import net.zodac.ludoplus.data.records.GameRecordRepository
@@ -38,6 +40,8 @@ import net.zodac.ludoplus.purchases.PurchasesRepository
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import okio.FileSystem
+import okio.Path.Companion.toPath
 
 /**
  * The app's long-lived objects, built once per process by the platform's entry point and handed to
@@ -143,7 +147,7 @@ class AppContainer(
     companion object {
         /**
          * Builds the container every platform shares: the game records database from the platform's [databaseBuilder]
-         * (its driver and path), and one DataStore per [PreferencesFile] in [dataDir]. A saved game [savedGameDiscard] asks to be
+         * (its driver and path), and one DataStore per [PreferencesFile] in [dataDir], with the saved game's log file there too. A saved game [savedGameDiscard] asks to be
          * removed goes first.
          */
         fun create(
@@ -155,7 +159,11 @@ class AppContainer(
             fun dataStore(file: PreferencesFile) = createPreferencesDataStore("$dataDir/${file.fileName}")
 
             val settings = SettingsRepository(dataStore(PreferencesFile.SETTINGS))
-            val inProgressGame = InProgressGameRepository(dataStore(PreferencesFile.IN_PROGRESS_GAME), discard = savedGameDiscard)
+            val inProgressGame = InProgressGameRepository(
+                dataStore(PreferencesFile.IN_PROGRESS_GAME),
+                discard = savedGameDiscard,
+                log = FileSavedGameLog(FileSystem.SYSTEM, "$dataDir/$SAVED_GAME_LOG_FILE_NAME".toPath()),
+            )
             val records = GameRecordRepository(databaseBuilder.buildAppDatabase().gameResultDao(), computeContext = Dispatchers.Default)
             val achievements = AchievementsRepository(dataStore(PreferencesFile.ACHIEVEMENTS))
             return AppContainer(

@@ -53,10 +53,10 @@ class GameResultDaoTest {
         val board = dao.leaderboard("classic", playerCount = 4, limit = 10, offset = 0)
         assertEquals(listOf(2L, 3L, 1L, 4L), board.map { it.endedAtEpochMillis })
         assertEquals(board.drop(1).take(2), dao.leaderboard("classic", playerCount = 4, limit = 2, offset = 1))
-        assertEquals(4, dao.leaderboardCount("classic", playerCount = 4))
+        assertEquals(4, dao.leaderboard("classic", playerCount = 4, limit = 10, offset = 0).size)
         // Each player count's board is its own: the 6-player win is on that one only.
         assertEquals(listOf(8L), dao.leaderboard("classic", playerCount = 6, limit = 10, offset = 0).map { it.endedAtEpochMillis })
-        assertEquals(1, dao.leaderboardCount("classic", playerCount = 6))
+        assertEquals(1, dao.leaderboard("classic", playerCount = 6, limit = 10, offset = 0).size)
 
         // By squares travelled: the most, then most captures, then the earliest; a win from before they were kept last.
         dao.insertGame(listOf(null to 9, 300 to 9, 520 to 2, 520 to 4, 520 to 4).mapIndexed { i, (travelled, captures) ->
@@ -75,8 +75,10 @@ class GameResultDaoTest {
         // By player (whatever the name's case), then oldest first.
         assertEquals(listOf(2L, 3L, 1L, 4L, 5L, 6L, 7L, 8L), dao.allByPlayer().map { it.endedAtEpochMillis })
         assertEquals(8, dao.count())
+        assertEquals(true, dao.hasAny())
         dao.clearAll()
         assertEquals(0, dao.count())
+        assertEquals(false, dao.hasAny())
     }
 
     @Test

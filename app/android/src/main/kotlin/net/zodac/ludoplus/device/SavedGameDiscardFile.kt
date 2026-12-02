@@ -11,7 +11,8 @@ import net.zodac.ludoplus.data.game.SavedGameDiscard
  */
 internal class SavedGameDiscardFile(context: Context) : SavedGameDiscard {
 
-    private val file = File(context.noBackupFilesDir, FILE_NAME)
+    // Found on first use, off the main thread: the folder is made if it isn't there.
+    private val file by lazy { File(context.noBackupFilesDir, FILE_NAME) }
 
     fun request() {
         file.createNewFile()

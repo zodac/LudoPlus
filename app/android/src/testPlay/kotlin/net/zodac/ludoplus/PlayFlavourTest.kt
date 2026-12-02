@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import net.zodac.ludoplus.ads.AdMobAds
 import net.zodac.ludoplus.data.PreferencesFile
+import net.zodac.ludoplus.data.game.SAVED_GAME_LOG_FILE_NAME
 import net.zodac.ludoplus.data.records.AppDatabase
 import net.zodac.ludoplus.online.PlayGamesServices
 import org.junit.Assert.assertEquals
@@ -79,8 +80,11 @@ class PlayFlavourTest {
 
         val database = listOf("", "-journal", "-shm", "-wal").map { "database:${AppDatabase.FILE_NAME}$it" }
         val preferences = PreferencesFile.entries.filter { it != PreferencesFile.SETTINGS }.map { "file:datastore/${it.fileName}" }
+        // The game in progress's move log, and the file a whole write of it goes to first, after the game.
+        val gameLog = listOf("", ".tmp").map { "file:datastore/$SAVED_GAME_LOG_FILE_NAME$it" }
+        val files = preferences.flatMap { if (it.endsWith(PreferencesFile.IN_PROGRESS_GAME.fileName)) listOf(it) + gameLog else listOf(it) }
         assertEquals(
-            (listOf("sharedpref:${PlayGamesServices.PREFERENCES_FILE}.xml") + database + preferences).map { "full-backup-content/exclude $it" },
+            (listOf("sharedpref:${PlayGamesServices.PREFERENCES_FILE}.xml") + database + files).map { "full-backup-content/exclude $it" },
             rules(context, R.xml.backup_rules),
         )
     }

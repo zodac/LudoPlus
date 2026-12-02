@@ -81,8 +81,8 @@ class AppDatabaseMigrationTest {
             // Version 5's squares travelled: unknown before it.
             assertEquals(if (version >= 5) listOf(30, 50) else listOf(null, null), rows.map { it.squaresMoved })
             // Version 6's Leaderboard index, with the player count in it.
-            assertEquals(1, database.gameResultDao().leaderboardCount("classic", playerCount = 4))
-            assertEquals(0, database.gameResultDao().leaderboardCount("classic", playerCount = 2))
+            assertEquals(1, database.gameResultDao().leaderboard("classic", playerCount = 4, limit = 10, offset = 0).size)
+            assertEquals(0, database.gameResultDao().leaderboard("classic", playerCount = 2, limit = 10, offset = 0).size)
             assertEquals(listOf("Sam"), database.gameResultDao().leaderboard("classic", playerCount = 4, limit = 10, offset = 0).map { it.playerName })
         } finally {
             database.close()

@@ -105,10 +105,10 @@ class GameRecordRepositoryTest {
         val board = repository.leaderboard(GameMode.CLASSIC, playerCount = 4)
         assertEquals(listOf("Alex" to 40, "Sam" to 43, "Alex" to 43), board.map { it.playerName to it.turns })
         assertEquals(listOf(2L, 1L, 3L), board.map { it.endedAtEpochMillis })
-        assertEquals(3, repository.leaderboardCount(GameMode.CLASSIC, playerCount = 4))
+        assertEquals(3, repository.leaderboard(GameMode.CLASSIC, playerCount = 4).size)
         assertEquals(listOf("Sam"), repository.leaderboard(GameMode.CLASSIC, playerCount = 4, pageIndex = 1, pageSize = 1).map { it.playerName })
         // Each player count has its own board: none of these were of 2 or 8.
-        assertEquals(0, repository.leaderboardCount(GameMode.CLASSIC, playerCount = 2))
+        assertEquals(0, repository.leaderboard(GameMode.CLASSIC, playerCount = 2).size)
         assertEquals(emptyList(), repository.leaderboard(GameMode.CLASSIC, playerCount = 8))
         // Nor does Statistics count them for another count - only for every game, or theirs.
         assertEquals(emptyList(), repository.playerStatistics(playerCount = 3))
@@ -126,7 +126,7 @@ class GameRecordRepositoryTest {
         assertEquals(1, alex.totals.gamesWon)
         // Sam's team is second, whatever the order its players were placed in.
         assertEquals(0, sam.totals.gamesWon)
-        assertEquals(0, repository.leaderboardCount(GameMode.CLASSIC, playerCount = 4))
+        assertEquals(0, repository.leaderboard(GameMode.CLASSIC, playerCount = 4).size)
     }
 
     @Test
@@ -140,11 +140,11 @@ class GameRecordRepositoryTest {
         assertEquals(true, repository.hasFinishedGame())
         assertEquals(listOf(true, true), dao.allByPlayer().map { it.houseRules })
         assertEquals(listOf(false, false), dao.allByPlayer().map { it.playedUnmodified })
-        assertEquals(0, repository.leaderboardCount(GameMode.CLASSIC, playerCount = 4))
+        assertEquals(0, repository.leaderboard(GameMode.CLASSIC, playerCount = 4).size)
         assertEquals(emptyList(), repository.playerStatistics())
         // A game without them counts as ever.
         repository.recordGame(plain)
-        assertEquals(1, repository.leaderboardCount(GameMode.CLASSIC, playerCount = 4))
+        assertEquals(1, repository.leaderboard(GameMode.CLASSIC, playerCount = 4).size)
         assertEquals(listOf(1, 1), repository.playerStatistics().map { it.totals.gamesPlayed })
     }
 
@@ -185,7 +185,8 @@ class GameRecordRepositoryTest {
             alex.totals,
         )
         assertEquals(5.0 / 6, alex.totals.winRate)
-        assertEquals(listOf(GameMode.CLASSIC to alex.totals), alex.modes)
+        // Every game was Classic: its own page adds up the same.
+        assertEquals(listOf(alex, sam), repository.playerStatistics(mode = GameMode.CLASSIC))
         // Sam came last every time: 2 pawns home a game, no wins.
         assertEquals(0, sam.totals.gamesWon)
         assertEquals(0, sam.totals.bestWinStreak)

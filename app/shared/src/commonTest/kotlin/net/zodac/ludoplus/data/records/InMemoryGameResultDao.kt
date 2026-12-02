@@ -43,8 +43,6 @@ class InMemoryGameResultDao(finishedGame: Boolean = false) : GameResultDao {
 
     override suspend fun modesFinished(): List<String> = rows.filter { it.isPrimaryPlayer && !it.houseRules }.map { it.gameModeId }.distinct()
 
-    override suspend fun leaderboardCount(gameModeId: String, playerCount: Int): Int = leaderboardRows(gameModeId, playerCount).size
-
     override suspend fun allByPlayer(): List<GameResult> =
         rows.sortedWith(compareBy<GameResult> { it.playerKey }.thenBy { it.endedAtEpochMillis }.thenBy { it.id })
 
@@ -69,6 +67,8 @@ class InMemoryGameResultDao(finishedGame: Boolean = false) : GameResultDao {
         unpostedWins(gameModeId, playerCount, afterEpochMillis).let { wins -> UnpostedWinRow(wins.maxOfOrNull { it.squares }, wins.maxOfOrNull { it.endedAtEpochMillis }) }
 
     override suspend fun count(): Int = rows.size
+
+    override suspend fun hasAny(): Boolean = rows.isNotEmpty()
 
     override suspend fun clearAll() = rows.clear()
 }

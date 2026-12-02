@@ -47,11 +47,7 @@ object CloudSaveMerge {
         achievements = merge(a.achievements, b.achievements),
         records = (a.records + b.records).distinctBy { it.uuid }.sortedWith(compareBy({ it.endedAtEpochMillis }, { it.uuid })),
         settings = unionBy(a.settings, b.settings) { x, y -> newerOf(x, y) { it.toString() } },
-        inProgressGame = when {
-            furtherOn(a.inProgressGame, b.inProgressGame) -> a.inProgressGame
-            furtherOn(b.inProgressGame, a.inProgressGame) -> b.inProgressGame
-            else -> newerOf(a.inProgressGame, b.inProgressGame) { it.orEmpty() }
-        },
+        inProgressGame = furtherOn(a.inProgressGame, b.inProgressGame) ?: newerOf(a.inProgressGame, b.inProgressGame) { it.orEmpty() },
     )
 
     fun merge(a: CloudAchievements, b: CloudAchievements): CloudAchievements = CloudAchievements(

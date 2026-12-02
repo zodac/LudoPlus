@@ -40,10 +40,6 @@ interface GameResultDao {
     )
     suspend fun leaderboardBySquares(gameModeId: String, playerCount: Int, limit: Int, offset: Int): List<GameResult>
 
-    /** How many rows [gameModeId]'s Leaderboard for games of [playerCount] has. */
-    @Query("SELECT COUNT(*) FROM results WHERE gameModeId = :gameModeId AND playedUnmodified = 1 AND won = 1 AND playerCount = :playerCount")
-    suspend fun leaderboardCount(gameModeId: String, playerCount: Int): Int
-
     /** Every row, each player's together, in the order they were played: what Statistics adds up. */
     @Query("SELECT * FROM results ORDER BY playerKey, endedAtEpochMillis, id")
     suspend fun allByPlayer(): List<GameResult>
@@ -87,6 +83,10 @@ interface GameResultDao {
 
     @Query("SELECT COUNT(*) FROM results")
     suspend fun count(): Int
+
+    /** Whether there's any row at all: read up to the first, not counted. */
+    @Query("SELECT EXISTS(SELECT 1 FROM results)")
+    suspend fun hasAny(): Boolean
 
     @Query("DELETE FROM results")
     suspend fun clearAll()
