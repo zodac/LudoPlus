@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalAtomicApi::class)
+
 package net.zodac.ludoplus.ui.game
 
 import androidx.compose.runtime.Composable
@@ -12,6 +14,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -38,21 +42,33 @@ class SoundEffects(createPlayer: () -> SoundPlayer) {
     @Volatile
     private var playerCreated = false
 
+    /** Set by [release]: nothing is built or played after it. */
+    @Volatile
+    private var released = false
+
+    /** Whether the player has been released: once only, by whichever of [release] and a [load] under way sees the other. */
+    private val playerReleased = AtomicBoolean(false)
+
     /** Follows the Settings screen's "Sound effects" switch, set once by [rememberAppSoundEffects] - every play
      * call below returns before touching the player while this is false, since the setting can flip mid-session
      * without recreating this instance. */
     var enabled: Boolean = true
 
     private fun playSound(effect: SoundEffect, volume: Float) {
-        if (!enabled) return
+        if (!enabled || released) return
         playerCreated = true
         player.play(effect, volume)
     }
 
-    /** Builds the player and starts decoding its clips ahead of the first sound. Safe off the main thread. */
+    /**
+     * Builds the player and starts decoding its clips ahead of the first sound. Safe off the main thread, and alongside
+     * [release]: a player built as it's released is released too.
+     */
     fun load() {
+        if (released) return
         player
         playerCreated = true
+        if (released) releasePlayer()
     }
 
     fun playDieLanding() = playSound(SoundEffect.DIE_LANDING, 1f)
@@ -67,15 +83,20 @@ class SoundEffects(createPlayer: () -> SoundPlayer) {
 
     /** Holds a clip still playing (the fanfare, say) while the app is in the background; [resume] carries on. */
     fun pause() {
-        if (playerCreated) player.pause()
+        if (playerCreated && !released) player.pause()
     }
 
     fun resume() {
-        if (playerCreated) player.resume()
+        if (playerCreated && !released) player.resume()
     }
 
     fun release() {
-        if (playerCreated) player.release()
+        released = true
+        if (playerCreated) releasePlayer()
+    }
+
+    private fun releasePlayer() {
+        if (playerReleased.compareAndSet(expectedValue = false, newValue = true)) player.release()
     }
 }
 

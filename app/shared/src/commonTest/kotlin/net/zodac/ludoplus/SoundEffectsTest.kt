@@ -107,6 +107,29 @@ class SoundEffectsTest : UiTest() {
     }
 
     @Test
+    fun `a player released while it's being built is released once it's built - and only once`() {
+        val platform = CountingPlatform()
+        lateinit var effects: SoundEffects
+        // The app leaves while the player is still being built off the main thread.
+        effects = SoundEffects { effects.release(); platform.createSoundPlayer() }
+        effects.load()
+        effects.release()
+        assertEquals(1, platform.playersBuilt.load())
+        assertEquals(1, platform.released.load())
+    }
+
+    @Test
+    fun `a player released before it's built is never built - or played`() {
+        val platform = CountingPlatform()
+        val effects = SoundEffects(platform::createSoundPlayer)
+        effects.release()
+        effects.load()
+        effects.playDieLanding()
+        assertEquals(0, platform.playersBuilt.load())
+        assertEquals(emptyList<SoundEffect>(), platform.played)
+    }
+
+    @Test
     fun `a screen outside the app has a player of its own`() = uiTest {
         val platform = CountingPlatform()
         val seen = mutableListOf<SoundEffects>()
