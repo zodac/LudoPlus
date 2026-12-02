@@ -43,10 +43,12 @@ CRASH_TITLE_LABELS = ("Something went wrong",)
 # The die (GameDie), whatever it shows; a button only while the player can roll it.
 DIE_DESCRIPTION = re.compile(r"Die( showing \d+)?$")
 # The board's places for a screen reader (BoardSemantics): each yard, track square, and home-column square, and home.
-# A place is a button only while it holds a pawn the player can move.
-PLACE_DESCRIPTION = re.compile(r"(\w+ yard|Square \d+|\w+ home column, square \d+|Home)(,|$)")
+# A place is a button only while it holds a pawn the player can move. TEMPORARY: releases up to 1.3.0 call a place on the
+# track or in a home column a "Square", and later ones a "Tile". Once a release that says "Tile" is the last one, no
+# upgrade check starts from one that doesn't: drop "Square"/"square".
+PLACE_DESCRIPTION = re.compile(r"(\w+ yard|(Square|Tile) \d+|\w+ home column, (square|tile) \d+|Home)(,|$)")
 # A pawn named at a place on the track or in a home column: the board's pawns aren't all in their yards.
-PAWN_OUT = re.compile(r"^(Square \d+|\w+ home column, square \d+),.* pawn \d")
+PAWN_OUT = re.compile(r"^((Square|Tile) \d+|\w+ home column, (square|tile) \d+),.* pawn \d")
 BANNER_DESCRIPTION = re.compile(r"(Achievement earned|Styles? unlocked): ")
 # The board's prompt ("Player 1, tap the die to roll."), told from a name by its full stop.
 SENTENCE = re.compile(r"[.!?]$")

@@ -75,6 +75,17 @@ class UpgradeCheckTest(unittest.TestCase):
         reworded = replaced(reworded, "Die showing 4", ("", "Die", "true"))
         self.assertEqual([], check.differences(check.snapshot(board(*LEFT)), check.snapshot(board(*reworded))))
 
+    def test_a_release_that_calls_squares_tiles_reads_the_same_board(self):
+        # TEMPORARY: until a release that says "Tile" is the last one (PLACE_DESCRIPTION).
+        tiles = replaced(LEFT, "Square 1,", ("", "Tile 1, Red start, safe for Red, empty", "false"))
+        tiles = replaced(tiles, "Square 16,", ("", "Tile 16, Red pawn 3, 54 tiles from home", "false"))
+        tiles = replaced(tiles, "Red home column, square 1", ("", "Red home column, tile 1, empty", "false"))
+        self.assertEqual([], check.differences(check.snapshot(board(*LEFT)), check.snapshot(board(*tiles))))
+        self.assertTrue(check.pawn_out(board(*tiles)))
+        in_column = replaced(tiles, "Tile 16,", ("", "Tile 16, empty", "false"))
+        in_column = replaced(in_column, "Red home column, tile 1", ("", "Red home column, tile 1, Red pawn 3, 5 tiles from home", "false"))
+        self.assertTrue(check.pawn_out(board(*in_column)))
+
     def test_the_move_logs_title_and_times_are_not_names(self):
         logged = board(*LEFT, ("Moves", "", "false"), ("[08:48:51] ", "", "false"), ("Player 1 goes first.", "", "false"))
         self.assertEqual(["Joker", "Player 1"], check.snapshot(logged)["names"])

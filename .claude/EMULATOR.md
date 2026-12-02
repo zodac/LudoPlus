@@ -118,6 +118,9 @@ minutes in the sandbox.
     released.
 - **A line's pawns aren't compared** (`LOG_PAWNS`): releases up to 1.1.2 don't say which moved. Temporary: remove it once a
     release that does is the last one.
+- **"Square" or "Tile"** (`PLACE_DESCRIPTION`, `PAWN_OUT`): releases up to 1.3.0 speak a board place as "Square 16", later
+    ones "Tile 16". Temporary: drop "Square" once a release that says "Tile" is the last one. Rewording what TalkBack says
+    of a place breaks the check the same way, so keep both words through one release.
 - **A retired package.** 1.0.0 went out as `net.zodac.ludo.github`, before the package became `net.zodac.ludoplus`, so
     no later release can upgrade it (the maintainer, 2026-11-19, let it go). The script reads both APKs' packages with
     `aapt2` and passes a last release in `RETIRED_PACKAGES` with a notice; any other mismatch fails.
