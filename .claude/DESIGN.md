@@ -416,9 +416,9 @@ can't is a page saying so, with the stack trace to report. The app never just cl
     - The report holds the build and flavour, the Android version, the device, the screen and font scale, the language,
         the thread, the last actions, and the stack trace, cut to 100,000 characters to fit an Intent. It's developer
         text, never translated.
-    - **Last actions** are `Breadcrumbs` (`app/`): the last 12 pages opened (`LudoPlusApp`) and steps taken (a game
+    - **Last actions** are `Breadcrumbs` (`diagnostics/`): the last 12 pages opened (`LudoPlusApp`) and steps taken (a game
         started or resumed, and every roll and move in it, whoever's: `GameBreadcrumbs`), oldest first. They hold ids and
-        numbers, never a name or anything typed.
+        numbers, never a name or anything typed. A failure `orNullOnFailure` swallows adds one naming the error's class.
     - Only a process's first error opens the page; another thread's waits for it, then ends with it. Installing again
       (each Robolectric test's Application) replaces the
         handler rather than stacking it. With no platform handler (a plain JVM), the error is printed.

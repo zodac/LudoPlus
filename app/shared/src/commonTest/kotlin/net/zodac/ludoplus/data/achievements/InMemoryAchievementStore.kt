@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import net.zodac.ludoplus.model.Achievement
 import net.zodac.ludoplus.model.AchievementCounter
+import net.zodac.ludoplus.model.AchievementsState
 
 /**
  * An [AchievementStore] kept in memory, for any test that needs one: an unlock keeps its first time, as the real store's

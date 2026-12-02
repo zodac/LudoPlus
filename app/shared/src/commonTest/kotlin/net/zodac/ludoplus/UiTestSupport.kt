@@ -1,13 +1,12 @@
 package net.zodac.ludoplus
 
-import org.jetbrains.compose.resources.getString
+import kotlinx.coroutines.flow.StateFlow
+import net.zodac.ludoplus.game.style.SavedStyles
 import net.zodac.ludoplus.app.UnlockedStyle
 import net.zodac.ludoplus.ui.style.StyleFamily
 import net.zodac.ludoplus.ui.style.StyleCatalog
 import net.zodac.ludoplus.ui.style.TableArt
 import net.zodac.ludoplus.ui.styles.StylesViewModel
-import net.zodac.ludoplus.data.settings.SavedStyles
-import kotlinx.coroutines.flow.StateFlow
 import net.zodac.ludoplus.app.AppContainer
 import net.zodac.ludoplus.app.BuildInfo
 import net.zodac.ludoplus.data.InMemoryPreferences
@@ -21,6 +20,7 @@ import net.zodac.ludoplus.online.OnlineSettingsRepository
 import net.zodac.ludoplus.purchases.PurchasesRepository
 import net.zodac.ludoplus.ui.achievements.AchievementsViewModel
 import net.zodac.ludoplus.ui.game.GameViewModel
+import org.jetbrains.compose.resources.getString
 
 /** A game view model for a screen test, over in-memory settings, saved game, and records. */
 internal fun gameViewModel(

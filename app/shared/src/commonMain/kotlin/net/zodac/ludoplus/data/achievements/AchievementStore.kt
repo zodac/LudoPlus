@@ -3,6 +3,7 @@ package net.zodac.ludoplus.data.achievements
 import kotlinx.coroutines.flow.Flow
 import net.zodac.ludoplus.model.Achievement
 import net.zodac.ludoplus.model.AchievementCounter
+import net.zodac.ludoplus.model.AchievementsState
 
 /**
  * Where achievement unlocks and progress live. [AchievementsRepository] is the real, DataStore backed implementation;

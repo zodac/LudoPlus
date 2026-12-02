@@ -20,7 +20,7 @@ import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
-import net.zodac.ludoplus.ui.game.StartedGame
+import net.zodac.ludoplus.game.StartedGame
 
 /** The saved game's move log, kept apart from it a line an entry ([SavedGameLog]). */
 class InProgressGameLogTest {

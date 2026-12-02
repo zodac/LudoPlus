@@ -1,8 +1,8 @@
 package net.zodac.ludoplus.game
 
-import net.zodac.ludoplus.data.achievements.AchievementsState
 import net.zodac.ludoplus.model.Achievement
 import net.zodac.ludoplus.model.AchievementCounter
+import net.zodac.ludoplus.model.AchievementsState
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType

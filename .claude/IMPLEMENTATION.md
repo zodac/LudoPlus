@@ -186,7 +186,7 @@ it independent of board size from the start (Phase 8), and keep every rule a `Ga
 - [x] `GameState` (`game/`): players (seat, pawns, turns, captures, times captured), current player, the run of 6s,
     phase (`AwaitingRoll`, `AwaitingMove` with its legal moves, `Finished`), finishing order, and the last event
     (`Rolled`, `NoMove`, `RollAgainLimit`, `Moved`) for the screen to show and say. Immutable, with `copy`.
-- [x] `LudoEngine` (`game/`): pure `applyRoll`, `legalMoves`, and `move`, and `roll` drawing from an injected
+- [x] `LudoEngine` (`game/`): pure `applyRoll`, `movesForDice`, and `move`, and `roll` drawing from an injected
     `Random`, so tests are deterministic. A roll with no legal move passes the turn itself.
 - [x] Player 1 starts (the opening roll-off was removed, 2026-11-23; saves still carry a `rollOff` with no rounds,
     which 1.0.1 and older read).

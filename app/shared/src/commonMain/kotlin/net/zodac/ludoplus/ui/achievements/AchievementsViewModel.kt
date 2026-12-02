@@ -20,11 +20,11 @@ import net.zodac.ludoplus.app.AchievementEvents
 import net.zodac.ludoplus.app.AchievementUnlocker
 import net.zodac.ludoplus.app.AppContainer
 import net.zodac.ludoplus.data.achievements.AchievementStore
-import net.zodac.ludoplus.data.achievements.AchievementsState
 import net.zodac.ludoplus.data.settings.SettingsRepository
 import net.zodac.ludoplus.game.AchievementEngine
 import net.zodac.ludoplus.model.Achievement
 import net.zodac.ludoplus.model.AchievementCategory
+import net.zodac.ludoplus.model.AchievementsState
 
 /** One row on the achievements list. [unlockedAt] is null while it's still locked. */
 data class AchievementItem(

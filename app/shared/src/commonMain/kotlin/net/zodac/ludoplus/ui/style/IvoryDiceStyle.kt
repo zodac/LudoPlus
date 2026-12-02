@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import net.zodac.ludoplus.data.settings.DefaultStyleIds
+import net.zodac.ludoplus.game.style.DefaultStyleIds
 import net.zodac.ludoplus.ui.theme.DicePipColor
 import net.zodac.ludoplus.ui.theme.IvoryDiceBottom
 import net.zodac.ludoplus.ui.theme.IvoryDiceTop

@@ -278,7 +278,7 @@ enum class AchievementCounter(
     /**
      * The seconds the app has been in front of the player: Statistics' time played, counted by
      * `net.zodac.ludoplus.app.PlayTimeTracker`. No achievement is measured against it, and it stays out of
-     * [net.zodac.ludoplus.data.achievements.AchievementsState], so its saves never move the achievements.
+     * [AchievementsState], so its saves never move the achievements.
      */
     PLAY_SECONDS("PLAY_SECONDS"),
 }

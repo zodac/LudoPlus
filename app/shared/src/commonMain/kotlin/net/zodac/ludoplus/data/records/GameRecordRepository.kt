@@ -13,7 +13,7 @@ import net.zodac.ludoplus.model.LeaderboardRanking
 import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.model.playerNameKey
 import net.zodac.ludoplus.model.storedIdOf
-import net.zodac.ludoplus.ui.game.StartedGame
+import net.zodac.ludoplus.game.StartedGame
 
 /** How many Leaderboard rows make up one page. */
 const val LEADERBOARD_PAGE_SIZE = 100

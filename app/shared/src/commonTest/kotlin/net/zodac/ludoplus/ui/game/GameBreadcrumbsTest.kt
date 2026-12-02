@@ -15,12 +15,12 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import net.zodac.ludoplus.app.Breadcrumbs
 import net.zodac.ludoplus.data.InMemoryPreferences
 import net.zodac.ludoplus.data.game.InProgressGameRepository
 import net.zodac.ludoplus.data.records.GameRecordRepository
 import net.zodac.ludoplus.data.records.InMemoryGameResultDao
 import net.zodac.ludoplus.data.settings.SettingsRepository
+import net.zodac.ludoplus.diagnostics.Breadcrumbs
 import net.zodac.ludoplus.game.GameEvent
 import net.zodac.ludoplus.game.Move
 import net.zodac.ludoplus.game.PawnRef

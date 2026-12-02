@@ -6,10 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import net.zodac.ludoplus.ui.style.visualTheme
-import net.zodac.ludoplus.ui.style.TableBackground
-import net.zodac.ludoplus.ui.style.LocalGameVisualTheme
-import net.zodac.ludoplus.ui.style.GameVisualTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,6 +77,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import net.zodac.ludoplus.game.StartedGame
+import net.zodac.ludoplus.ui.style.visualTheme
+import net.zodac.ludoplus.ui.style.TableBackground
+import net.zodac.ludoplus.ui.style.LocalGameVisualTheme
+import net.zodac.ludoplus.ui.style.GameVisualTheme
 import net.zodac.ludoplus.data.settings.MotionGroup
 import net.zodac.ludoplus.game.GameEvent
 import net.zodac.ludoplus.game.GameState
@@ -146,7 +148,6 @@ import net.zodac.ludoplus.resources.game_tutorial_coach_name
 import net.zodac.ludoplus.resources.game_tutorial_cpu_turn
 import net.zodac.ludoplus.resources.game_tutorial_next
 import net.zodac.ludoplus.resources.game_tutorial_part
-import kotlinx.coroutines.launch
 import net.zodac.ludoplus.ui.common.AppTooltip
 import net.zodac.ludoplus.ui.common.BackHandler
 import net.zodac.ludoplus.ui.common.LudoPlusDialog
@@ -458,7 +459,7 @@ fun GameContent(
     val picks = tutorial != null || started.automaticMove == null
     // A Swap's pick isn't asked for until the pawn has landed on it.
     val landed = phase !is TurnPhase.AwaitingMove || !phase.swapping || settled
-    val humanMoves = if (phase is TurnPhase.AwaitingMove && !started.currentIsCpu && picks && landed) phase.moves else emptyList()
+    val humanMoves = if (phase is TurnPhase.AwaitingMove && !started.currentPlaysElsewhere && picks && landed) phase.moves else emptyList()
     // In the tutorial, only the step's own move: its pawn alone is ringed, and the only one a tap or TalkBack can move.
     val allMoves = if (tutorial == null) humanMoves else humanMoves.filter { it.pawn == (tutorial.step as? TutorialStep.Move)?.pawn }
     // With two dice, the die a tap on a pawn moves by: the one tapped, or at first the first with a move. The board rings
@@ -1020,7 +1021,7 @@ private fun TurnPanel(
     var kept by remember { mutableStateOf(latest) }
     LaunchedEffect(latest) { if (latest != null) kept = latest }
     val roll = latest ?: kept
-    val canRoll = phase == TurnPhase.AwaitingRoll && settled && unshown == null && !game.currentIsCpu && (tutorial == null || rollStep)
+    val canRoll = phase == TurnPhase.AwaitingRoll && settled && unshown == null && !game.currentPlaysElsewhere && (tutorial == null || rollStep)
     val seat = state.players[unshown?.player ?: state.current].seat
     val turnColour = (seatColours.getOrNull(seat) ?: PlayerColour.defaultFor(seat)).color
     Row(
@@ -1077,7 +1078,7 @@ private fun ColumnScope.StatusLines(
     val current = name(turn)
     val twoDice = phase is TurnPhase.AwaitingMove && !phase.free && state.rules.dice > 1
     // A move that makes itself is told as the computer's is, no pick asked for, and so is one onto a Swap until it has landed.
-    val movesItself = game.currentIsCpu || (!tutorial && game.automaticMove != null) || (phase is TurnPhase.AwaitingMove && phase.swapping)
+    val movesItself = game.currentPlaysElsewhere || (!tutorial && game.automaticMove != null) || (phase is TurnPhase.AwaitingMove && phase.swapping)
     val prompt = when {
         // The pawn still on its way: the next player is asked for their roll once it's there.
         unshown is GameEvent.Moved -> stringResource(Res.string.game_prompt_moving, current)
@@ -1094,9 +1095,9 @@ private fun ColumnScope.StatusLines(
         phase is TurnPhase.AwaitingMove && movesItself -> stringResource(Res.string.game_prompt_cpu_move, current, phase.roll)
         phase is TurnPhase.AwaitingMove && phase.moves.all { it.owner != null } -> stringResource(Res.string.game_prompt_move_partner, current, phase.roll)
         phase is TurnPhase.AwaitingMove -> stringResource(Res.string.game_prompt_move, current, phase.roll)
-        game.currentIsCpu && state.rollingAgain -> stringResource(Res.string.game_prompt_cpu_roll_again, current)
-        game.currentIsCpu && tutorial -> stringResource(Res.string.game_tutorial_cpu_turn, current)
-        game.currentIsCpu -> stringResource(Res.string.game_prompt_cpu_roll, current)
+        game.currentPlaysElsewhere && state.rollingAgain -> stringResource(Res.string.game_prompt_cpu_roll_again, current)
+        game.currentPlaysElsewhere && tutorial -> stringResource(Res.string.game_tutorial_cpu_turn, current)
+        game.currentPlaysElsewhere -> stringResource(Res.string.game_prompt_cpu_roll, current)
         state.rollingAgain && state.rules.dice > 1 -> stringResource(Res.string.game_prompt_roll_again_dice, current)
         state.rollingAgain -> stringResource(Res.string.game_prompt_roll_again, current)
         state.rules.dice > 1 -> stringResource(Res.string.game_prompt_roll_dice, current)

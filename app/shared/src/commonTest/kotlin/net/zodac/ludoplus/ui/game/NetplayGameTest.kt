@@ -28,6 +28,7 @@ import net.zodac.ludoplus.data.records.GameRecordRepository
 import net.zodac.ludoplus.data.records.InMemoryGameResultDao
 import net.zodac.ludoplus.data.settings.SettingsRepository
 import net.zodac.ludoplus.game.GameState
+import net.zodac.ludoplus.game.StartedGame
 import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PlayerConfig
@@ -122,7 +123,7 @@ class NetplayGameTest {
         runCurrent()
         assertEquals(game.state, host.game.value?.state)
         passToJo(host)
-        assertTrue(host.game.value!!.currentIsCpu)
+        assertTrue(host.game.value!!.currentPlaysElsewhere)
 
         // Sam's tap is no roll of Jo's.
         host.roll()
@@ -186,7 +187,7 @@ class NetplayGameTest {
     fun `a guest that lets its turn run out has the rest of it played by the CPU`() = runTest(dispatcher) {
         val host = hostWithGuest(samNoSix)
         passToJo(host)
-        advanceTimeBy(GameViewModel.GUEST_TURN_MILLIS - 1)
+        advanceTimeBy(NetHosting.GUEST_TURN_MILLIS - 1)
         runCurrent()
         assertEquals(0, host.game.value?.state?.lastEvent?.player)
         // Out of time: the CPU plays the rest of Jo's turn, after its usual wait.
@@ -199,7 +200,7 @@ class NetplayGameTest {
         assertEquals(0, host.game.value?.state?.current)
 
         // Sam's turn, at this phone: never timed.
-        advanceTimeBy(GameViewModel.GUEST_TURN_MILLIS * 2)
+        advanceTimeBy(NetHosting.GUEST_TURN_MILLIS * 2)
         runCurrent()
         assertEquals(0, host.game.value?.state?.current)
     }
@@ -208,7 +209,7 @@ class NetplayGameTest {
     fun `a guest that plays once its time is out takes its turn back from the CPU`() = runTest(dispatcher) {
         val host = hostWithGuest(joSixAfterSam)
         passToJo(host)
-        advanceTimeBy(GameViewModel.GUEST_TURN_MILLIS)
+        advanceTimeBy(NetHosting.GUEST_TURN_MILLIS)
         runCurrent()
         // The CPU is about to roll for Jo, but Jo rolls first: a 6.
         jo.send(NetMessage.Roll)
@@ -217,7 +218,7 @@ class NetplayGameTest {
         assertIs<TurnPhase.AwaitingMove>(rolled.phase)
         assertEquals(1, rolled.current)
         // And the move is Jo's to make, in Jo's own time.
-        advanceTimeBy(GameViewModel.GUEST_TURN_MILLIS - 1)
+        advanceTimeBy(NetHosting.GUEST_TURN_MILLIS - 1)
         runCurrent()
         assertEquals(rolled, host.game.value?.state)
     }
@@ -225,7 +226,7 @@ class NetplayGameTest {
     @Test
     fun `a guest is warned before its turn runs out - and only then`() = runTest(dispatcher) {
         passToJo(hostWithGuest(samNoSix))
-        advanceTimeBy(GameViewModel.GUEST_TURN_MILLIS - GameViewModel.TURN_WARNING_MILLIS - 1)
+        advanceTimeBy(NetHosting.GUEST_TURN_MILLIS - NetHosting.TURN_WARNING_MILLIS - 1)
         runCurrent()
         assertTrue(hostSent.none { it.second == NetMessage.TurnEnding })
         advanceTimeBy(2)
@@ -266,7 +267,7 @@ class NetplayGameTest {
         host.send("jo", NetMessage.Game(1, SavedGameJson.encode(start)))
         runCurrent()
         assertEquals(1, guest.game.value?.guestSeat)
-        assertFalse(guest.game.value!!.currentIsCpu)
+        assertFalse(guest.game.value!!.currentPlaysElsewhere)
         guest.roll()
         runCurrent()
         assertEquals("jo" to NetMessage.Roll, host.received.last())
@@ -343,14 +344,14 @@ class NetplayGameTest {
         // The board stays up meanwhile.
         assertEquals(1, guest.game.value?.guestSeat)
         // Still offline: each try fails, and the next waits its turn.
-        advanceTimeBy(GameViewModel.REJOIN_RETRY_MILLIS * 3)
+        advanceTimeBy(NetJoining.REJOIN_RETRY_MILLIS * 3)
         runCurrent()
         assertIs<GuestState.Reconnecting>(guest.guestState.value)
         assertEquals(1, host.received.count { it.second is NetMessage.Hello })
 
         // Back online: the next try joins the room by its code, and asks for the seat back with its token.
         relay.online("jo")
-        advanceTimeBy(GameViewModel.REJOIN_RETRY_MILLIS)
+        advanceTimeBy(NetJoining.REJOIN_RETRY_MILLIS)
         runCurrent()
         assertEquals("jo" to NetMessage.Hello(PROTOCOL_VERSION, "Jo", null, token = "t1"), host.received.last())
         host.send("jo", NetMessage.Welcome(1, "t1"))
@@ -365,12 +366,12 @@ class NetplayGameTest {
         relay.offline("jo")
         runCurrent()
         assertIs<GuestState.Reconnecting>(guest.guestState.value)
-        advanceTimeBy(GameViewModel.RECONNECT_MILLIS + 1)
+        advanceTimeBy(NetJoining.RECONNECT_MILLIS + 1)
         runCurrent()
         assertEquals(GuestState.Lost, guest.guestState.value)
         // And it stops trying.
         relay.online("jo")
-        advanceTimeBy(GameViewModel.REJOIN_RETRY_MILLIS * 2)
+        advanceTimeBy(NetJoining.REJOIN_RETRY_MILLIS * 2)
         runCurrent()
         assertEquals(GuestState.Lost, guest.guestState.value)
         assertEquals(1, host.received.count { (it.second as? NetMessage.Hello)?.token != null })

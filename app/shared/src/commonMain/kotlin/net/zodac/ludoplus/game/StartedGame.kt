@@ -1,0 +1,59 @@
+package net.zodac.ludoplus.game
+
+import net.zodac.ludoplus.model.GameMode
+import net.zodac.ludoplus.model.PlayerConfig
+import net.zodac.ludoplus.model.PlayerType
+
+/**
+ * A game being played: its [mode], its [players] in seat order (each sits at the seat of their index), its [state], and
+ * the player who went [first]. It started at [startedAtEpochMillis], and has been on screen for [playMillis].
+ * [finishMillis] holds, for each player placed, the [playMillis] when they were: when they brought every pawn home, or
+ * for the last, when the game ended.
+ */
+data class StartedGame(
+    val mode: GameMode,
+    val players: List<PlayerConfig>,
+    val state: GameState,
+    val first: Int = 0,
+    val startedAtEpochMillis: Long = 0,
+    val playMillis: Long = 0,
+    val finishMillis: Map<Int, Long> = emptyMap(),
+    /** A custom mode's name ([net.zodac.ludoplus.model.CustomMode]), the game shown under it: null for a built-in mode. */
+    val customName: String? = null,
+    /**
+     * The game's own id, random and kept by every copy of it: a merge of two saves tells two copies of one game from two
+     * games by it. Null for a game with none (the tutorial's).
+     */
+    val id: String? = null,
+    /** How many times its [state] has changed since it started: of two copies of one game, the one with more is further on. */
+    val steps: Int = 0,
+    /**
+     * The seat this phone plays, on a guest's phone in an online game (`.claude/NETPLAY.md`): every other seat is played
+     * elsewhere. Null on the host and in a game on one phone. Never saved.
+     */
+    val guestSeat: Int? = null,
+    /**
+     * Every move in the game so far, first first ([MoveLog]): saved with it, but not sent to an online guest, whose phone
+     * builds its own from the host's states as they come.
+     */
+    val log: List<LogEntry> = emptyList(),
+) {
+    /**
+     * Whether the player whose turn it is isn't played by a person at this phone: the computer, an Online seat on the
+     * host, or, on a guest's phone, anyone but its own seat. The screen takes no roll or move for them.
+     */
+    val currentPlaysElsewhere: Boolean
+        get() = if (guestSeat != null) state.current != guestSeat else players[state.current].type != PlayerType.HUMAN
+
+    /**
+     * The move made for the player whose turn it is while they have no choice to make ([LudoEngine.automaticMove]), so
+     * the screen asks for no pick: null on a turn not played at this phone. Outside the tutorial, which makes none.
+     */
+    val automaticMove: Move? get() = if (currentPlaysElsewhere) null else LudoEngine.automaticMove(state)
+
+    /** Whether the player whose turn it is is the computer, which the host plays. */
+    val currentIsComputer: Boolean get() = guestSeat == null && players[state.current].type == PlayerType.AI
+
+    /** Whether [other] is a copy of this game, maybe further on or behind: the same [id], started at the same moment. */
+    fun isSameGameAs(other: StartedGame?): Boolean = other != null && other.id == id && other.startedAtEpochMillis == startedAtEpochMillis
+}

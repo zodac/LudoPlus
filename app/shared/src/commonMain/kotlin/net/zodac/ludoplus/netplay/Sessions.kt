@@ -1,5 +1,6 @@
 package net.zodac.ludoplus.netplay
 
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -7,13 +8,12 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlin.uuid.Uuid
 import net.zodac.ludoplus.data.game.SavedGameJson
 import net.zodac.ludoplus.game.PawnRef
 import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.model.sanitizePlayerName
-import net.zodac.ludoplus.ui.game.StartedGame
+import net.zodac.ludoplus.game.StartedGame
 
 /** What a guest's player asked the host to do, from [seat]: the host checks it as it checks a tap. */
 sealed interface GuestAction {
@@ -194,7 +194,7 @@ class HostSession(
         broadcast(message)
     }
 
-    /** Tells the guest at [seat] that its turn is nearly up (`GameViewModel.GUEST_TURN_MILLIS`). */
+    /** Tells the guest at [seat] that its turn is nearly up (`NetHosting.GUEST_TURN_MILLIS`). */
     fun turnEnding(seat: Int) {
         for ((endpoint, guestSeat) in guests) if (guestSeat == seat) send(endpoint, NetMessage.TurnEnding)
     }

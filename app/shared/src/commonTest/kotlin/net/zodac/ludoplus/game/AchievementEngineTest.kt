@@ -3,11 +3,11 @@ package net.zodac.ludoplus.game
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import net.zodac.ludoplus.data.achievements.AchievementsState
 import net.zodac.ludoplus.model.Achievement
 import net.zodac.ludoplus.model.AchievementCategory
 import net.zodac.ludoplus.model.AchievementCounter
 import net.zodac.ludoplus.model.AchievementVisibility
+import net.zodac.ludoplus.model.AchievementsState
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType

@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import net.zodac.ludoplus.data.settings.DefaultStyleIds
+import net.zodac.ludoplus.game.style.DefaultStyleIds
 import net.zodac.ludoplus.ui.game.BoardLayout
 import net.zodac.ludoplus.ui.game.ClassicBoardLayout
 import net.zodac.ludoplus.ui.theme.BoardEmptySeat

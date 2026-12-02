@@ -21,7 +21,7 @@ import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
-import net.zodac.ludoplus.ui.game.StartedGame
+import net.zodac.ludoplus.game.StartedGame
 
 private val TABLE = listOf(
     LobbySeat(SeatKind.HOST, "Sam", PlayerColour.RED),

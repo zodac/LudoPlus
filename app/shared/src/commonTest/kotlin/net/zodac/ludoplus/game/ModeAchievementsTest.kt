@@ -7,6 +7,7 @@ import kotlin.test.assertTrue
 import net.zodac.ludoplus.model.Achievement
 import net.zodac.ludoplus.model.Achievement.*
 import net.zodac.ludoplus.model.AchievementCounter
+import net.zodac.ludoplus.model.AchievementsState
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.HouseRule
 import net.zodac.ludoplus.model.PawnPosition.Companion.OUT_PROGRESS
@@ -270,7 +271,7 @@ class ModeAchievementsTest {
     fun `Grand Tour counts the modes finished - raised to the figure, never added to it`() {
         fun finished(modes: Int, before: Int) = AchievementEngine.evaluate(
             GameFeats(levels = mapOf(AchievementCounter.MODES_FINISHED to modes)),
-            net.zodac.ludoplus.data.achievements.AchievementsState(counters = mapOf(AchievementCounter.MODES_FINISHED to before)), now = 1,
+            AchievementsState(counters = mapOf(AchievementCounter.MODES_FINISHED to before)), now = 1,
         )
         assertEquals(mapOf(AchievementCounter.MODES_FINISHED to 3), finished(3, before = 2).counters)
         assertEquals(listOf(AchievementProgress(GRAND_TOUR, 2, 3)), finished(3, before = 2).progressed)

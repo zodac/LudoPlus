@@ -1,7 +1,7 @@
 package net.zodac.ludoplus.ui.style
 
 import androidx.compose.runtime.Composable
-import net.zodac.ludoplus.data.settings.SavedStyles
+import net.zodac.ludoplus.game.style.SavedStyles
 import net.zodac.ludoplus.game.style.StyleReward
 import net.zodac.ludoplus.game.style.access
 import net.zodac.ludoplus.resources.Res

@@ -10,7 +10,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
-import net.zodac.ludoplus.data.settings.SavedStyles
+import net.zodac.ludoplus.game.style.SavedStyles
 import net.zodac.ludoplus.game.style.StyleCategory
 import net.zodac.ludoplus.game.style.access
 import net.zodac.ludoplus.ui.common.OffscreenWarmUp

@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
-import net.zodac.ludoplus.data.settings.DefaultStyleIds
+import net.zodac.ludoplus.game.style.DefaultStyleIds
 import net.zodac.ludoplus.ui.theme.BoardInk
 import net.zodac.ludoplus.ui.theme.BoardIvory
 import net.zodac.ludoplus.ui.theme.Primary

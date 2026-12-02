@@ -1,13 +1,11 @@
 package net.zodac.ludoplus.app
 
-import net.zodac.ludoplus.data.settings.savedStylesFlow
-import net.zodac.ludoplus.data.settings.SavedStyles
-import kotlinx.coroutines.flow.Flow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.annotation.VisibleForTesting
 import androidx.room.RoomDatabase
 import kotlin.random.Random
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,6 +15,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import net.zodac.ludoplus.data.settings.savedStylesFlow
 import net.zodac.ludoplus.data.PreferencesFile
 import net.zodac.ludoplus.data.achievements.AchievementStore
 import net.zodac.ludoplus.data.achievements.AchievementsRepository
@@ -30,16 +32,15 @@ import net.zodac.ludoplus.data.records.GameRecordRepository
 import net.zodac.ludoplus.data.records.buildAppDatabase
 import net.zodac.ludoplus.data.orNullOnFailure
 import net.zodac.ludoplus.data.settings.SettingsRepository
+import net.zodac.ludoplus.game.style.SavedStyles
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.ModePage
 import net.zodac.ludoplus.online.CloudSaveStore
 import net.zodac.ludoplus.online.LocalCloudSave
 import net.zodac.ludoplus.online.OnlineSettingsRepository
+import net.zodac.ludoplus.online.OnlineSyncRequests
 import net.zodac.ludoplus.purchases.Entitlement
 import net.zodac.ludoplus.purchases.PurchasesRepository
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import okio.FileSystem
 import okio.Path.Companion.toPath
 
@@ -95,8 +96,11 @@ class AppContainer(
         gameRecordRepository.writes.map { orNullOnFailure { gameRecordRepository.hasFinishedGame() } ?: false }
             .distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, null)
 
+    /** Where a change asks for an online sync, which `LudoPlusApp` runs: see [OnlineSyncRequests]. */
+    val syncRequests: OnlineSyncRequests = OnlineSyncRequests()
+
     /** The one way an achievement is earned, shared by every screen - see [AchievementUnlocker]. */
-    val achievementUnlocker: AchievementUnlocker = AchievementUnlocker(achievementsRepository, ownsAllStyles)
+    val achievementUnlocker: AchievementUnlocker = AchievementUnlocker(achievementsRepository, ownsAllStyles, syncRequests)
 
     /** The Achievements page's Unearned switch, loaded with the container so the page opens already filtered: null until then. */
     val lockedOnlyAchievements: StateFlow<Boolean?> = settingsRepository.lockedOnlyAchievements.stateIn(scope, SharingStarted.Eagerly, null)

@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.map
 import net.zodac.ludoplus.data.Stamped
 import net.zodac.ludoplus.data.newerOf
 import net.zodac.ludoplus.game.nowEpochMillis
+import net.zodac.ludoplus.game.style.DefaultStyleIds
+import net.zodac.ludoplus.game.style.StyleCategory
 import net.zodac.ludoplus.model.BoardGeometry
 import net.zodac.ludoplus.model.CustomMode
 import net.zodac.ludoplus.model.Difficulty
@@ -301,6 +303,14 @@ class SettingsRepository(
     val tableBackgroundId: Flow<String> = read(TABLE_BACKGROUND_ID_KEY, default = DefaultStyleIds.TABLE_BACKGROUND)
 
     suspend fun setTableBackgroundId(id: String) = set(TABLE_BACKGROUND_ID_KEY, id)
+
+    /** Saves [id] as [category]'s pick. */
+    suspend fun setStyleId(category: StyleCategory, id: String) = when (category) {
+        StyleCategory.BOARD -> setBoardStyleId(id)
+        StyleCategory.PAWNS -> setPawnStyleId(id)
+        StyleCategory.DICE -> setDiceStyleId(id)
+        StyleCategory.BACKGROUND -> setTableBackgroundId(id)
+    }
 
     /** The Styles screen's Unlocked filter: only unlocked styles shown. */
     val unlockedOnlyStyles: Flow<Boolean> = read(UNLOCKED_ONLY_STYLES_KEY, default = false)

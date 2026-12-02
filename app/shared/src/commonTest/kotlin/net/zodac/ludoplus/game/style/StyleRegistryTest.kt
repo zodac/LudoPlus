@@ -4,10 +4,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import net.zodac.ludoplus.data.achievements.AchievementsState
-import net.zodac.ludoplus.data.settings.DefaultStyleIds
 import net.zodac.ludoplus.model.Achievement
 import net.zodac.ludoplus.model.AchievementCategory
+import net.zodac.ludoplus.model.AchievementsState
 
 class StyleRegistryTest {
 

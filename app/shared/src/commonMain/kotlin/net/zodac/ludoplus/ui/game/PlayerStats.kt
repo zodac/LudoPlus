@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.zodac.ludoplus.game.GameState
+import net.zodac.ludoplus.game.StartedGame
 import net.zodac.ludoplus.resources.Res
 import net.zodac.ludoplus.resources.game_captures_captured
 import net.zodac.ludoplus.resources.game_captures_captured_spoken

@@ -1,12 +1,12 @@
 package net.zodac.ludoplus.data.settings
 
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -25,7 +25,7 @@ import net.zodac.ludoplus.game.GameState
 import net.zodac.ludoplus.game.LudoEngine
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.TeamMode
-import net.zodac.ludoplus.ui.game.StartedGame
+import net.zodac.ludoplus.game.StartedGame
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.model.PlayerType
 

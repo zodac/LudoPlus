@@ -27,7 +27,7 @@ import net.zodac.ludoplus.model.PowerUp
 import net.zodac.ludoplus.model.TeamMode
 import net.zodac.ludoplus.model.portals
 import net.zodac.ludoplus.model.withHouseRules
-import net.zodac.ludoplus.ui.game.StartedGame
+import net.zodac.ludoplus.game.StartedGame
 
 class SavedGameJsonTest {
 

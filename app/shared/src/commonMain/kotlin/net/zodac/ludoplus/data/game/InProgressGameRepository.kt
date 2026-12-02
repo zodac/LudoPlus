@@ -29,7 +29,7 @@ import net.zodac.ludoplus.data.orNullOnFailure
 import net.zodac.ludoplus.game.LogEntry
 import net.zodac.ludoplus.game.MoveLog
 import net.zodac.ludoplus.game.nowEpochMillis
-import net.zodac.ludoplus.ui.game.StartedGame
+import net.zodac.ludoplus.game.StartedGame
 
 /**
  * Keeps at most one game in progress ([StartedGame], as [SavedGameJson]) so the menu's Continue can bring it back,

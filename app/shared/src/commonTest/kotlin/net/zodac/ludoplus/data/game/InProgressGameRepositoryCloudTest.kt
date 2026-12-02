@@ -12,7 +12,7 @@ import net.zodac.ludoplus.game.LudoEngine
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
-import net.zodac.ludoplus.ui.game.StartedGame
+import net.zodac.ludoplus.game.StartedGame
 
 /** The saved game's side of a merge: the newest game kept, but never a copy of one set back, nor one finished here. */
 class InProgressGameRepositoryCloudTest {

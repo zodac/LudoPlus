@@ -1,8 +1,7 @@
 package net.zodac.ludoplus.game.style
 
-import net.zodac.ludoplus.data.achievements.AchievementsState
-import net.zodac.ludoplus.data.settings.SavedStyles
 import net.zodac.ludoplus.model.Achievement
+import net.zodac.ludoplus.model.AchievementsState
 import org.jetbrains.compose.resources.StringResource
 
 /**

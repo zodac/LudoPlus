@@ -28,7 +28,8 @@ card in place of the player cards says what to do; only that action works.
 | --- | --- |
 | `game/Tutorial.kt` | Pure: `TutorialScript` (mode, parts, `start(part)`), `TutorialPart` (each side's pawns and the steps), `TutorialStep`, `TutorialMessage`. `TutorialScript.CLASSIC` is the script |
 | `ui/game/TutorialProgress.kt` | Where the game is: the part, the step waited for (`current`), and the step shown (`shown`) |
-| `ui/game/GameViewModel.kt` | `tutorial: TutorialScript?` (null in real games), `tutorialFactory`, `startTutorial`, `tutorialStep`, `tutorialPart`, `jumpToTutorialPart`, `tutorialNext`, and the gates (below) |
+| `ui/game/TutorialPlay.kt` | The guided game on the view model's `GameTable`: the gates on the player's roll and move, each step shown once its action has played out, Next, and the jumps between parts |
+| `ui/game/GameViewModel.kt` | `tutorial: TutorialScript?` (null in real games), `tutorialFactory`, `startTutorial`, and the screen's view of `TutorialPlay` (`tutorialStep`, `tutorialPart`, `jumpToTutorialPart`, `tutorialNext`) |
 | `ui/game/TutorialGuide.kt` | `rememberTutorialPulse` and `Modifier.tutorialOutline`: the die's pulsing violet outline at a roll step |
 | `ui/game/CoachCard.kt` | `CoachCard` and `coachCardHeight`; the `TutorialMessage` → string map |
 | `ui/game/GameScreen.kt` | `TutorialView`; the card replaces `PlayerCards`; the moves and the die are gated on the shown step; the tutorial's leave and Game Over |

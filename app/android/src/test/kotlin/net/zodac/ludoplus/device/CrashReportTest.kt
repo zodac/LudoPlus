@@ -3,7 +3,7 @@ package net.zodac.ludoplus.device
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import net.zodac.ludoplus.app.Breadcrumbs
+import net.zodac.ludoplus.diagnostics.Breadcrumbs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

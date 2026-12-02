@@ -1,7 +1,8 @@
 package net.zodac.ludoplus.ui.game
 
-import net.zodac.ludoplus.app.Breadcrumbs
+import net.zodac.ludoplus.diagnostics.Breadcrumbs
 import net.zodac.ludoplus.game.GameEvent
+import net.zodac.ludoplus.game.StartedGame
 
 // i18n: not translated - a crash report's developer text. Ids and numbers only, never a name.
 

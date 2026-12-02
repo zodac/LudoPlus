@@ -21,11 +21,13 @@ app/
 │   ├── schemas/                 Room's exported schemas (commit every new version)
 │   └── src/
 │       ├── commonMain/kotlin/net/zodac/ludoplus/
-│       │   ├── model/ game/     the rules engine; game/style/ is which styles exist and what unlocks them (no art)
-│       │   ├── data/            Room (scores), DataStore (settings, achievements, in-progress game), GameStateJson
+│       │   ├── model/ game/     the rules engine and StartedGame; game/style/ is which styles exist and what unlocks
+│       │   │                    them (no art), and the saved picks (SavedStyles)
+│       │   ├── data/            Room (scores), DataStore (settings, achievements, in-progress game), SavedGameJson
 │       │   ├── app/             AppContainer, BuildInfo, and the services every screen shares: AchievementUnlocker,
 │       │   │                    the achievement events (AchievementEvents, announce), ProgressResets
-│       │   ├── platform/        PlatformServices and its parts (+ SilentPlatformServices for previews/tests)
+│       │   ├── platform/        PlatformServices and its parts (ui/common/SilentPlatformServices for previews/tests)
+│       │   ├── diagnostics/     Breadcrumbs, the last actions a crash report shows; below every other package
 │       │   ├── online/          the Play Games seam (PLAY_GAMES.md)
 │       │   ├── purchases/       the store seam, for the one purchase (PURCHASES.md)
 │       │   └── navigation/ ui/  Compose; ui/LudoPlusApp.kt is the root. ui/ draws and asks; a rule or constraint it
@@ -95,6 +97,9 @@ app/
     - It runs under Robolectric (`PlatformUiTest.android.kt`), behind the `runUiTest` test `expect`.
     - `uiTest(TestScreen(360, 800, 3f))` sets the screen. With none given, it's Robolectric's default (320 by 470dp).
     - A platform call a test needs goes behind a test `expect` too (`setTimeZone`).
+- **Packages.** A test sits in the package of what it tests (`ui/game/LeaveGameTest`), one spanning several pages in
+    `ui/`. Only the shared harness (`UiTest.kt`, `UiTestSupport.kt` and their actuals) and the source-tree checks sit
+    in the root package.
 - **`androidHostTest`** is for a shared test that holds only on Android. Each says why, or shows it in its code:
     - another language (`@Config(qualifiers = "es")`), or an Android API (`ShadowLooper`, `Bitmap`, `android.icu`);
     - what a desktop target's test harness couldn't do, kept here so one can be added back: a wait on the test clock

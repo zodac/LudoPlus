@@ -65,7 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.min
-import net.zodac.ludoplus.data.settings.SavedStyles
+import net.zodac.ludoplus.game.style.SavedStyles
 import net.zodac.ludoplus.game.style.StyleCategory
 import net.zodac.ludoplus.game.style.UnlockCount
 import net.zodac.ludoplus.game.style.access

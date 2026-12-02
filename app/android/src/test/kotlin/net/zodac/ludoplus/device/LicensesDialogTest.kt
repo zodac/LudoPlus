@@ -43,14 +43,15 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.time.Duration
 import net.zodac.ludoplus.platform.LocalPlatformServices
 import net.zodac.ludoplus.platform.PlatformServices
-import net.zodac.ludoplus.platform.SilentPlatformServices
 import net.zodac.ludoplus.platform.ComponentKind
 import net.zodac.ludoplus.platform.LicenceScroll
 import net.zodac.ludoplus.platform.LicenseGroup
 import net.zodac.ludoplus.platform.LicenseReport
 import net.zodac.ludoplus.platform.LicensedComponent
+import net.zodac.ludoplus.ui.common.SilentPlatformServices
 import net.zodac.ludoplus.ui.settings.LicensesDialog
 import net.zodac.ludoplus.ui.theme.LudoPlusTheme
+import net.zodac.ludoplus.Showcase
 import org.hamcrest.Matchers.containsString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,7 +60,6 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import net.zodac.ludoplus.Showcase
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config

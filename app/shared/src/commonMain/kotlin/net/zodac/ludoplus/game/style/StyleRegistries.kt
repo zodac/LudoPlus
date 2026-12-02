@@ -1,6 +1,5 @@
 package net.zodac.ludoplus.game.style
 
-import net.zodac.ludoplus.data.settings.DefaultStyleIds
 import net.zodac.ludoplus.resources.style_noun_board
 import net.zodac.ludoplus.resources.style_noun_pawns
 import net.zodac.ludoplus.resources.style_family_counter

@@ -168,8 +168,8 @@ Always on while signed in, with no switch and no prompt. Every sync merges; noth
     `GameRecordRepository` has made, and the save's other parts) no row is read and nothing is written. It is kept in memory, so
     each launch's first sync does it all.
 - **When.** A new unlock syncs at once, as Play announces it. An update with only counters or progress waits while the
-    game screen is up (`OnlineSyncRequests.requestOutsideGame`): a finished game, leaving the screen, and going to the
-    background each ask for a sync anyway.
+    game screen is up (`requestOutsideGame` on `AppContainer.syncRequests`, the app's one `OnlineSyncRequests`): a
+    finished game, leaving the screen, and going to the background each ask for a sync anyway.
 - **An app switch with nothing to do makes no calls**, as even an empty sync reads the save from the service. Coming back
     under 60 seconds after a sync doesn't read it, so another device's progress can take that long to arrive here, or until
     this device's next sync. The wait is on the wall clock: a monotonic one stops while the phone sleeps.

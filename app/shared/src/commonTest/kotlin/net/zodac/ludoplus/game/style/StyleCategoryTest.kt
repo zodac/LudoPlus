@@ -2,8 +2,7 @@ package net.zodac.ludoplus.game.style
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import net.zodac.ludoplus.data.achievements.AchievementsState
-import net.zodac.ludoplus.data.settings.SavedStyles
+import net.zodac.ludoplus.model.AchievementsState
 
 class StyleCategoryTest {
 

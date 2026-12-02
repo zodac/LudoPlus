@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.RadialGradientShader
 import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
-import net.zodac.ludoplus.data.settings.DefaultStyleIds
+import net.zodac.ludoplus.game.style.DefaultStyleIds
 import net.zodac.ludoplus.ui.theme.BarrelBackgroundBottom
 import net.zodac.ludoplus.ui.theme.BarrelBackgroundTop
 import net.zodac.ludoplus.ui.theme.FeltNavyBottom

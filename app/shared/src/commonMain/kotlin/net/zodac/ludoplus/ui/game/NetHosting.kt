@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import net.zodac.ludoplus.game.GameState
 import net.zodac.ludoplus.game.LudoEngine
+import net.zodac.ludoplus.game.StartedGame
 import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
@@ -19,40 +20,13 @@ import net.zodac.ludoplus.netplay.LobbySeat
 import net.zodac.ludoplus.netplay.NetCodec
 import net.zodac.ludoplus.netplay.Netplay
 import net.zodac.ludoplus.netplay.SeatKind
-import net.zodac.ludoplus.ui.game.GameViewModel.Companion.GUEST_TURN_MILLIS
-import net.zodac.ludoplus.ui.game.GameViewModel.Companion.TURN_WARNING_MILLIS
 
 /**
  * This phone hosting an online game ([GameViewModel]'s; `.claude/NETPLAY.md`): the lobby, the guests' rolls and moves, a
  * guest's turn timed, and the seats whose phone is away. The game itself is the [table]'s.
  */
-internal class NetHosting(private val table: Table) {
+internal class NetHosting(private val table: GameTable) {
 
-    /** The game this phone hosts, as [NetHosting] plays a guest's part in it. */
-    interface Table {
-        val scope: CoroutineScope
-
-        /** The game being played, or null before one is started. */
-        val game: StartedGame?
-
-        /** A delay that doesn't run while the game is off screen or held. */
-        suspend fun pausableDelay(millis: Long)
-
-        /** Makes [game] the one being played. */
-        fun commit(game: StartedGame)
-
-        /** The current player's roll or move has brought the game to [state]. */
-        fun update(state: GameState)
-
-        /** [state]'s next roll. */
-        fun rolled(state: GameState): GameState
-
-        /** The computer plays the current turn, if it's its to play. */
-        fun playCpuTurn()
-
-        /** The computer stops playing the current turn. */
-        fun stopCpuTurn()
-    }
 
     private var session: HostSession? = null
     private var link: Hosting? = null
@@ -229,5 +203,13 @@ internal class NetHosting(private val table: Table) {
         timedOutSeat = null
         table.stopCpuTurn()
         timeGuestTurn(game)
+    }
+
+    companion object {
+        /** How long a guest has for each roll and move before the CPU makes it. */
+        const val GUEST_TURN_MILLIS = 60_000L
+
+        /** How long before a guest's turn runs out ([GUEST_TURN_MILLIS]) the host warns it. */
+        const val TURN_WARNING_MILLIS = 15_000L
     }
 }

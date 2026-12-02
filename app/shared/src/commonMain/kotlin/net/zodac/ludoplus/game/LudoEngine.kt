@@ -72,9 +72,10 @@ object LudoEngine {
     }
 
     /**
-     * Every legal move for [dice], the dice still to be moved: [legalMoves] for each value, with two dice each move marked
-     * with the die it uses ([Move.roll]; a double's moves once). Where the rules make captures compulsory and one of them
-     * captures, only those that do.
+     * Every legal move for [dice], the dice still to be moved, in pawn order: the current player's own pawns, or once every
+     * one is home in a team game that rolls for partners, each partner's still racing, partner by partner. With two dice
+     * each move is marked with the die it uses ([Move.roll]; a double's moves once). Where the rules make captures
+     * compulsory and one of them captures, only those that do.
      */
     fun movesForDice(state: GameState, dice: List<Int>): List<Move> {
         val moves = if (state.rules.dice == 1) {
@@ -117,17 +118,6 @@ object LudoEngine {
     }
 
     /**
-     * Every legal move for the current player's [roll], in pawn order: their own pawns, or once every one is home in a
-     * team game that rolls for partners, each partner's still racing, partner by partner. Where the rules make captures
-     * compulsory and one of them captures, only those that do.
-     */
-    fun legalMoves(state: GameState, roll: Int): List<Move> {
-        val moves = movesFor(state, roll)
-        if (state.rules.mustCapture && moves.any { it.captures.isNotEmpty() }) return moves.filter { it.captures.isNotEmpty() }
-        return moves
-    }
-
-    /**
      * The move made for the current player while they await a move with only one choice: the first of its moves. Moves of
      * one owner's pawns from one square by one die are one choice; whose to swap with never is. Null with more than one choice, and when the one
      * brings a pawn out of the yard with none of its owner's on the board, or brings its owner's last pawn home: the
@@ -153,7 +143,7 @@ object LudoEngine {
         return first.takeIf { choices.all { it.swap == null && it.ownerIn(state) == first.ownerIn(state) && it.from == first.from } }
     }
 
-    /** Every move for [roll], captures compulsory or not ([legalMoves]): a capture is only where the pawn ends up. */
+    /** Every move for [roll], captures compulsory or not ([movesForDice]): a capture is only where the pawn ends up. */
     private fun movesFor(state: GameState, roll: Int): List<Move> {
         val me = state.current
         val blockades = blockades(state)
@@ -374,7 +364,7 @@ object LudoEngine {
         }
         if (move.free) {
             // Out free as the turn starts: the player rolls next, their turn not yet begun.
-            val out = move.captures.map { it.player }.distinct().filter { moved.players[it].pawnsLeft == 0 }
+            val out = knockedOutBy(moved, move.captures)
             return claim(moved, whose, pawn, captured = move.captures.isNotEmpty()).copy(
                 phase = TurnPhase.AwaitingRoll,
                 knockedOut = state.knockedOut + out,
@@ -383,7 +373,7 @@ object LudoEngine {
         }
         val swaps = if (chances && !phase.swapping && isOnSwap(state, whose, move.to)) swapMoves(moved, whose, pawn, move.roll) else emptyList()
         if (swaps.isNotEmpty()) {
-            val out = move.captures.map { it.player }.distinct().filter { moved.players[it].pawnsLeft == 0 }
+            val out = knockedOutBy(moved, move.captures)
             return PowerUps.restock(moved.copy(powerUps = moved.powerUps - board.trackSquare(moved.players[whose].seat, move.to))).copy(
                 phase = phase.copy(moves = swaps, earned = phase.earned || (rules.rollAgainOnCapture && move.captures.isNotEmpty()), swapping = true),
                 yardTriesUsed = 0,
@@ -401,7 +391,7 @@ object LudoEngine {
         val recalled = recalledIn(taken, captures)
         val endedAt = players[whose].pawns[pawn]
         val finished = players[whose].isFinished(board)
-        val knockedOut = captures.map { it.player }.distinct().filter { players[it].pawnsLeft == 0 }
+        val knockedOut = knockedOutBy(taken, captures)
         var next = claim(taken, whose, pawn, captured = captures.isNotEmpty())
             .copy(phase = TurnPhase.AwaitingRoll, yardTriesUsed = 0, knockedOut = state.knockedOut + knockedOut)
         if (rules.lastStanding) {
@@ -409,12 +399,9 @@ object LudoEngine {
             val standing = players.indices.map(rules::teamOf).distinct() - out.toSet()
             if (standing.size == 1) {
                 // The last team standing wins, the others placed by how late they went out.
-                return next.copy(
-                    finishingOrder = (standing + out.reversed()).flatMap { team -> players.indices.filter { rules.teamOf(it) == team } },
-                    phase = TurnPhase.Finished,
-                    rollAgainRun = 0,
-                    rollingAgain = false,
-                    lastEvent = GameEvent.Moved(player, used, move, finished = false, knockedOut = knockedOut, effect = effect),
+                return next.endedWith(
+                    order = (standing + out.reversed()).flatMap { team -> players.indices.filter { rules.teamOf(it) == team } },
+                    event = GameEvent.Moved(player, used, move, finished = false, knockedOut = knockedOut, effect = effect),
                 )
             }
         }
@@ -422,24 +409,18 @@ object LudoEngine {
         val team = rules.teamOf(whose)
         val teamHome = finished && players.indices.filter { rules.teamOf(it) == team }.all { players[it].isFinished(board) }
         if (rules.claims && (teamHome || next.claimed.size == board.claimableSquares)) {
-            return next.copy(
-                finishingOrder = placedBy(next, players.indices.toList(), next::squaresOf, next::stepsOf),
-                phase = TurnPhase.Finished,
-                rollAgainRun = 0,
-                rollingAgain = false,
-                lastEvent = GameEvent.Moved(player, used, move, finished, effect = effect, recalled = recalled),
+            return next.endedWith(
+                order = placedBy(next, players.indices.toList(), next::squaresOf, next::stepsOf),
+                event = GameEvent.Moved(player, used, move, finished, effect = effect, recalled = recalled),
             )
         }
         if (teamHome) next = next.copy(finishingOrder = next.finishingOrder + players.indices.filter { rules.teamOf(it) == team && it !in next.finishingOrder })
         val unfinishedTeams = next.players.indices.filter { it !in next.finishingOrder }.map(rules::teamOf).distinct()
         if (unfinishedTeams.size <= 1 || (teamHome && rules.stopAtFirstWinner)) {
             // The last team left takes last place; stopped at the first winner, the rest are placed as they stand.
-            return next.copy(
-                finishingOrder = next.finishingOrder + placedBy(next, next.players.indices.filter { it !in next.finishingOrder }, next::stepsOf),
-                phase = TurnPhase.Finished,
-                rollAgainRun = 0,
-                rollingAgain = false,
-                lastEvent = GameEvent.Moved(player, used, move, finished, effect = effect, recalled = recalled),
+            return next.endedWith(
+                order = next.finishingOrder + placedBy(next, next.players.indices.filter { it !in next.finishingOrder }, next::stepsOf),
+                event = GameEvent.Moved(player, used, move, finished, effect = effect, recalled = recalled),
             )
         }
         // The mover plays on unless they're placed, or home with no partner's pawns to roll for.
@@ -464,6 +445,14 @@ object LudoEngine {
         next = if (rollsAgain) next.copy(rollingAgain = true) else nextPlayer(next, chances)
         return next.copy(lastEvent = event)
     }
+
+    /** [this] game over, its players placed in [order], ended by [event]. */
+    private fun GameState.endedWith(order: List<Int>, event: GameEvent): GameState =
+        copy(finishingOrder = order, phase = TurnPhase.Finished, rollAgainRun = 0, rollingAgain = false, lastEvent = event)
+
+    /** The players whose last pawns were among [captures], now out of the game in [state]. */
+    private fun knockedOutBy(state: GameState, captures: List<PawnRef>): List<Int> =
+        captures.map { it.player }.distinct().filter { state.players[it].pawnsLeft == 0 }
 
     /** Which of the pawns just [captured] a banked Call Up has brought back out in [state]: those on their start squares. */
     private fun recalledIn(state: GameState, captured: List<PawnRef>): List<PawnRef> = captured.filter { state.players[it.player].pawns[it.pawn] == 0 }
@@ -552,10 +541,9 @@ object LudoEngine {
      */
     private fun nextPlayer(state: GameState, chances: Boolean = true): GameState {
         val skipsHome = !(state.rules.teams != null && state.rules.rollForPartners)
-        var next = state.current
-        do {
-            next = (next + 1) % state.players.size
-        } while (next in state.finishingOrder || next in state.knockedOut || (skipsHome && state.players[next].isFinished(state.board)))
+        fun racing(player: Int) = player !in state.finishingOrder && player !in state.knockedOut && !(skipsHome && state.players[player].isFinished(state.board))
+        val next = (1..state.players.size).map { (state.current + it) % state.players.size }.firstOrNull(::racing)
+        checkNotNull(next) { "No player is still racing to pass the turn to" }
         return state.copy(
             current = next,
             phase = TurnPhase.AwaitingRoll,

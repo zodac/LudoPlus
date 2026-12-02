@@ -2,7 +2,7 @@ package net.zodac.ludoplus.data
 
 /**
  * A minimal JSON reader and writer, for the app's own documents: the saved in-progress game
- * (`GameStateJson`), the cloud save (`CloudSaveCodec`) and the licence dialog's collected NOTICE files. Hand-written rather than
+ * (`SavedGameJson`), the cloud save (`CloudSaveCodec`) and the licence dialog's collected NOTICE files. Hand-written rather than
  * kotlinx.serialization, which cost ~49KB of the release APK for these uses - more than every
  * other shared-code dependency - while this is a few hundred bytes. It follows RFC 8259 strictly
  * (anything malformed throws [JsonParseException]) but has no streaming, no schema and no

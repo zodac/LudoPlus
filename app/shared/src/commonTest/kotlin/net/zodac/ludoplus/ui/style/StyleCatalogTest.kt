@@ -3,10 +3,10 @@ package net.zodac.ludoplus.ui.style
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import net.zodac.ludoplus.data.achievements.AchievementsState
 import net.zodac.ludoplus.game.style.StyleAccess
 import net.zodac.ludoplus.game.style.StyleCategory
 import net.zodac.ludoplus.model.Achievement
+import net.zodac.ludoplus.model.AchievementsState
 
 class StyleCatalogTest {
 

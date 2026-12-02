@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import net.zodac.ludoplus.game.PawnRef
+import net.zodac.ludoplus.game.StartedGame
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.netplay.GuestSession
 import net.zodac.ludoplus.netplay.GuestState
@@ -14,8 +15,6 @@ import net.zodac.ludoplus.netplay.Joining
 import net.zodac.ludoplus.netplay.LinkEvent
 import net.zodac.ludoplus.netplay.NetCodec
 import net.zodac.ludoplus.netplay.Netplay
-import net.zodac.ludoplus.ui.game.GameViewModel.Companion.RECONNECT_MILLIS
-import net.zodac.ludoplus.ui.game.GameViewModel.Companion.REJOIN_RETRY_MILLIS
 
 /**
  * This phone in an online game another hosts ([GameViewModel]'s; `.claude/NETPLAY.md`): joining its room by code, its
@@ -136,5 +135,13 @@ internal class NetJoining(
         retry = null
         reconnectTimeout?.cancel()
         reconnectTimeout = null
+    }
+
+    companion object {
+        /** How long a guest whose link dropped tries to join its room again before giving up. */
+        const val RECONNECT_MILLIS = 120_000L
+
+        /** How long a guest reconnecting waits after a failed link before trying again. */
+        const val REJOIN_RETRY_MILLIS = 3_000L
     }
 }

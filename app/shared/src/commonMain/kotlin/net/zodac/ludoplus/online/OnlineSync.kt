@@ -329,9 +329,10 @@ private class SettledSync(val accountKey: String, val atEpochMillis: Long)
 
 /**
  * Where a change asks for a [OnlineSync.reconcile]: every recorded achievement update and every finished game raises
- * one, and `LudoPlusApp` reconciles in turn. Requests made while one runs fold into a single next run.
+ * one, and `LudoPlusApp` reconciles in turn. Requests made while one runs fold into a single next run. The app has one
+ * ([net.zodac.ludoplus.app.AppContainer.syncRequests]); a test makes its own.
  */
-object OnlineSyncRequests {
+class OnlineSyncRequests {
 
     private val mutableRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val requests: SharedFlow<Unit> = mutableRequests.asSharedFlow()

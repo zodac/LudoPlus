@@ -115,7 +115,7 @@ class CataclysmTest {
         assertEquals(14, state.board.trackSquare(state.players[1].seat, 1))
         assertEquals(10, LudoEngine.destination(state, 0, 8, 1))
         assertEquals(12, LudoEngine.destination(state, 0, 8, 2))
-        val move = LudoEngine.legalMoves(state, 4).single()
+        val move = LudoEngine.movesForDice(state, listOf(4)).single()
         assertEquals(Move(0, 8, 14, captures = listOf(PawnRef(1, 0)), skipped = listOf(9, 11)), move)
         assertEquals(4, move.squares)
         val after = state.turn(4)
@@ -150,7 +150,7 @@ class CataclysmTest {
             val squares = (0..<52).toList().take(7)
             val duel = game(0, 0, lost = (7..<52).toSet()).let { it.copy(players = listOf(it.players[0], it.players[1].copy(pawns = listOf(26 + gap) + List(5) { OUT_PROGRESS }))) }
             assertEquals(squares[gap], duel.board.trackSquare(duel.players[1].seat, 26 + gap))
-            assertEquals(listOf(gap), (1..6).filter { roll -> LudoEngine.legalMoves(duel, roll).single().captures.isNotEmpty() })
+            assertEquals(listOf(gap), (1..6).filter { roll -> LudoEngine.movesForDice(duel, listOf(roll)).single().captures.isNotEmpty() })
         }
     }
 

@@ -44,10 +44,10 @@ import net.zodac.ludoplus.ads.Ads
 import net.zodac.ludoplus.ads.LocalAds
 import net.zodac.ludoplus.ads.NoAds
 import net.zodac.ludoplus.app.AppContainer
-import net.zodac.ludoplus.app.Breadcrumbs
 import net.zodac.ludoplus.app.LocalAppContainer
 import net.zodac.ludoplus.data.orNullOnFailure
 import net.zodac.ludoplus.data.settings.AnimationLevel
+import net.zodac.ludoplus.diagnostics.Breadcrumbs
 import net.zodac.ludoplus.navigation.AchievementScrollRequest
 import net.zodac.ludoplus.navigation.AchievementScrollRequests
 import net.zodac.ludoplus.navigation.LudoPlusNavHost
@@ -63,7 +63,6 @@ import net.zodac.ludoplus.online.LocalGameServices
 import net.zodac.ludoplus.online.LocalOnlineSyncStatus
 import net.zodac.ludoplus.online.NoGameServices
 import net.zodac.ludoplus.online.OnlineSync
-import net.zodac.ludoplus.online.OnlineSyncRequests
 import net.zodac.ludoplus.platform.LocalPlatformServices
 import net.zodac.ludoplus.platform.PlatformServices
 import net.zodac.ludoplus.purchases.LocalStore
@@ -167,7 +166,7 @@ fun LudoPlusApp(
         // on the one main thread, so the flag needs no lock.
         var signInPending = false
         val signedIn = gameServices.state.map { it is GameServicesState.SignedIn }.distinctUntilChanged().filter { it }.map { signInPending = true }
-        merge(signedIn, OnlineSyncRequests.requests).conflate().collect {
+        merge(signedIn, container.syncRequests.requests).conflate().collect {
             val showProgress = signInPending
             signInPending = false
             // A sync that fails here (the records can't be written) costs that sync: thrown on, it would take the app down,
@@ -181,15 +180,15 @@ fun LudoPlusApp(
     // What the store says the player has is kept on the device, which the style locks and the ad banner read.
     LaunchedEffect(container, store) { container.purchasesRepository.follow(store) }
     LaunchedEffect(container) {
-        container.settingsRepository.syncedChanges.debounce(SETTINGS_SYNC_DELAY).collect { OnlineSyncRequests.request() }
+        container.settingsRepository.syncedChanges.debounce(SETTINGS_SYNC_DELAY).collect { container.syncRequests.request() }
     }
     // Put one device down and pick another up: the first saves, the second reads. A check that fails asks for the sync.
     val appSwitches = rememberCoroutineScope()
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        appSwitches.launch { if (orNullOnFailure { onlineSync.needsSyncOnLeaving() } != false) OnlineSyncRequests.request() }
+        appSwitches.launch { if (orNullOnFailure { onlineSync.needsSyncOnLeaving() } != false) container.syncRequests.request() }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
-        appSwitches.launch { if (orNullOnFailure { onlineSync.needsSyncOnReturning() } != false) OnlineSyncRequests.request() }
+        appSwitches.launch { if (orNullOnFailure { onlineSync.needsSyncOnReturning() } != false) container.syncRequests.request() }
     }
     CompositionLocalProvider(
         LocalReduceMotion provides reduceMotion,
@@ -234,13 +233,13 @@ fun LudoPlusApp(
                     }
                     // What can wait for the game to end does: leaving its screen, below, asks for the sync anyway.
                     LaunchedEffect(navController) {
-                        OnlineSyncRequests.outsideGameRequests.awayFrom(Screen.PLAY_GAME) { navController.currentDestination?.route }
-                            .collect { OnlineSyncRequests.request() }
+                        container.syncRequests.outsideGameRequests.awayFrom(Screen.PLAY_GAME) { navController.currentDestination?.route }
+                            .collect { container.syncRequests.request() }
                     }
                     // A game left part-way through is saved as it was left, for another device's Continue.
                     LaunchedEffect(navController) {
                         navController.currentBackStackEntryFlow.map { it.destination.route }.leaving(Screen.PLAY_GAME)
-                            .collect { OnlineSyncRequests.request() }
+                            .collect { container.syncRequests.request() }
                     }
                     // The ad banner, at the foot of every page but the game's and the tutorial's, under the page rather than
                     // over it, where there's a network, ads aren't removed, and a person has finished a game. Its slot is there from the first frame, empty

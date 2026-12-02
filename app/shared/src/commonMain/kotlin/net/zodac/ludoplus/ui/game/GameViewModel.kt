@@ -10,14 +10,12 @@ import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -27,7 +25,6 @@ import net.zodac.ludoplus.app.AppContainer
 import net.zodac.ludoplus.data.game.InProgressGameRepository
 import net.zodac.ludoplus.data.orNullOnFailure
 import net.zodac.ludoplus.data.records.GameRecordRepository
-import net.zodac.ludoplus.data.settings.SavedStyles
 import net.zodac.ludoplus.data.settings.SettingsRepository
 import net.zodac.ludoplus.game.AchievementEngine
 import net.zodac.ludoplus.game.AchievementTracker
@@ -35,19 +32,19 @@ import net.zodac.ludoplus.game.AchievementUpdate
 import net.zodac.ludoplus.game.CpuStrategy
 import net.zodac.ludoplus.game.GameFeats
 import net.zodac.ludoplus.game.GameState
-import net.zodac.ludoplus.game.LogEntry
 import net.zodac.ludoplus.game.LudoEngine
 import net.zodac.ludoplus.game.Move
 import net.zodac.ludoplus.game.MoveLog
 import net.zodac.ludoplus.game.PawnRef
+import net.zodac.ludoplus.game.StartedGame
 import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.game.TutorialScript
 import net.zodac.ludoplus.game.TutorialStep
 import net.zodac.ludoplus.game.localHourOfDay
 import net.zodac.ludoplus.game.nowEpochMillis
+import net.zodac.ludoplus.game.style.SavedStyles
 import net.zodac.ludoplus.model.AchievementCounter
 import net.zodac.ludoplus.model.CustomMode
-import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
@@ -88,6 +85,8 @@ class GameViewModel(
     private val isDebugBuild: Boolean = false,
     /** The player's Styles picks ([net.zodac.ludoplus.app.AppContainer.savedStyles]): null until loaded, or none at all in a test. */
     val savedStyles: StateFlow<SavedStyles?> = MutableStateFlow(null),
+    /** Where a finished game asks for an online sync: the app's ([AppContainer.syncRequests]), or, in a test, none heard. */
+    private val syncRequests: OnlineSyncRequests = OnlineSyncRequests(),
 ) : ViewModel() {
 
     private var pacing = GamePacing()
@@ -166,18 +165,18 @@ class GameViewModel(
     private fun commit(game: StartedGame) {
         val previous = _game.value
         val wasFinished = previous?.state?.isFinished == true
-        val sameGame = previous != null && previous.id == game.id && previous.startedAtEpochMillis == game.startedAtEpochMillis
-        if (!sameGame || previous.state != game.state) settle(game.state.takeIf { sameGame })
+        val sameGame = game.isSameGameAs(previous)
+        if (!sameGame || previous?.state != game.state) settle(game.state.takeIf { sameGame })
         // A game new here (started, brought back, or a guest's first) comes with its own log.
-        val logged = if (sameGame) game.copy(log = MoveLog.next(previous.log, previous.state, game.state, now())) else game
-        val stepped = if (previous != null && previous.id == game.id && previous.state != game.state) logged.copy(steps = game.steps + 1) else logged
+        val logged = if (sameGame && previous != null) game.copy(log = MoveLog.next(previous.log, previous.state, game.state, now())) else game
+        val stepped = if (sameGame && previous?.state != game.state) logged.copy(steps = game.steps + 1) else logged
         val timed = withPlayTime(stepped)
         GameBreadcrumbs.event(before = previous?.state?.lastEvent?.takeIf { sameGame }, event = timed.state.lastEvent)
         _game.value = timed
         // The tutorial keeps nothing.
         if (tutorial != null) return
         hosting.gameChanged(timed)
-        val played = timed.state.takeIf { sameGame && previous.state != it }
+        val played = timed.state.takeIf { sameGame && previous?.state != it }
         tracker?.let { record(it.playTime(timed.playMillis, timed.state), after = played) }
         // A guest's game is the host's to keep: nothing to save here, but its own seat's records.
         if (timed.guestSeat != null) {
@@ -250,7 +249,7 @@ class GameViewModel(
                 }
             }
             // The win reaches the online leaderboards, and the record the cloud save.
-            OnlineSyncRequests.request()
+            syncRequests.request()
         }
     }
 
@@ -387,20 +386,18 @@ class GameViewModel(
      */
     fun roll() {
         val game = _game.value ?: return
-        if (game.state.phase != TurnPhase.AwaitingRoll || game.currentIsCpu || !settled.value) return
+        if (game.state.phase != TurnPhase.AwaitingRoll || game.currentPlaysElsewhere || !settled.value) return
         // A guest's roll is the host's to make.
         if (joining.isJoined) {
             joining.roll()
             return
         }
-        val progress = tutorialProgress
-        if (progress == null) {
+        val guided = tutorialPlay
+        if (guided == null) {
             update(rolled(game.state))
             return
         }
-        val step = progress.current as? TutorialStep.Roll ?: return
-        if (progress.shown.value != step) return
-        update(LudoEngine.applyRoll(game.state, step.value))
+        update(guided.roll(game.state) ?: return)
     }
 
     /**
@@ -410,16 +407,12 @@ class GameViewModel(
     fun move(pawn: Int, owner: Int? = null, die: Int? = null, swap: PawnRef? = null) {
         val game = _game.value ?: return
         val phase = game.state.phase
-        if (phase !is TurnPhase.AwaitingMove || game.currentIsCpu || phase.moves.none { it.pawn == pawn && it.owner == owner && (die == null || it.roll == die) && it.swap == swap }) return
+        if (phase !is TurnPhase.AwaitingMove || game.currentPlaysElsewhere || phase.moves.none { it.pawn == pawn && it.owner == owner && (die == null || it.roll == die) && it.swap == swap }) return
         if (joining.isJoined) {
             joining.move(pawn, owner, die, swap)
             return
         }
-        val progress = tutorialProgress
-        if (progress != null) {
-            val step = progress.current as? TutorialStep.Move ?: return
-            if (step.pawn != pawn || progress.shown.value != step) return
-        }
+        if (tutorialPlay?.allowsMove(pawn) == false) return
         update(LudoEngine.move(game.state, pawn, owner, die, swap))
     }
 
@@ -430,7 +423,7 @@ class GameViewModel(
         val game = _game.value ?: return
         track(game.state, state)
         commit(game.copy(state = state))
-        advanceTutorial()
+        tutorialPlay?.advance()
         playCpuTurn()
     }
 
@@ -473,131 +466,88 @@ class GameViewModel(
         }
     }
 
-    // ---- Superuser mode (debug builds only) ----------------------------------------------------
-    // A tester's cheat for checking achievements: a long press on the die turns it on (with a toast), and each long press
-    // after that offers the next roll's number, whoever rolls it - a person's tap or a CPU's turn. Never in the tutorial.
+    // ---- Superuser mode (debug builds only): see [SuperuserDice] ----
 
-    private val _superuserModeActive = MutableStateFlow(false)
-    val superuserModeActive: StateFlow<Boolean> = _superuserModeActive.asStateFlow()
+    private val superuser = SuperuserDice(available = isDebugBuild && tutorial == null, random = random)
 
-    private val _rollPickerShown = MutableStateFlow(false)
+    val superuserModeActive: StateFlow<Boolean> = superuser.active
 
     /** Whether the superuser's pick of the next roll is up. */
-    val rollPickerShown: StateFlow<Boolean> = _rollPickerShown.asStateFlow()
-
-    private val _nextRoll = MutableStateFlow<Int?>(null)
+    val rollPickerShown: StateFlow<Boolean> = superuser.pickerShown
 
     /** The number the next roll will be, picked in superuser mode; null for a fair roll. */
-    val nextRoll: StateFlow<Int?> = _nextRoll.asStateFlow()
+    val nextRoll: StateFlow<Int?> = superuser.nextRoll
 
-    // A Channel, not a StateFlow: a one-shot toast rather than state to replay.
-    private val _toastMessages = Channel<String>(Channel.BUFFERED)
-    val toastMessages: Flow<String> = _toastMessages.receiveAsFlow()
+    val toastMessages: Flow<String> = superuser.toastMessages
 
     /** Whether superuser mode can be turned on here: a debug build's game, never the tutorial. */
     val hasSuperuserMode: Boolean
-        get() = isDebugBuild && tutorial == null
+        get() = superuser.available
 
     /** A long press on the die, in a debug build: turns superuser mode on, then offers the next roll's number. */
-    fun onDieLongPressed() {
-        if (!hasSuperuserMode) return
-        if (!_superuserModeActive.value) {
-            _superuserModeActive.value = true
-            _toastMessages.trySend("Superuser mode activated! Long-press the die to set the next roll") // i18n: not translated - a debug-build developer toast
-        } else {
-            _rollPickerShown.value = true
+    fun onDieLongPressed() = superuser.onDieLongPressed()
+
+    /** The superuser's pick for the next roll ([value] on the die), or null to put the picker away with the roll left fair. */
+    fun pickNextRoll(value: Int?) = superuser.pickNextRoll(value, _game.value?.state?.rules?.dieFaces)
+
+    /** [state]'s next roll: the superuser's pick, once, or else a fair one. */
+    private fun rolled(state: GameState): GameState = superuser.rolled(state)
+
+    /** The game as the parts it hands a job to see it: [hosting] and [tutorialPlay]. */
+    private val table = object : GameTable {
+        override val scope get() = viewModelScope
+        override val game get() = _game.value
+        override suspend fun pausableDelay(millis: Long) = this@GameViewModel.pausableDelay(millis)
+        override fun commit(game: StartedGame) = this@GameViewModel.commit(game)
+        override fun update(state: GameState) = this@GameViewModel.update(state)
+        override fun rolled(state: GameState) = this@GameViewModel.rolled(state)
+        override fun playCpuTurn() = this@GameViewModel.playCpuTurn()
+        override fun stopCpuTurn() {
+            cpuTurn?.cancel()
+            cpuTurn = null
         }
     }
 
-    /** The superuser's pick for the next roll ([value] on the die), or null to put the picker away with the roll left fair. */
-    fun pickNextRoll(value: Int?) {
-        _rollPickerShown.value = false
-        if (!_superuserModeActive.value || value == null) return
-        _nextRoll.value = value.coerceIn(1, _game.value?.state?.rules?.dieFaces ?: value)
-    }
-
-    /** [state]'s next roll: the superuser's pick, once, or else a fair one. */
-    private fun rolled(state: GameState): GameState {
-        val picked = _nextRoll.value ?: return LudoEngine.roll(state, random)
-        _nextRoll.value = null
-        // With two dice, the pick is the first; the second is fair.
-        return LudoEngine.applyDice(state, listOf(picked) + List(state.rules.dice - 1) { random.nextInt(1, state.rules.dieFaces + 1) })
-    }
+    // ---- The tutorial: see [TutorialPlay] ----
 
     /** Whether this is the guided game: see [tutorial]. */
     val isTutorial: Boolean
         get() = tutorial != null
 
-    /** How far through [tutorial] the player is: null outside one. */
-    private val tutorialProgress: TutorialProgress? = tutorial?.let(::TutorialProgress)
+    /** The guided game being played: null outside one. */
+    private val tutorialPlay: TutorialPlay? = tutorial?.let { TutorialPlay(it, table) { pacing } }
 
     /**
      * The tutorial's step for the coach card and the board: the one waited for, shown once the screen has played out the
      * action before it (the die's tumble, a pawn's move). Null outside a tutorial, and between parts.
      */
-    val tutorialStep: StateFlow<TutorialStep?> = tutorialProgress?.shown ?: MutableStateFlow(null)
+    val tutorialStep: StateFlow<TutorialStep?> = tutorialPlay?.step ?: MutableStateFlow(null)
 
     /** Which of [tutorial]'s parts is being played, from 0. */
-    val tutorialPart: StateFlow<Int> = tutorialProgress?.part ?: MutableStateFlow(0)
+    val tutorialPart: StateFlow<Int> = tutorialPlay?.part ?: MutableStateFlow(0)
 
     /** Every step of [tutorial], part after part: none outside one. */
     val tutorialSteps: List<TutorialStep>
-        get() = tutorial?.parts?.flatMap { it.steps }.orEmpty()
+        get() = tutorialPlay?.steps.orEmpty()
 
     /** How many parts [tutorial] has. */
     val tutorialParts: Int
-        get() = tutorial?.parts?.size ?: 0
+        get() = tutorialPlay?.parts ?: 0
 
-    private var tutorialShow: Job? = null
-
-    /** On to the tutorial's next step, shown once the action just taken has played out. */
-    private fun advanceTutorial() {
-        val progress = tutorialProgress ?: return
-        progress.next()
-        val state = _game.value?.state
-        // Only the action's own animation: the coach doesn't think.
-        val playOut = pacing.playOutMillis(state?.lastEvent, state?.board?.homeProgress ?: 0)
-        tutorialShow?.cancel()
-        tutorialShow = viewModelScope.launch {
-            pausableDelay(playOut)
-            if (progress.current != null) progress.show()
-        }
-    }
-
-    /**
-     * The tutorial's Next button: the CPU takes the step shown, or at a part's end the next part is set out. The CPU plays
-     * only by it, so the player has always read the coach's words first.
-     */
+    /** The tutorial's Next button: see [TutorialPlay.next]. */
     fun tutorialNext() {
-        val progress = tutorialProgress ?: return
-        val game = _game.value ?: return
-        if (!progress.nextReady.value) return
-        when (val step = progress.current) {
-            is TutorialStep.CpuRoll -> update(LudoEngine.applyRoll(game.state, step.value))
-            is TutorialStep.CpuMove -> update(LudoEngine.move(game.state, step.pawn))
-            is TutorialStep.Next -> startTutorialPart(progress.part.value + 1)
-            is TutorialStep.Roll, is TutorialStep.Move, null -> return
-        }
+        tutorialPlay?.next()
     }
 
     /** Whether a tap on the tutorial's Next button is taken ([tutorialNext]). */
-    val tutorialNextReady: StateFlow<Boolean> = tutorialProgress?.nextReady ?: MutableStateFlow(false)
-
-    /** Sets the board out for [tutorial]'s part [part], from its first step. */
-    private fun startTutorialPart(part: Int) {
-        val progress = tutorialProgress ?: return
-        val game = _game.value ?: return
-        tutorialShow?.cancel()
-        progress.begin(part)
-        commit(game.copy(state = progress.script.start(part)))
-    }
+    val tutorialNextReady: StateFlow<Boolean> = tutorialPlay?.nextReady ?: MutableStateFlow(false)
 
     /**
      * Starts [tutorial]'s guided game from its first part: the player under their saved name for player 1 ([defaultName]
      * without one), and the CPU as [cpuName].
      */
     suspend fun startTutorial(defaultName: String, cpuName: String) {
-        val script = tutorial ?: return
+        val guided = tutorialPlay ?: return
         if (_game.value != null) return
         setupForm.setupRestored.first { it }
         val name = setupForm.setup.value.playerSlots.first().name.trim().ifEmpty { defaultName }
@@ -606,16 +556,12 @@ class GameViewModel(
             PlayerConfig(2, PlayerType.AI, cpuName, colour = PlayerColour.defaultFor(TutorialScript.CPU)),
         )
         playMark = elapsedMillis().takeIf { foreground.value }
-        tutorialProgress?.begin(0)
-        commit(StartedGame(mode = script.gameMode, players = players, state = script.start(0), first = TutorialScript.YOU, startedAtEpochMillis = now()))
+        commit(StartedGame(mode = guided.script.gameMode, players = players, state = guided.begin(), first = TutorialScript.YOU, startedAtEpochMillis = now()))
     }
 
     /** The coach card's back (-1) and forward (+1): the start of the part before or after, or of this one going back. */
     fun jumpToTutorialPart(direction: Int) {
-        val progress = tutorialProgress ?: return
-        val target = if (direction < 0 && progress.step > 0) progress.part.value else progress.part.value + direction
-        if (target !in progress.script.parts.indices) return
-        startTutorialPart(target)
+        tutorialPlay?.jump(direction)
     }
 
     private var automaticMove: Job? = null
@@ -678,21 +624,7 @@ class GameViewModel(
     // ---- Netplay (.claude/NETPLAY.md) ----
 
     /** This phone hosting an online game: see [openLobby]. */
-    private val hosting = NetHosting(
-        object : NetHosting.Table {
-            override val scope get() = viewModelScope
-            override val game get() = _game.value
-            override suspend fun pausableDelay(millis: Long) = this@GameViewModel.pausableDelay(millis)
-            override fun commit(game: StartedGame) = this@GameViewModel.commit(game)
-            override fun update(state: GameState) = this@GameViewModel.update(state)
-            override fun rolled(state: GameState) = this@GameViewModel.rolled(state)
-            override fun playCpuTurn() = this@GameViewModel.playCpuTurn()
-            override fun stopCpuTurn() {
-                cpuTurn?.cancel()
-                cpuTurn = null
-            }
-        },
-    )
+    private val hosting = NetHosting(table)
 
     /** This phone in an online game another hosts: see [join]. */
     private val joining = NetJoining(viewModelScope, ::pausableDelay, ::showGuestGame)
@@ -749,7 +681,7 @@ class GameViewModel(
     private fun showGuestGame(game: StartedGame) {
         val shown = _game.value
         val seat = checkNotNull(game.guestSeat)
-        val before = shown?.takeIf { it.id == game.id && it.startedAtEpochMillis == game.startedAtEpochMillis }
+        val before = shown?.takeIf(game::isSameGameAs)
         if (before == null) {
             playMark = elapsedMillis().takeIf { foreground.value }
             tracker = AchievementTracker(game.players, mySeat = seat)
@@ -766,18 +698,6 @@ class GameViewModel(
     }
 
     companion object {
-        /** How long a guest has for each roll and move before the CPU makes it: see [NetHosting]. */
-        const val GUEST_TURN_MILLIS = 60_000L
-
-        /** How long before a guest's turn runs out ([GUEST_TURN_MILLIS]) the host warns it. */
-        const val TURN_WARNING_MILLIS = 15_000L
-
-        /** How long a guest whose link dropped tries to join its room again before giving up. */
-        const val RECONNECT_MILLIS = 120_000L
-
-        /** How long a guest reconnecting waits after a failed link before trying again. */
-        const val REJOIN_RETRY_MILLIS = 3_000L
-
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 GameViewModel(
@@ -788,6 +708,7 @@ class GameViewModel(
                     isDebugBuild = container.buildInfo.isDebug,
                     savedStyles = container.savedStyles,
                     random = container.diceRandom,
+                    syncRequests = container.syncRequests,
                 )
             }
         }
@@ -805,57 +726,6 @@ class GameViewModel(
             }
         }
     }
-}
-
-/**
- * A game being played: its [mode], its [players] in seat order (each sits at the seat of their index), its [state], and
- * the player who went [first]. It started at [startedAtEpochMillis], and has been on screen for [playMillis].
- * [finishMillis] holds, for each player placed, the [playMillis] when they were: when they brought every pawn home, or
- * for the last, when the game ended.
- */
-data class StartedGame(
-    val mode: GameMode,
-    val players: List<PlayerConfig>,
-    val state: GameState,
-    val first: Int = 0,
-    val startedAtEpochMillis: Long = 0,
-    val playMillis: Long = 0,
-    val finishMillis: Map<Int, Long> = emptyMap(),
-    /** A custom mode's name ([net.zodac.ludoplus.model.CustomMode]), the game shown under it: null for a built-in mode. */
-    val customName: String? = null,
-    /**
-     * The game's own id, random and kept by every copy of it: a merge of two saves tells two copies of one game from two
-     * games by it. Null for a game with none (the tutorial's).
-     */
-    val id: String? = null,
-    /** How many times its [state] has changed since it started: of two copies of one game, the one with more is further on. */
-    val steps: Int = 0,
-    /**
-     * The seat this phone plays, on a guest's phone in an online game (`.claude/NETPLAY.md`): every other seat is played
-     * elsewhere. Null on the host and in a game on one phone. Never saved.
-     */
-    val guestSeat: Int? = null,
-    /**
-     * Every move in the game so far, first first ([MoveLog]): saved with it, but not sent to an online guest, whose phone
-     * builds its own from the host's states as they come.
-     */
-    val log: List<LogEntry> = emptyList(),
-) {
-    /**
-     * Whether the player whose turn it is isn't played at this phone: the computer, an Online seat on the host, or, on a
-     * guest's phone, anyone but its own seat. The screen takes no roll or move for them.
-     */
-    val currentIsCpu: Boolean
-        get() = if (guestSeat != null) state.current != guestSeat else players[state.current].type != PlayerType.HUMAN
-
-    /**
-     * The move made for the player whose turn it is while they have no choice to make ([LudoEngine.automaticMove]), so
-     * the screen asks for no pick: null on a turn not played at this phone. Outside the tutorial, which makes none.
-     */
-    val automaticMove: Move? get() = if (currentIsCpu) null else LudoEngine.automaticMove(state)
-
-    /** Whether the player whose turn it is is the computer, which the host plays. */
-    val currentIsComputer: Boolean get() = guestSeat == null && players[state.current].type == PlayerType.AI
 }
 
 /** Milliseconds from a fixed, unspecified start that the wall clock's changes don't move: for measuring play time. */

@@ -1,11 +1,11 @@
 package net.zodac.ludoplus.app
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -64,9 +64,10 @@ class AchievementUnlockerTest {
     fun `a new unlock asks for a sync now - as the service announces it - and counters alone can wait for the game to end`() = runTest {
         val now = mutableListOf<Unit>()
         val outsideGame = mutableListOf<Unit>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { OnlineSyncRequests.requests.toList(now) }
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { OnlineSyncRequests.outsideGameRequests.toList(outsideGame) }
-        val unlocker = AchievementUnlocker(AchievementsRepository(GatedPreferences()), flowOf(false))
+        val syncRequests = OnlineSyncRequests()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { syncRequests.requests.toList(now) }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { syncRequests.outsideGameRequests.toList(outsideGame) }
+        val unlocker = AchievementUnlocker(AchievementsRepository(GatedPreferences()), flowOf(false), syncRequests)
 
         unlocker.apply { AchievementUpdate(counters = mapOf(AchievementCounter.DIE_ROLLS to 1)) }
         runCurrent()

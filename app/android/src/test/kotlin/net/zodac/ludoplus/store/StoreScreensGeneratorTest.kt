@@ -22,7 +22,7 @@ import net.zodac.ludoplus.app.AchievementEvent
 import net.zodac.ludoplus.app.AchievementEvents
 import net.zodac.ludoplus.app.AppContainer
 import net.zodac.ludoplus.device.AndroidAppContainer
-import net.zodac.ludoplus.ui.game.StartedGame
+import net.zodac.ludoplus.game.StartedGame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

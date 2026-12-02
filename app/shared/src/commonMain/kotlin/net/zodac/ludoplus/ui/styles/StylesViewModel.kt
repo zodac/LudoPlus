@@ -16,9 +16,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import net.zodac.ludoplus.app.AppContainer
 import net.zodac.ludoplus.data.achievements.AchievementStore
-import net.zodac.ludoplus.data.settings.SavedStyles
 import net.zodac.ludoplus.data.settings.SettingsRepository
 import net.zodac.ludoplus.data.settings.savedStylesFlow
+import net.zodac.ludoplus.game.style.SavedStyles
 import net.zodac.ludoplus.game.style.StyleCategory
 
 class StylesViewModel(
@@ -74,7 +74,7 @@ class StylesViewModel(
 
     /** Saves [id] as [category]'s pick. */
     fun setStyleId(category: StyleCategory, id: String) {
-        viewModelScope.launch { category.saveId(settingsRepository, id) }
+        viewModelScope.launch { settingsRepository.setStyleId(category, id) }
     }
 
     companion object {

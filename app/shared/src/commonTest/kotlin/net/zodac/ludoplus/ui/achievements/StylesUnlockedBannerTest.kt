@@ -12,7 +12,6 @@ import net.zodac.ludoplus.app.AchievementEvents
 import net.zodac.ludoplus.app.StylesEarnedBy
 import net.zodac.ludoplus.app.UnlockedStyle
 import net.zodac.ludoplus.app.announce
-import net.zodac.ludoplus.data.achievements.AchievementsState
 import net.zodac.ludoplus.game.AchievementEngine
 import net.zodac.ludoplus.game.style.StyleReward
 import net.zodac.ludoplus.game.style.StyleUnlock
@@ -20,6 +19,7 @@ import net.zodac.ludoplus.game.style.styleRewards
 import net.zodac.ludoplus.game.style.stylesUnlockedByCount
 import net.zodac.ludoplus.model.Achievement
 import net.zodac.ludoplus.model.AchievementCategory
+import net.zodac.ludoplus.model.AchievementsState
 import net.zodac.ludoplus.resources.Res
 import net.zodac.ludoplus.resources.style_family_garden
 import net.zodac.ludoplus.resources.style_family_starry

@@ -6,7 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import java.util.Locale
 import net.zodac.ludoplus.BuildConfig
-import net.zodac.ludoplus.app.Breadcrumbs
+import net.zodac.ludoplus.diagnostics.Breadcrumbs
 
 /**
  * What an error nothing caught leaves to report: the build, the device, the thread it was thrown on, what was done

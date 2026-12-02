@@ -6,11 +6,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import net.zodac.ludoplus.data.achievements.AchievementStore
-import net.zodac.ludoplus.data.achievements.AchievementsState
 import net.zodac.ludoplus.game.AchievementEngine
 import net.zodac.ludoplus.game.AchievementUpdate
 import net.zodac.ludoplus.game.GameFeats
 import net.zodac.ludoplus.game.nowEpochMillis
+import net.zodac.ludoplus.model.AchievementsState
 import net.zodac.ludoplus.online.OnlineSyncRequests
 import net.zodac.ludoplus.model.Achievement
 
@@ -24,6 +24,8 @@ import net.zodac.ludoplus.model.Achievement
 class AchievementUnlocker(
     private val store: AchievementStore,
     private val ownsAllStyles: Flow<Boolean> = flowOf(false),
+    /** Where a recorded update asks for a sync: the app's ([AppContainer.syncRequests]), or, in a test, none heard. */
+    private val syncRequests: OnlineSyncRequests = OnlineSyncRequests(),
     private val now: () -> Long = ::nowEpochMillis,
 ) {
 
@@ -54,7 +56,7 @@ class AchievementUnlocker(
         if (update.isEmpty) return
         announce(update, ownsAllStyles.first())
         // A new unlock reaches the online service at once, as it announces it; counters can wait for the game.
-        if (update.newlyUnlocked.isEmpty()) OnlineSyncRequests.requestOutsideGame() else OnlineSyncRequests.request()
+        if (update.newlyUnlocked.isEmpty()) syncRequests.requestOutsideGame() else syncRequests.request()
     }
 
     /** Records what [decide] makes of the stored achievements. Only under both locks. */

@@ -1,16 +1,6 @@
 package net.zodac.ludoplus.ui.styles
 
 import androidx.compose.ui.graphics.Color
-import net.zodac.ludoplus.ui.theme.color
-import net.zodac.ludoplus.model.PlayerColour
-import net.zodac.ludoplus.ui.game.ClassicBoardLayout
-import net.zodac.ludoplus.ui.common.DevicePullEffect
-import net.zodac.ludoplus.ui.style.PaintedSurface
-import net.zodac.ludoplus.ui.style.PawnStyle
-import net.zodac.ludoplus.ui.style.BoardStyle
-import net.zodac.ludoplus.ui.style.PawnStyles
-import net.zodac.ludoplus.ui.style.BoardStyles
-import net.zodac.ludoplus.navigation.StyleScrollRequest
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -100,6 +90,9 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -109,7 +102,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import net.zodac.ludoplus.data.settings.SavedStyles
+import net.zodac.ludoplus.game.style.SavedStyles
+import net.zodac.ludoplus.ui.theme.color
+import net.zodac.ludoplus.model.PlayerColour
+import net.zodac.ludoplus.ui.game.ClassicBoardLayout
+import net.zodac.ludoplus.ui.common.DevicePullEffect
+import net.zodac.ludoplus.ui.style.PaintedSurface
+import net.zodac.ludoplus.ui.style.PawnStyle
+import net.zodac.ludoplus.ui.style.BoardStyle
+import net.zodac.ludoplus.ui.style.PawnStyles
+import net.zodac.ludoplus.ui.style.BoardStyles
+import net.zodac.ludoplus.navigation.StyleScrollRequest
 import net.zodac.ludoplus.game.style.StyleAccess
 import net.zodac.ludoplus.game.style.StyleCategory
 import net.zodac.ludoplus.game.style.StyleUnlock
@@ -130,9 +133,6 @@ import net.zodac.ludoplus.resources.styles_unlock_any
 import net.zodac.ludoplus.resources.styles_unlock_count
 import net.zodac.ludoplus.resources.styles_unlock_free
 import net.zodac.ludoplus.resources.styles_unlock_specific
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.sp
 import net.zodac.ludoplus.data.settings.MotionGroup
 import net.zodac.ludoplus.ui.common.AppTooltip
 import net.zodac.ludoplus.ui.common.ColourDisc

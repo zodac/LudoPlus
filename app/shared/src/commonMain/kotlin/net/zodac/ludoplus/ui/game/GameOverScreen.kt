@@ -49,6 +49,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 import net.zodac.ludoplus.data.settings.MotionGroup
+import net.zodac.ludoplus.game.StartedGame
 import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.resources.Res
 import net.zodac.ludoplus.resources.gameover_captures

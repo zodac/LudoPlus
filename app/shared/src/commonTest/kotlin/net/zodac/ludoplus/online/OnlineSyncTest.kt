@@ -9,12 +9,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import net.zodac.ludoplus.data.InMemoryPreferences
-import net.zodac.ludoplus.data.achievements.AchievementsState
 import net.zodac.ludoplus.data.achievements.CloudAchievements
 import net.zodac.ludoplus.data.achievements.InMemoryAchievementStore
 import net.zodac.ludoplus.data.records.UnpostedWin
 import net.zodac.ludoplus.model.Achievement
 import net.zodac.ludoplus.model.AchievementCounter
+import net.zodac.ludoplus.model.AchievementsState
 import net.zodac.ludoplus.model.GameMode
 
 /** Records every call; [remote] is what it says is unlocked, null if it can't be asked. */

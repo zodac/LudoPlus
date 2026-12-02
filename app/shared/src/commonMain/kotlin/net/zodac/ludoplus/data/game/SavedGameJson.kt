@@ -53,7 +53,7 @@ import net.zodac.ludoplus.model.canHavePortal
 import net.zodac.ludoplus.model.portals
 import net.zodac.ludoplus.model.storedIdOf
 import net.zodac.ludoplus.model.withHouseRules
-import net.zodac.ludoplus.ui.game.StartedGame
+import net.zodac.ludoplus.game.StartedGame
 
 /**
  * The saved form of a game in progress ([StartedGame]), as JSON. Hand-written over the app's own [JsonObject] tree.

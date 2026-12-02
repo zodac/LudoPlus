@@ -6,6 +6,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import net.zodac.ludoplus.game.GameState
 import net.zodac.ludoplus.game.LudoEngine
+import net.zodac.ludoplus.game.StartedGame
 import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PlayerConfig

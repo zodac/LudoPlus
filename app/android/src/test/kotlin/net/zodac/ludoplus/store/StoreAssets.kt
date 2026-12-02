@@ -23,13 +23,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import net.zodac.ludoplus.app.AppContainer
-import net.zodac.ludoplus.data.settings.DefaultStyleIds
 import net.zodac.ludoplus.game.CpuStrategy
 import net.zodac.ludoplus.game.GameState
 import net.zodac.ludoplus.game.LogEntry
 import net.zodac.ludoplus.game.LudoEngine
 import net.zodac.ludoplus.game.MoveLog
 import net.zodac.ludoplus.game.TurnPhase
+import net.zodac.ludoplus.game.style.DefaultStyleIds
 import net.zodac.ludoplus.model.Achievement
 import net.zodac.ludoplus.model.AchievementCategory
 import net.zodac.ludoplus.model.AchievementCounter
@@ -37,7 +37,7 @@ import net.zodac.ludoplus.model.Difficulty
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
-import net.zodac.ludoplus.ui.game.StartedGame
+import net.zodac.ludoplus.game.StartedGame
 import org.junit.Assume.assumeTrue
 import org.junit.rules.TestRule
 import org.junit.runners.model.Statement
