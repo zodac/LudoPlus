@@ -50,4 +50,13 @@ class RelayFailuresTest {
         assertEquals("Client is offline", RelayNetplay.describe(offline))
         assertEquals(DatabaseError.UNKNOWN_ERROR, RelayNetplay.readCode(null))
     }
+
+    @Test
+    fun `App Check without a token - its latest failure said, then the first since a token`() {
+        assertEquals("no token: Too many attempts.", RelayNetplay.appCheckStatus(listOf("Too many attempts.")))
+        assertEquals(
+            "no token: Too many attempts.\nFirst failure: Error returned from API. code: 403 body: App attestation failed.",
+            RelayNetplay.appCheckStatus(listOf("Too many attempts.", "Error returned from API. code: 403 body: App attestation failed.")),
+        )
+    }
 }

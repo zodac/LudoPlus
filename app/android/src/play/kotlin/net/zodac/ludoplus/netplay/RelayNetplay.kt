@@ -7,6 +7,7 @@ import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
+import com.google.firebase.appcheck.AppCheckToken
 import com.google.firebase.database.ChildEventListener
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
@@ -62,6 +63,12 @@ internal class RelayNetplay(
     /** Each database whose connection is watched, and whether it's connected, as last heard (`.info/connected`). */
     private val connections = HashMap<FirebaseDatabase, Boolean>()
 
+    /**
+     * App Check's first failure to give this install a token since it last gave one. Once an exchange fails, App Check
+     * answers every request for hours with only `Too many attempts.`, so an error's report names this one too.
+     */
+    private var appCheckFailure: Exception? = null
+
     override fun host(name: String, events: (LinkEvent) -> Unit): Hosting = RelayHosting(name, events).also { it.start() }
 
     override fun join(code: String, name: String, events: (LinkEvent) -> Unit): Joining = RelayJoining(code, events).also { it.start() }
@@ -93,8 +100,9 @@ internal class RelayNetplay(
 
     /**
      * Puts the database online for one more session and signs in, then [ready] with this phone's uid; or [failed], with
-     * sign-in's exception. Each is paired with one [release]. Online every time, not only for the first session: one
-     * that's over holds its count until its last writes get through, which may need this.
+     * sign-in's exception. Sign-in waits for App Check's answer first, so its failure is [appCheckFailure] (sign-in
+     * then goes ahead regardless). Each is paired with one [release]. Online every time, not only for the first session:
+     * one that's over holds its count until its last writes get through, which may need this.
      */
     private fun open(relay: RelayServices, ready: (String) -> Unit, failed: (Exception?) -> Unit) {
         sessions++
@@ -114,14 +122,35 @@ internal class RelayNetplay(
             main.post { ready(user.uid) }
             return
         }
-        relay.auth.signInAnonymously().addOnCompleteListener { task ->
-            val uid = if (task.isSuccessful) relay.auth.currentUser?.uid else null
-            if (uid != null) {
-                ready(uid)
-            } else {
-                Log.w(LOG_TAG, "Sign-in failed", task.exception)
-                failed(task.exception)
+        fun signIn() {
+            relay.auth.signInAnonymously().addOnCompleteListener { task ->
+                val uid = if (task.isSuccessful) relay.auth.currentUser?.uid else null
+                if (uid != null) {
+                    ready(uid)
+                } else {
+                    Log.w(LOG_TAG, "Sign-in failed", task.exception)
+                    failed(task.exception)
+                }
             }
+        }
+        val appCheck = relay.appCheck
+        if (appCheck == null) {
+            signIn()
+        } else {
+            appCheck.getAppCheckToken(false).addOnCompleteListener { token ->
+                heard(token)
+                signIn()
+            }
+        }
+    }
+
+    /** App Check's answer [token]: a token forgets [appCheckFailure], and a failure is kept as it if it's the first. */
+    private fun heard(token: Task<AppCheckToken>) {
+        if (token.isSuccessful) {
+            appCheckFailure = null
+        } else {
+            Log.w(LOG_TAG, "App Check gave no token", token.exception)
+            if (appCheckFailure == null) appCheckFailure = token.exception
         }
     }
 
@@ -161,7 +190,8 @@ internal class RelayNetplay(
 
     /**
      * An error, not load: logged, then a [RelayException] saying [what] failed and why ([cause]) goes to [report], with
-     * whether App Check gives this install a token (its failure suppressed in it), or after [APP_CHECK_MILLIS] without.
+     * whether App Check gives this install a token, or after [APP_CHECK_MILLIS] without. Without one, it names App
+     * Check's failure and, when it differs, the first since a token ([appCheckFailure]); both are suppressed in it.
      */
     private fun reportError(relay: RelayServices, what: String, cause: Throwable?) {
         Log.e(LOG_TAG, what, cause)
@@ -171,16 +201,22 @@ internal class RelayNetplay(
             return
         }
         var told = false
-        val tell = { status: String, failure: Exception? ->
+        val tell = { status: String, failures: List<Exception> ->
             if (!told) {
                 told = true
-                report(RelayException("$what\nApp Check: $status", cause).apply { failure?.let(::addSuppressed) })
+                report(RelayException("$what\nApp Check: $status", cause).apply { failures.forEach(::addSuppressed) })
             }
         }
         appCheck.getAppCheckToken(false).addOnCompleteListener { token ->
-            if (token.isSuccessful) tell("a token", null) else tell("no token: ${token.exception?.message}", token.exception)
+            heard(token)
+            if (token.isSuccessful) {
+                tell("a token", emptyList())
+            } else {
+                val failures = listOfNotNull(token.exception, appCheckFailure).distinctBy { it.message }
+                tell(appCheckStatus(failures.map { it.message.orEmpty() }), failures)
+            }
         }
-        main.postDelayed({ tell("no answer in ${APP_CHECK_MILLIS}ms", null) }, APP_CHECK_MILLIS)
+        main.postDelayed({ tell("no answer in ${APP_CHECK_MILLIS}ms", emptyList()) }, APP_CHECK_MILLIS)
     }
 
     /** A listener the relay cancelled: an error. */
@@ -610,6 +646,13 @@ internal class RelayNetplay(
 
         /** The database's failures for want of a way through, or load: busy, not an error. */
         private val LOAD_CODES = setOf(DatabaseError.DISCONNECTED, DatabaseError.MAX_RETRIES, DatabaseError.UNAVAILABLE, DatabaseError.NETWORK_ERROR)
+
+        /**
+         * App Check's status in an error's report, given its failure's [messages]: the latest, then the first since a
+         * token when it differs.
+         */
+        internal fun appCheckStatus(messages: List<String>): String =
+            "no token: " + messages.first() + messages.drop(1).joinToString("") { "\nFirst failure: $it" }
 
         /** Whether sign-in's failure ([error]) is for want of a way through, or its rate limit: load, not an error. */
         internal fun isSignInLoad(error: Exception?): Boolean = error is FirebaseNetworkException || error is FirebaseTooManyRequestsException

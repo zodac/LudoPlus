@@ -177,6 +177,11 @@ from the maintainer; slice 2 needs the Firebase project.
         the install a token (its failure suppressed in it), is thrown on the main thread for the crash page and its
         Report on GitHub (`DESIGN.md`, "Errors"). Messages name no code or uid. `RelayFailuresTest` covers the
         sorting; `RelayNetplayTest` locks the emulator's rules to provoke refusals.
+    - **App Check's first failure** (2026-12-04, a 1.4.1 guest's report said only `Too many attempts.`): once a token
+        exchange fails, App Check's SDK refuses every request for hours (a day after a 400 or 404, until the process
+        ends) with that message alone. Sign-in now waits for App Check's answer first, and `RelayNetplay` keeps the
+        first failure since a token; a report without a token says the latest, then `First failure:` with that one
+        (`Error returned from API. code: <HTTP code> body: <Firebase's reason>`), both suppressed in it.
     - Tests: `NetplayScreensTest` (the spoken code, the share text, both lobby failures, a failed join kept for another
         try), `NetplayGameTest`, `NetplaySessionsTest`, and `RelayNetplayTest` (an unreachable relay, busy and offline).
 6. **Done** (2026-12-03): **mobile networks, and online play in the play app.**
@@ -282,8 +287,14 @@ slice lands.
         `27:48:…:BF:CD`, `CN=Android, O=Google Inc.`, v3 signature only). Not the upload key or the debug
         key: Play Integrity vouches only for installs from Play.
     - Token time to live: leave at 1 hour.
-    - Advanced settings, if shown: **Exclusively on Google Play**: `PLAY_RECOGNIZED` required, `LICENSED` required,
-        no device integrity check.
+    - The verdict requirements (the Play Integrity settings): **Minimum acceptable device integrity level**: **Don't
+        explicitly check device integrity level**. A tester's phone meeting only `MEETS_BASIC_INTEGRITY` was refused
+        every token on 1.4.1 while the host's got one (2026-12-04). The maintainer then also turned off **Require app
+        integrity label `PLAY_RECOGNIZED`** and **Require account details label `LICENSED`**, so App Check takes any
+        Play Integrity verdict for the app, a sideloaded or modified copy's included. Turning those two back on keeps
+        out copies not installed from Play. That phone was rooted, and it was still refused with all three off, as was a
+        Genymotion emulator: a rooted phone or an emulator gets no App Check token whatever these say, so online play
+        is tested on a stock phone.
     - **Save**.
 9. **Enforce App Check**: App Check > **APIs** tab > **Realtime Database** > **Enforce** > confirm, then the same for
     **Authentication**. No released app uses either yet, so nothing breaks; enforcement takes up to 15 minutes.

@@ -4,8 +4,13 @@ import android.content.Context
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseOptions
+import com.google.firebase.appcheck.AppCheckProvider
+import com.google.firebase.appcheck.AppCheckProviderFactory
+import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
@@ -63,12 +68,17 @@ class RelayNetplayTest {
         if (database != null) owner("PUT", ".settings/rules", rules())
     }
 
-    /** A phone on the relay: its own Firebase app, signed in anonymously as it first hosts or joins. */
+    /**
+     * A phone on the relay: its own Firebase app, signed in anonymously as it first hosts or joins. With [appCheckFailures],
+     * App Check refuses it every token, failing with each in turn and then the last again; the emulator lets it in all
+     * the same.
+     */
     private inner class Phone(
         private val random: Random = Random.Default,
         reachable: Boolean = true,
         databaseReachable: Boolean = true,
         private val online: Boolean = true,
+        appCheckFailures: List<String> = emptyList(),
     ) {
         val services: RelayServices
         val openRoom = RelayNetplay.OpenRoom.InMemory()
@@ -90,9 +100,15 @@ class RelayNetplayTest {
             // Unreachable: sign-in sent to a port nothing listens on.
             val (authHost, authPort) = if (reachable) checkNotNull(auth).split(":") else listOf("127.0.0.1", "1")
             val (databaseHost, databasePort) = if (databaseReachable) checkNotNull(database).split(":") else listOf("127.0.0.1", "1")
+            val appCheck = appCheckFailures.takeIf { it.isNotEmpty() }?.let { failures ->
+                var asked = 0
+                val provider = AppCheckProvider { Tasks.forException(FirebaseException(failures[minOf(asked++, failures.lastIndex)])) }
+                FirebaseAppCheck.getInstance(app).apply { installAppCheckProviderFactory(AppCheckProviderFactory { provider }) }
+            }
             services = RelayServices(
                 FirebaseAuth.getInstance(app).apply { useEmulator(authHost, authPort.toInt()) },
                 FirebaseDatabase.getInstance(app).apply { useEmulator(databaseHost, databasePort.toInt()) },
+                appCheck,
             )
             services.database.goOffline()
             netplay = relay()
@@ -357,6 +373,28 @@ class RelayNetplayTest {
         assertNull(hosting.failure.value)
         assertNull(hosting.code.value)
         assertEquals(emptyList<LinkEvent>(), phone.events)
+    }
+
+    @Test
+    fun `App Check refusing - the report names its first failure, not only the retry's refusal that follows it`() {
+        val host = Phone()
+        val code = checkNotNull(host.host().code.value)
+        owner("PUT", ".settings/rules", LOCKED)
+
+        val guest = Phone(appCheckFailures = listOf("Error returned from API. code: 403 body: App attestation failed.", "Too many attempts."))
+        guest.join(code)
+
+        await("reported") { guest.errors.isNotEmpty() }
+        val error = guest.errors.single()
+        assertEquals(
+            "Couldn't join a game: Couldn't find the room: Permission denied (-3)\nApp Check: no token: Too many attempts.\n" +
+                "First failure: Error returned from API. code: 403 body: App attestation failed.",
+            error.message,
+        )
+        assertEquals(
+            listOf("Too many attempts.", "Error returned from API. code: 403 body: App attestation failed."),
+            error.suppressed.map { it.message },
+        )
     }
 
     @Test
