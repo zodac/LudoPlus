@@ -19,6 +19,10 @@ import net.zodac.ludoplus.data.records.GameRecordRepository
 import net.zodac.ludoplus.data.records.InMemoryGameResultDao
 import net.zodac.ludoplus.inMemoryAppContainer
 import net.zodac.ludoplus.model.GameMode
+import net.zodac.ludoplus.netplay.InMemoryRelay
+import net.zodac.ludoplus.netplay.LocalNetplay
+import net.zodac.ludoplus.netplay.Netplay
+import net.zodac.ludoplus.netplay.NoNetplay
 import net.zodac.ludoplus.online.GameServices
 import net.zodac.ludoplus.online.GameServicesState
 import net.zodac.ludoplus.online.LocalGameServices
@@ -84,5 +88,24 @@ class OnlineLinksTest : UiTest() {
         ).assertExists()
         services = NoGameServices
         compose.onNode(hasText("unless you sign in", substring = true), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `About's privacy line says where an online game goes - only where the app plays online`() = uiTest(TestScreen(411, 891)) {
+        var netplay: Netplay by mutableStateOf(InMemoryRelay().phone("sam"))
+        compose.setContent {
+            CompositionLocalProvider(LocalAppContainer provides inMemoryAppContainer(), LocalGameServices provides NoGameServices, LocalNetplay provides netplay) {
+                LudoPlusTheme { AboutDialog(onDismissRequest = {}) }
+            }
+        }
+        compose.onNode(
+            hasText(
+                "LudoPlus holds no user data. Your games, achievements, and settings stay on this device, and there are no ads, analytics, or " +
+                    "tracking. An online game passes through Google's Firebase servers while it's played, and is removed when it ends.",
+            ),
+            useUnmergedTree = true,
+        ).assertExists()
+        netplay = NoNetplay
+        compose.onNode(hasText("Firebase", substring = true), useUnmergedTree = true).assertDoesNotExist()
     }
 }

@@ -50,12 +50,12 @@ Steps 1 and 2, the upload key, and the CI secrets: done (the maintainer, 2026-11
 Play Console > the app > Policy and programs > App content > **Data safety**. The answers are the maintainer's to give
 (Google says the developer alone is responsible for them). This draft follows what the app sends while signed in to
 Play Games (`PLAY_GAMES.md`) and Google's list for the SDK
-([Play Games data disclosure](https://developer.android.com/games/pgs/data-collection)). Nothing leaves the device
-until the player signs in.
+([Play Games data disclosure](https://developer.android.com/games/pgs/data-collection)), and in an online game
+(`NETPLAY.md`). Nothing else leaves the device but what the ad banner's SDK sends.
 
 - **Does the app collect or share user data?** Yes: the ad banner (AdMob) shares data with Google for ads, and Play
-    Games and cloud save send data off the device.
-- **Encrypted in transit?** Yes (AdMob and Play Games Services use HTTPS).
+    Games, cloud save, and online games send data off the device.
+- **Encrypted in transit?** Yes (AdMob, Play Games Services, and Firebase use TLS).
 - **Account creation**: "My app does not allow users to create an account". LudoPlus has no account or identity of
     its own; sign-in uses the player's existing Google Play Games profile, which Google owns. So no account-deletion URL
     is required. Then:
@@ -83,12 +83,21 @@ until the player signs in.
     - Location > **Approximate location** (from the IP address): collected by the SDK for ads, as Google lists it.
     - App activity > **App interactions** (ad impressions and taps), and App info and performance > **Crash logs**,
         **Diagnostics**: collected by the SDK.
-- **Nearby games** (from 2026-11-18): the phones send each other the game, the player names among it, directly, with no
-    server; nothing reaches the developer. Google's guidance treats data sent device to device without passing through
-    a server the developer controls as not collected; check the form's current wording when filling it in.
+- **Online games** (Phase 13, from the release that turns them on; `NETPLAY.md`): the game passes through the
+    developer's Firebase project, so it's **collected** (Google, running Firebase for the developer, isn't "sharing").
+    All **optional** (online play is the player's choice), purpose **App functionality**, not processed ephemerally (a
+    room is kept until its game ends, or longer if the app can't remove it):
+    - Personal info > **Name**: the player names in the game, and the host's in the room's record.
+    - Personal info > **User IDs**: Firebase Authentication's anonymous uid. No account is made in the form's sense:
+        the player creates nothing and signs in to nothing, so "My app does not allow users to create an account" holds.
+    - App activity > **In-app actions**: the moves and turns sent between the phones.
+    - App info and performance, Device or other IDs: whatever Google's own disclosures for Firebase Authentication,
+        the Realtime Database, and App Check with Play Integrity list when filling the form (IP address and device
+        information for the integrity check, among them); check them then.
+    - **Deletion**: rooms are deleted by the app as games end. The anonymous uid's record holds no personal data.
 - **The crash page's GitHub report isn't collection by the app.** The player posts it from their own browser and account,
-    the app sends nothing itself (the play app's `INTERNET` is for the ad banner, Play Games, and Billing). The privacy
-    policy still describes it.
+    the app sends nothing itself (the play app's `INTERNET` is for the ad banner, Play Games, Billing, and online games).
+    The privacy policy still describes it.
 - **Progress files aren't in the form.** They're only in the GitHub APK, which isn't on Play.
 - **Revisit** when billing or analytics ship, or the cloud save gains a new kind of data.
 
@@ -109,7 +118,7 @@ until the player signs in.
     - the player counts and team set-ups under "The classic rules";
     - the built-in modes under "Seven ways to play" (and that heading's count);
     - the house rules under "House rules", all eleven;
-    - "Play together nearby" (the play app's Nearby games, `NETPLAY.md`);
+    - "Play together online" (the play app's online games, `NETPLAY.md`);
     - "Over 100 achievements" (110 today: 100 count towards completion, plus 10 Easter Eggs);
     - the style counts (17 boards, 18 sets of pawns, 35 dice, and 20 backgrounds), as `README.md` gives them;
     - what "Google Play Games" says sign-in brings (`PLAY_GAMES.md`);

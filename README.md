@@ -17,8 +17,8 @@ and be the first to get all four home. Land on a rival to send them back to the 
     players), against friends passing the phone around or computer opponents at three levels: Easy, Medium, and Hard
 - **Seven game modes**: Classic, Colour Rush, Survival, Chaos, Haunted House, Portals, and Two Dice (see
     [below](#game-modes)), and **eleven house rules** to mix in
-- **Play together on phones in the same room** (the Google Play version): one game across several phones, linked
-    directly with no server, and a player whose phone drops out can rejoin
+- **Play together online** (the Google Play version): one game across several phones, wherever they are, joined with
+    a six-character code, and a player whose phone drops out can rejoin
 - **A guided tutorial** that teaches the game in four short parts, and the rules with a diagram for each idea and a
     board for each mode
 - **A Leaderboard** of the best wins for every mode and player count, and **Statistics** for every player: wins,

@@ -870,6 +870,8 @@
     <string name="achievements_online_action">Open %1$s</string>
     <!-- About's privacy paragraph where the app shows its ad banner (the play app). %1$s is the app's name. -->
     <string name="about_privacy_body_ads">%1$s holds no user data of its own. Your games, achievements, and settings stay on this device, unless you sign in to save them online. The ad banner comes from Google, which may use your device's advertising ID to choose its ads, as your ad privacy choices allow. There are no analytics of our own.</string>
+    <!-- After About's privacy paragraph where the app plays online (the play app): what an online game sends, and for how long. -->
+    <string name="about_privacy_online_games">An online game passes through Google's Firebase servers while it's played, and is removed when it ends.</string>
     <!-- About's privacy paragraph in the play app without ads. %1$s is the app's name, %2$s the online service's. -->
     <string name="about_privacy_body_online">%1$s holds no user data. Your games, achievements, and settings stay on this device, unless you sign in to %2$s. There are no ads, analytics, or tracking.</string>
     <!-- A merge's progress, after a spinner and above a progress bar: %1$s is the step (one of online_sync_step_*), %2$d which step it is, and %3$d how many there are. -->

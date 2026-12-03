@@ -221,5 +221,6 @@ the play app only (the maintainer, 2026-12-01). The design and slices are in `NE
     Code, and every failure said plainly, with the code kept to try again.
 - [x] Slice 6 (2026-12-03): mobile networks: time limits (never a hang, at Spark's cap too), the host dropping and
     coming back (its guests waiting, untimed), rooms tidied away at launch; and the relay in the play app.
-- [ ] Slice 7: privacy policy, data-safety form, `CLAUDE.md`'s aims, `README.md`, and the store description.
+- [x] Slice 7 (2026-12-03): privacy policy, data-safety draft, About's privacy note, `README.md`, and the store
+    description (the form itself is the maintainer's, part D).
 - [ ] Slice 8: checked on phones on different networks (one on mobile data), from the internal testing track.

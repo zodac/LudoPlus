@@ -20,8 +20,8 @@ SEVEN WAYS TO PLAY
 HOUSE RULES
 Mix in the rules your family plays by: Must Capture, Guarded Starts, Free Start, Three Tries, Out on a 1, Blockades, No Capture Roll, No Home Roll, Endless 6s, No Free Pawn, and from one to six pawns each.
 
-PLAY TOGETHER NEARBY
-• One game across several phones in the same room, linked directly, with no internet needed
+PLAY TOGETHER ONLINE
+• One game across several phones, wherever they are: share a six-character code, and the others join with it
 • A player whose phone drops out can rejoin, and the computer plays for them meanwhile
 
 COMPUTER OPPONENTS

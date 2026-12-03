@@ -192,9 +192,16 @@ from the maintainer; slice 2 needs the Firebase project.
         (`NetplayGameTest`).
     - **Online play in the play release**: `Distribution.netplay` gives the process's one `RelayNetplay` where
         `RelayFirebase.available` (`NoNetplay` in every debug build, which has no Firebase ids).
-7. **Privacy and the listing.** The privacy policy's section 4a rewritten (game data and player names pass through
-    Google's servers under an anonymous id, deleted with the room), the data-safety draft (`PUBLISHING.md`),
-    `CLAUDE.md`'s aims (the play app's network use), `README.md`, and `assets/full-description.txt`.
+7. **Done** (2026-12-03): **privacy and the listing.**
+    - The privacy policy's section 4a, "Playing Online": Firebase, the anonymous identifier, what's sent (the host's
+        name in the room, the players' names and colours, and the moves), messages removed as read and rooms as games
+        end (or at the next launch; one the app can't remove takes no writes after a day), who can see it (App Check
+        with Play Integrity, a game found only by its code), and where (Singapore). Sections 1, 6, 7, and 8 to match.
+    - About's privacy paragraph adds "An online game passes through Google's Firebase servers while it's played, and
+        is removed when it ends." where the app plays online (`OnlineLinksTest`).
+    - The data-safety draft (`PUBLISHING.md`): online games collected, through the developer's Firebase project.
+    - `README.md` and `assets/full-description.txt`: "Play together online", joined with a six-character code.
+        `CLAUDE.md`'s aims already named online games.
 8. **On phones** (the maintainer; Play Integrity needs a Play-signed build from the internal testing track): two
     phones on different networks, one on mobile data; a game of three phones and a CPU; a guest dropping and
     rejoining; the host dropping and coming back; Play Again.
@@ -289,9 +296,11 @@ in the Firebase Console…` with a token once per install, added under Security 
 overflow menu (⋮) > **Manage debug tokens**. A debug token gets past App Check, so it never goes in the repo, a
 commit, or an issue.
 
-**D. When slice 7 lands: the store.** Publish the updated privacy policy (`docs/privacy-policy.md`), then update
-Play Console's data-safety form from `PUBLISHING.md`'s draft. Nearby's permissions are gone from the manifest, so
-nothing new is declared in App content.
+**D. When slice 7 lands: the store.** The push of slice 7 publishes the privacy policy (`pages.yml`, which dates it).
+Before a release with online play goes beyond internal testing, update Play Console's data-safety form from
+`PUBLISHING.md`'s draft (online games: Name, User IDs, In-app actions, and what Google's Firebase and Play Integrity
+disclosures list), and paste the new full description into the store listing. Nearby's permissions are gone from the
+manifest, so nothing new is declared in App content.
 
 **E. Slice 8: phones.** Two or three testers on the internal testing track, installing from Play (Play Integrity
 fails for a sideloaded APK). One phone on mobile data, another on a different Wi-Fi. The checks are slice 8's list.

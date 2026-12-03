@@ -45,6 +45,7 @@ import net.zodac.ludoplus.ads.NoAds
 import net.zodac.ludoplus.online.GameServicesState
 import net.zodac.ludoplus.online.LocalGameServices
 import net.zodac.ludoplus.platform.LocalPlatformServices
+import net.zodac.ludoplus.netplay.LocalNetplay
 import net.zodac.ludoplus.resources.Res
 import net.zodac.ludoplus.resources.about_author_body
 import net.zodac.ludoplus.resources.about_author_heading
@@ -55,6 +56,8 @@ import net.zodac.ludoplus.resources.about_game_link
 import net.zodac.ludoplus.resources.about_privacy_body
 import net.zodac.ludoplus.resources.about_privacy_body_ads
 import net.zodac.ludoplus.resources.about_privacy_body_online
+import net.zodac.ludoplus.resources.about_privacy_online_games
+import net.zodac.ludoplus.resources.common_sentences_join
 import net.zodac.ludoplus.resources.about_privacy_heading
 import net.zodac.ludoplus.resources.about_privacy_link
 import net.zodac.ludoplus.resources.about_title
@@ -89,6 +92,8 @@ private data class AboutSection(
     val onlineBody: StringResource? = null,
     /** [body] where the app shows ads (the play app), whatever else it has. */
     val adsBody: StringResource? = null,
+    /** A sentence after the body where the app plays online ([LocalNetplay]). */
+    val netplayNote: StringResource? = null,
 )
 
 private val ABOUT_SECTIONS = listOf(
@@ -108,6 +113,7 @@ private val ABOUT_SECTIONS = listOf(
         link = AboutLink(Res.string.about_privacy_link, PRIVACY_POLICY_URL),
         onlineBody = Res.string.about_privacy_body_online,
         adsBody = Res.string.about_privacy_body_ads,
+        netplayNote = Res.string.about_privacy_online_games,
     ),
 )
 
@@ -206,11 +212,13 @@ private fun AboutSectionCard(
                 modifier = Modifier.semantics { heading() },
             )
             val appName = stringResource(Res.string.app_name)
-            val body = when {
+            val main = when {
                 section.adsBody != null && showsAds -> stringResource(section.adsBody, appName)
                 section.onlineBody != null && serviceName != null -> stringResource(section.onlineBody, appName, serviceName)
                 else -> stringResource(section.body, appName)
             }
+            val note = section.netplayNote?.takeIf { LocalNetplay.current.available }?.let { stringResource(it) }
+            val body = if (note == null) main else stringResource(Res.string.common_sentences_join, main, note)
             val text = parseInlineMarkup(body, nameStyle)
             var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
             Text(

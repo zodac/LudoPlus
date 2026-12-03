@@ -8,8 +8,8 @@ This Privacy Policy explains how LudoPlus ("the App") handles information when y
 
 The App comes in two versions:
 
-- **The Google Play version**, installed from Google Play. It shows an advertising banner, offers optional purchases, and
-    lets you sign in to Google Play Games.
+- **The Google Play version**, installed from Google Play. It shows an advertising banner, offers optional purchases,
+    lets you sign in to Google Play Games, and lets you play online with other phones.
 - **The GitHub version**, downloaded from the App's GitHub page. It has no advertising, no purchases, and no sign-in, and
     no permission to use the internet.
 
@@ -17,7 +17,9 @@ Where this policy says something applies to one version only, it says so.
 
 ## 1. Information We Collect
 
-We (the developer of the App) do not run any servers, and we do not receive any information about you from the App.
+We (the developer of the App) do not run any servers of our own, and the App sends us no information about you. Online
+games (the Google Play version, section 4a) pass through Google's Firebase service, in a project the developer
+administers, and only for as long as each game needs.
 
 The App does not ask you for personal information such as your name, email address, postal address, telephone number,
 or payment information. It has no accounts of its own.
@@ -80,17 +82,28 @@ are signed in:
 This information is held by Google under Google's Privacy Policy. You can sign out in the App's Settings. You can delete
 the App's data from Google Play Games in your Play Games profile or your Google Account.
 
-## 4a. Playing With Phones Nearby (the Google Play version)
+## 4a. Playing Online (the Google Play version)
 
-You can play one game across several phones in the same room, using Google's Nearby Connections. It finds and links
-the phones directly, over Bluetooth and Wi-Fi, with no server in between. To do so the App asks, when you first host or
-join such a game, for permission to find and connect to nearby devices (on older versions of Android, location
-permission, which Android requires for this; the App doesn't use your location).
+You can play one game across several phones, wherever they are. The phones reach each other through Google Firebase (its
+Realtime Database), a service of Google LLC. The App connects to it only while you host, join, or play an online game,
+and once more if the App was closed while hosting one, the next time it starts, to remove that game.
 
-While you host or look for a game, your phone shows the player name you set up to phones nearby running the App. In a
-game, the phones send each other the game itself: its players' names and the moves. If a phone drops out of a game, the
-host's phone shows its game to phones nearby again until that phone is back. Nothing is sent to us or kept anywhere but
-on the phones in the game.
+- **An anonymous identifier.** The first time you host or join, Firebase Authentication gives your copy of the App a
+    random identifier. It isn't linked to your name, email address, or Google account. The App keeps it on your device
+    (and Android's backup may include it), and Firebase keeps a record of it: when it was made and last used.
+- **What is sent.** A hosted game is kept on Firebase under its six-character code, with the host's player name. While
+    you're in a game, the phones send each other, through Firebase, the player names and colours set up for it and the
+    game itself: its moves and turns. Each message is removed as soon as the phone it's for has read it.
+- **How long it's kept.** A game is removed when its host leaves it or it ends, or, if the App was closed mid-game, the
+    next time the host's App starts. A game the App can't remove (for example, if it's uninstalled mid-game) takes no
+    more changes after a day, and stays on Firebase until removed.
+- **Who can see it.** Only copies of the App can reach the games: Google's App Check, using the Play Integrity API,
+    checks that each is a genuine copy installed from Google Play, and Google receives information about the App and
+    your device for that check. A game can be found only by its code. Anyone with the code can see the host's player
+    name and ask to join, and the host sees each player's name before starting the game.
+- **Where.** Firebase keeps the games on Google's servers in Singapore. Google processes your device's IP address and
+    information about your device to provide the service, under Google's Privacy Policy and Firebase's privacy and
+    security terms (<https://firebase.google.com/support/privacy>).
 
 ## 5. Purchases (the Google Play version)
 
@@ -106,8 +119,8 @@ The App does not use analytics services to track how you use it.
 
 If the App crashes or stops responding, Google Play may collect technical diagnostic information (such as crash reports)
 and share it with us in a form that does not identify you, as described in Google's Privacy Policy. This depends on your
-device's settings. The Google Play Games and AdMob software in the Google Play version may also collect diagnostic
-information about their own operation, for Google.
+device's settings. The Google Play Games, AdMob, and Firebase software in the Google Play version may also collect
+diagnostic information about their own operation, for Google.
 
 If the App stops because of an error, it shows a page describing the problem, with the option to report it on GitHub. The
 App sends nothing by itself. Choosing to report opens your web browser at a new GitHub issue, filled in with:
@@ -129,14 +142,16 @@ The Google Play version uses these Google services, each under Google's Privacy 
 - Google AdMob and Google's consent form (advertising, section 3)
 - Google Play Games Services (optional sign-in, section 4)
 - Google Play Billing (optional purchases, section 5)
-- Google Nearby Connections (playing with phones nearby, section 4a)
+- Google Firebase: Authentication, Realtime Database, and App Check with the Play Integrity API (playing online,
+    section 4a)
 
 The GitHub version uses no third-party online services.
 
 ## 8. Children's Privacy
 
-The App is not directed at children under 13. We do not knowingly collect personal information from children, and the
-App sends nothing to us about anyone who plays it.
+The App is not directed at children under 13. We do not knowingly collect personal information from children. The App
+sends nothing to us about anyone who plays it, and an online game's player names pass through Firebase only for that
+game (section 4a).
 
 ## 9. Changes to This Privacy Policy
 
