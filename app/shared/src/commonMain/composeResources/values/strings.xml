@@ -695,9 +695,9 @@
     <string name="setup_start_short">Start</string>
     <string name="setup_join_code">Join with a code</string>
     <!-- The host's lobby: the page's title, what it says, and its button. -->
-    <string name="netplay_lobby_title">Online Game</string>
-    <string name="netplay_host_hint">Ask the other players to open New Game on their phones, choose Join with a code, and enter this code. Each takes an Online seat.</string>
-    <!-- In the lobby before the game has a code. The code itself is shown large under netplay_code_field. -->
+    <string name="netplay_lobby_title">Online</string>
+    <string name="netplay_host_hint">Share the following code with other players so they can join the game.</string>
+    <!-- In the lobby before the game has a code. The code itself is shown large under netplay_host_hint. -->
     <string name="netplay_opening">Getting a code...</string>
     <!-- The lobby's button that sends the code to other apps (a message, an email), and the title of the list of apps. -->
     <string name="netplay_share_code">Share Code</string>
@@ -714,6 +714,8 @@
     <string name="netplay_cpu_seat">%1$s (CPU)</string>
     <!-- Joining: the page's title, and where it has got to. -->
     <string name="netplay_join_title">Join a Game</string>
+    <!-- The join page's words above its field for the host's code. -->
+    <string name="netplay_join_hint">Please enter the code for the game you wish to join.</string>
     <!-- The join page's field for the host's code, and its button. -->
     <string name="netplay_code_field">Game code</string>
     <string name="netplay_join_action">Join</string>
@@ -726,7 +728,7 @@
     <string name="netplay_ended">The host ended the game.</string>
     <!-- Why a game couldn't be joined, or hosted: no game open under the code typed; this phone off the internet; and
          online play's server unreachable or full, though the phone is online. -->
-    <string name="netplay_failed_no_room">No game is open under that code. Check it with the host, then try again.</string>
+    <string name="netplay_failed_no_room">There is no existing game code, please confirm it with the host.</string>
     <string name="netplay_failed_offline">This phone isn't online. Connect to the internet, then try again.</string>
     <string name="netplay_failed_busy">Online play is busy just now. Try again in a few minutes.</string>
     <!-- Why a game couldn't be joined or hosted: Google Play wouldn't vouch for this phone or this copy of the app

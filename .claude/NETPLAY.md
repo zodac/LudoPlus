@@ -154,11 +154,13 @@ from the maintainer; slice 2 needs the Firebase project.
         slice 6's.
 5. **Done** (2026-12-03, renders approved): **hosting and joining on screen** (`ui/netplay/NetplayScreens.kt`).
     - New Game's type chip cycles Player, CPU, Online (from slice 1).
-    - The lobby shows the code large under "Game code", with Share Code (`PlatformServices.shareText`, Android's share
-        sheet: "Join my game of LudoPlus! Open New Game, choose Join with a code, and enter K7QM3X."). TalkBack: one
-        stop, "Game code" and the code's characters one by one (a `VerbatimTtsAnnotation`), a polite live region. A room
+    - The lobby, titled "Online", shows the code large under "Share the following code with other players so they can
+        join the game." (no label of its own since 2026-12-04), with Share Code (`PlatformServices.shareText`, Android's
+        share sheet: "Join my game of LudoPlus! Open New Game, choose Join with a code, and enter K7QM3X."). TalkBack:
+        one stop, the code's characters one by one (a `VerbatimTtsAnnotation`), a polite live region. A room
         that can't be opened says why ("busy", "no internet", or Google Play couldn't check this phone) with Try Again.
-    - "Join with a code": the field (`JoinCode.normalise`d as it's typed) and Join. Each failure said plainly, as a
+    - "Join with a code": "Please enter the code for the game you wish to join.", then the field
+        (`JoinCode.normalise`d as it's typed) and Join. Each failure said plainly, as a
         polite live region: no game under the code (`GuestState.Failed`), full, already started, update the app, no
         internet, online play busy, Google Play couldn't check this phone. A join that's over (failed, refused, lost,
         or ended) brings the field back with its code, to try again (`GameViewModel.clearJoined`).

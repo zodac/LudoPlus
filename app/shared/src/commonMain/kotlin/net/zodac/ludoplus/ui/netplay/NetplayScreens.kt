@@ -66,6 +66,7 @@ import net.zodac.ludoplus.resources.netplay_failed_offline
 import net.zodac.ludoplus.resources.netplay_failed_unverified
 import net.zodac.ludoplus.resources.netplay_host_hint
 import net.zodac.ludoplus.resources.netplay_join_action
+import net.zodac.ludoplus.resources.netplay_join_hint
 import net.zodac.ludoplus.resources.netplay_join_title
 import net.zodac.ludoplus.resources.netplay_joining
 import net.zodac.ludoplus.resources.netplay_lobby_title
@@ -91,7 +92,7 @@ import net.zodac.ludoplus.ui.theme.color
  * The host's lobby, from New Game's Start with an Online seat: a room opened for this phone's game, its join code shown
  * large with Share Code (the platform's share sheet), and the table filling as other phones take its Online seats by
  * that code. Start is enabled once every one is taken; leaving the page closes the lobby. A room that can't be opened
- * says why, with Try Again. TalkBack hears the code as "Game code" and its characters one by one, each seat as one line
+ * says why, with Try Again. TalkBack hears the code as its characters one by one, each seat as one line
  * ("Jo"), and each change (the code arriving, a failure, the table) as it happens (polite live regions).
  */
 @Composable
@@ -163,7 +164,7 @@ fun HostLobbyScreen(viewModel: GameViewModel, onStart: () -> Unit, onBack: () ->
 
 /**
  * Joining a game another phone hosts, from New Game: a field for its code ([JoinCode.normalise]d as it's typed) and
- * Join, enabled once the code is whole; then where joining has got to (seated and waiting for its host to start,
+ * Join, enabled once the code is whole, under words asking for it; then where joining has got to (seated and waiting for its host to start,
  * refused, never linked, or the host gone), until the game starts, when [onPlaying] takes this phone to the board. A
  * join that's over brings the field back, its code kept, to try again. The player joins under [name] in [colour]: New
  * Game's first seat's. Leaving the page leaves the game. TalkBack hears the field by its label ("Game code"), Join as a
@@ -204,6 +205,7 @@ fun JoinScreen(viewModel: GameViewModel, onPlaying: () -> Unit, onBack: () -> Un
         if (now is GuestState.Seated && now.seats.isNotEmpty()) SeatList(now.seats, mine = now.seat)
         val over = now == null || now is GuestState.Failed || now is GuestState.Refused || now == GuestState.Lost || now == GuestState.Ended
         if (!over) return@ScreenScaffold
+        Text(stringResource(Res.string.netplay_join_hint), style = MaterialTheme.typography.bodyLarge)
         OutlinedTextField(
             value = code,
             onValueChange = { code = JoinCode.normalise(it) },
@@ -228,8 +230,8 @@ fun JoinScreen(viewModel: GameViewModel, onPlaying: () -> Unit, onBack: () -> Un
 }
 
 /**
- * A room's join code, large, under its label: one stop for TalkBack, "Game code" and the code's characters one by one
- * (a verbatim TTS annotation, so "B2" isn't "bee two" run together, nor a word), announced as it arrives.
+ * A room's join code, large, under the lobby's words asking for it to be shared: TalkBack hears its characters one by
+ * one (a verbatim TTS annotation, so "B2" isn't "bee two" run together, nor a word), announced as it arrives.
  */
 @Composable
 private fun RoomCode(code: String) {
@@ -237,11 +239,6 @@ private fun RoomCode(code: String) {
         modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            stringResource(Res.string.netplay_code_field),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         Text(
             buildAnnotatedString { withAnnotation(VerbatimTtsAnnotation(code)) { append(code) } },
             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold, letterSpacing = CODE_LETTER_SPACING),

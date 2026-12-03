@@ -102,10 +102,13 @@ class NetplayScreensTest : UiTest() {
         val code = relay.codes.single()
         awaitText(code)
 
-        val node = compose.onNodeWithText("Game code").fetchSemanticsNode()
+        awaitText("Share the following code with other players so they can join the game.")
+        compose.onNodeWithText("Online").assertExists()
+        assertTrue(compose.onAllNodes(hasText("Game code")).fetchSemanticsNodes().isEmpty())
+        val node = compose.onNodeWithText(code).fetchSemanticsNode()
         val texts = node.config.getOrNull(SemanticsProperties.Text).orEmpty()
-        assertEquals(listOf("Game code", code), texts.map { it.text })
-        assertEquals(listOf(VerbatimTtsAnnotation(code)), texts[1].getTtsAnnotations(0, code.length).map { it.item })
+        assertEquals(listOf(code), texts.map { it.text })
+        assertEquals(listOf(VerbatimTtsAnnotation(code)), texts[0].getTtsAnnotations(0, code.length).map { it.item })
 
         compose.onNode(hasText("Share Code") and hasClickAction()).performClick()
         assertEquals(
@@ -146,10 +149,11 @@ class NetplayScreensTest : UiTest() {
     fun `a code with no game behind it - a host away - and no internet, each said - and the code stays, to join again`() = uiTest {
         val relay = InMemoryRelay()
         showJoin(relay.phone("jo"))
+        awaitText("Please enter the code for the game you wish to join.")
         compose.onNode(hasSetTextAction()).performTextInput("abc-234")
         compose.onNode(hasText("Join") and hasClickAction()).performClick()
 
-        awaitText("No game is open under that code. Check it with the host, then try again.")
+        awaitText("There is no existing game code, please confirm it with the host.")
         compose.onNode(hasSetTextAction()).assert(hasText("ABC234"))
         compose.onNode(hasText("Join") and hasClickAction()).assertIsEnabled()
 
@@ -162,7 +166,7 @@ class NetplayScreensTest : UiTest() {
         relay.offline("jo")
         compose.onNode(hasText("Join") and hasClickAction()).performClick()
         awaitText("This phone isn't online. Connect to the internet, then try again.")
-        assertTrue(compose.onAllNodes(hasText("No game is open", substring = true)).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodes(hasText("There is no existing game code", substring = true)).fetchSemanticsNodes().isEmpty())
     }
 
     @Test
