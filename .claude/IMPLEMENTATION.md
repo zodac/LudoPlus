@@ -217,8 +217,8 @@ the play app only (the maintainer, 2026-12-01). The design and slices are in `NE
     claiming.
 - [x] Slice 4 (2026-12-03): the relay transport (`RelayNetplay`): rooms, inboxes, presence, and rejoining as the same
     uid, tested on the Firebase emulator (`.github/scripts/test_relay.sh`); not in the app until slices 5 and 6.
-- [ ] Slice 5: hosting and joining on screen: the "Online player" seat type, the lobby's code and Share, and "Join
-    with a code".
+- [x] Slice 5 (2026-12-03): hosting and joining on screen: the lobby's code (spoken character by character) and Share
+    Code, and every failure said plainly, with the code kept to try again.
 - [ ] Slice 6: mobile networks: time limits (never a hang, at Spark's cap too), the host dropping and coming back,
     and rooms tidied away; then the relay in the play app (`Distribution.netplay`).
 - [ ] Slice 7: privacy policy, data-safety form, `CLAUDE.md`'s aims, `README.md`, and the store description.

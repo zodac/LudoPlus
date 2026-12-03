@@ -50,6 +50,7 @@ import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.model.withHouseRules
 import net.zodac.ludoplus.netplay.GuestState
+import net.zodac.ludoplus.netplay.LinkFailure
 import net.zodac.ludoplus.netplay.LobbySeat
 import net.zodac.ludoplus.netplay.Netplay
 import net.zodac.ludoplus.online.OnlineSyncRequests
@@ -638,6 +639,9 @@ class GameViewModel(
     /** The join code of the room this phone hosts, once it has one; null while it hosts none. */
     val roomCode: StateFlow<String?> = hosting.code
 
+    /** Why the room this phone tried to host couldn't be opened; null while it's opening or open, or none is. */
+    val roomFailure: StateFlow<LinkFailure?> = hosting.failure
+
     /** Where this phone is in a game it joined, or null while it hasn't joined one. */
     val guestState: StateFlow<GuestState?> = joining.guestState
 
@@ -673,6 +677,9 @@ class GameViewModel(
 
     /** Leaves the game joined, telling its host. */
     fun leaveJoined() = joining.leave()
+
+    /** Forgets a join that's over (refused, failed, lost, or ended), so the player can enter a code again. */
+    fun clearJoined() = joining.clear()
 
     /**
      * The host's latest [game], shown here: the first of each game (the host's Play Again starts another) sets up this

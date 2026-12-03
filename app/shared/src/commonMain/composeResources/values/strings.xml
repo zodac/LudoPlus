@@ -697,10 +697,16 @@
     <!-- The host's lobby: the page's title, what it says, and its button. -->
     <string name="netplay_lobby_title">Online Game</string>
     <string name="netplay_host_hint">Ask the other players to open New Game on their phones, choose Join with a code, and enter this code. Each takes an Online seat.</string>
-    <!-- The lobby's join code: %1$s is the code, six letters and digits. -->
-    <string name="netplay_code">Code: %1$s</string>
-    <!-- In the lobby before the game has a code. -->
+    <!-- In the lobby before the game has a code. The code itself is shown large under netplay_code_field. -->
     <string name="netplay_opening">Getting a code...</string>
+    <!-- The lobby's button that sends the code to other apps (a message, an email), and the title of the list of apps. -->
+    <string name="netplay_share_code">Share Code</string>
+    <string name="netplay_share_title">Share the game code</string>
+    <!-- What the lobby's Share Code sends: %1$s is the app's name (app_name), %2$s the code. "New Game" and "Join with a
+         code" are what the app's own page and button say (setup_join_code). -->
+    <string name="netplay_share_text">Join my game of %1$s! Open New Game, choose Join with a code, and enter %2$s.</string>
+    <!-- The lobby's button after the room couldn't be opened (netplay_failed_offline, netplay_failed_busy). -->
+    <string name="netplay_try_again">Try Again</string>
     <string name="netplay_start">Start Game</string>
     <!-- An Online seat no phone has taken yet. -->
     <string name="netplay_open_seat">Waiting for a phone...</string>
@@ -718,6 +724,11 @@
     <string name="netplay_refused_version">That phone has another version of the app. Update both, then try again.</string>
     <string name="netplay_lost">Lost the host's phone.</string>
     <string name="netplay_ended">The host ended the game.</string>
+    <!-- Why a game couldn't be joined, or hosted: no game open under the code typed; this phone off the internet; and
+         online play's server unreachable or full, though the phone is online. -->
+    <string name="netplay_failed_no_room">No game is open under that code. Check it with the host, then try again.</string>
+    <string name="netplay_failed_offline">This phone isn't online. Connect to the internet, then try again.</string>
+    <string name="netplay_failed_busy">Online play is busy just now. Try again in a few minutes.</string>
     <!-- On a guest's board while its link to the host is down in a game: it's joining the game again to get its seat back. -->
     <string name="netplay_reconnecting">Reconnecting to the host...</string>
     <!-- On a guest's board when the host says its turn is nearly up: the CPU makes the roll or move soon unless the player does. -->

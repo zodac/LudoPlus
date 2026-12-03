@@ -21,7 +21,7 @@ interface Netplay {
 
     /**
      * Joins the room under [code] as [name], telling [events] of the link to its host: until [Joining.close]. A room that
-     * isn't there, or can't be reached, is a [LinkEvent.Disconnected] with no [LinkEvent.Connected] before it.
+     * isn't there, or can't be reached, is a [LinkEvent.Disconnected] with no [LinkEvent.Connected] before it, saying why.
      */
     fun join(code: String, name: String, events: (LinkEvent) -> Unit): Joining
 }
@@ -38,13 +38,29 @@ sealed interface LinkEvent {
         override fun hashCode(): Int = 31 * endpoint.hashCode() + bytes.contentHashCode()
     }
 
-    data class Disconnected(override val endpoint: String) : LinkEvent
+    /** The link is gone; or, with a [failure], it was never made. */
+    data class Disconnected(override val endpoint: String, val failure: LinkFailure? = null) : LinkEvent
+}
+
+/** Why a link was never made, or a room never opened. */
+enum class LinkFailure {
+    /** No room open under the code: never one, or closed, or its host offline. */
+    NO_ROOM,
+
+    /** This phone isn't on the internet. */
+    OFFLINE,
+
+    /** The relay can't be reached, or won't take another phone just now, though this phone is online. */
+    BUSY,
 }
 
 /** A phone hosting: its room's [code], once it has one, and its links to its guests until [close]. */
 interface Hosting {
     /** The room's join code: null until the room is open. */
     val code: StateFlow<String?>
+
+    /** Why the room couldn't be opened, once that's known; null while it's opening or open. */
+    val failure: StateFlow<LinkFailure?>
 
     fun send(endpoint: String, bytes: ByteArray)
 
@@ -64,6 +80,8 @@ object NoNetplay : Netplay {
 
     override fun host(name: String, events: (LinkEvent) -> Unit): Hosting = object : Hosting {
         override val code: StateFlow<String?> = MutableStateFlow(null)
+
+        override val failure: StateFlow<LinkFailure?> = MutableStateFlow(null)
 
         override fun send(endpoint: String, bytes: ByteArray) = Unit
 

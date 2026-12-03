@@ -16,6 +16,7 @@ import net.zodac.ludoplus.netplay.GuestAction
 import net.zodac.ludoplus.netplay.HostSession
 import net.zodac.ludoplus.netplay.Hosting
 import net.zodac.ludoplus.netplay.LinkEvent
+import net.zodac.ludoplus.netplay.LinkFailure
 import net.zodac.ludoplus.netplay.LobbySeat
 import net.zodac.ludoplus.netplay.NetCodec
 import net.zodac.ludoplus.netplay.Netplay
@@ -54,6 +55,11 @@ internal class NetHosting(private val table: GameTable) {
     /** The room's join code while this phone hosts, once it has one; null otherwise. */
     val code: StateFlow<String?> = _code.asStateFlow()
 
+    private val _failure = MutableStateFlow<LinkFailure?>(null)
+
+    /** Why the room couldn't be opened, while this phone is trying to host; null otherwise. */
+    val failure: StateFlow<LinkFailure?> = _failure.asStateFlow()
+
     /** Whether this phone is hosting: from [open] until [close]. */
     val isOpen: Boolean get() = session != null
 
@@ -88,6 +94,7 @@ internal class NetHosting(private val table: GameTable) {
             launch { opened.seats.collect { _lobby.value = it } }
             launch { opened.away.collect { _awaySeats.value = it } }
             launch { hosting.code.collect { _code.value = it } }
+            launch { hosting.failure.collect { _failure.value = it } }
             opened.actions.collect(::onGuestAction)
         }
     }
@@ -140,6 +147,7 @@ internal class NetHosting(private val table: GameTable) {
         link = null
         _lobby.value = null
         _code.value = null
+        _failure.value = null
         _awaySeats.value = emptySet()
     }
 

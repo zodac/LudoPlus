@@ -52,7 +52,7 @@ class RelayNetplayTest {
     }
 
     /** A phone on the relay: its own Firebase app, signed in anonymously as it first hosts or joins. */
-    private inner class Phone(random: Random = Random.Default) {
+    private inner class Phone(random: Random = Random.Default, reachable: Boolean = true, online: Boolean = true) {
         val services: RelayServices
         val netplay: RelayNetplay
         val events = mutableListOf<LinkEvent>()
@@ -66,14 +66,15 @@ class RelayNetplayTest {
                 .build()
             val app = FirebaseApp.initializeApp(ApplicationProvider.getApplicationContext<Context>(), options, "phone${count++}")
             apps += app
-            val (authHost, authPort) = checkNotNull(auth).split(":")
+            // Unreachable: sign-in sent to a port nothing listens on.
+            val (authHost, authPort) = if (reachable) checkNotNull(auth).split(":") else listOf("127.0.0.1", "1")
             val (databaseHost, databasePort) = checkNotNull(database).split(":")
             services = RelayServices(
                 FirebaseAuth.getInstance(app).apply { useEmulator(authHost, authPort.toInt()) },
                 FirebaseDatabase.getInstance(app).apply { useEmulator(databaseHost, databasePort.toInt()) },
             )
             services.database.goOffline()
-            netplay = RelayNetplay({ services }, random)
+            netplay = RelayNetplay({ services }, random, online = { online })
         }
 
         /** Its anonymous uid: empty until it first signs in. */
@@ -157,7 +158,24 @@ class RelayNetplayTest {
         assertEquals(emptyList<LinkEvent>(), guest.events)
 
         await("both refused") { guest.events.size == 2 }
-        assertEquals(setOf(LinkEvent.Disconnected("ABC234"), LinkEvent.Disconnected("not a code")), guest.events.toSet())
+        assertEquals(
+            setOf(LinkEvent.Disconnected("ABC234", LinkFailure.NO_ROOM), LinkEvent.Disconnected("not a code", LinkFailure.NO_ROOM)),
+            guest.events.toSet(),
+        )
+    }
+
+    @Test
+    fun `a relay out of reach - a join and a room fail as busy while the phone is online, as no internet while it isn't`() {
+        for ((online, failure) in listOf(true to LinkFailure.BUSY, false to LinkFailure.OFFLINE)) {
+            val phone = Phone(reachable = false, online = online)
+            val hosting = phone.netplay.host("Sam") {}
+            phone.join("ABC234")
+
+            await("both failed") { hosting.failure.value != null && phone.events.isNotEmpty() }
+            assertEquals(failure, hosting.failure.value)
+            assertEquals(null, hosting.code.value)
+            assertEquals(listOf(LinkEvent.Disconnected("ABC234", failure)), phone.events)
+        }
     }
 
     @Test
@@ -171,7 +189,7 @@ class RelayNetplayTest {
         guest.join(code)
 
         await("refused") { guest.events.isNotEmpty() }
-        assertEquals(listOf(LinkEvent.Disconnected(code)), guest.events)
+        assertEquals(listOf(LinkEvent.Disconnected(code, LinkFailure.NO_ROOM)), guest.events)
     }
 
     @Test

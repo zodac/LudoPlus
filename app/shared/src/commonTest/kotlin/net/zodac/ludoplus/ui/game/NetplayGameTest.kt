@@ -35,6 +35,7 @@ import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.netplay.GuestState
 import net.zodac.ludoplus.netplay.InMemoryRelay
+import net.zodac.ludoplus.netplay.LinkFailure
 import net.zodac.ludoplus.netplay.NetMessage
 import net.zodac.ludoplus.netplay.PROTOCOL_VERSION
 import net.zodac.ludoplus.netplay.RefusedReason
@@ -323,11 +324,28 @@ class NetplayGameTest {
     }
 
     @Test
-    fun `a code with no game behind it is lost`() = runTest(dispatcher) {
+    fun `a code with no game behind it fails as no game - and once cleared, another join can be made`() = runTest(dispatcher) {
         val guest = viewModel()
         guest.join(relay.phone("jo"), "ABCDEF", "Jo", null)
         runCurrent()
-        assertEquals(GuestState.Lost, guest.guestState.value)
+        assertEquals(GuestState.Failed(LinkFailure.NO_ROOM), guest.guestState.value)
+
+        guest.clearJoined()
+        assertNull(guest.guestState.value)
+        val host = ScriptedHost(relay)
+        guest.join(relay.phone("jo"), host.code, "Jo", null)
+        runCurrent()
+        assertEquals("jo" to NetMessage.Hello(PROTOCOL_VERSION, "Jo", null), host.received.single())
+    }
+
+    @Test
+    fun `a phone off the internet fails to join as offline`() = runTest(dispatcher) {
+        val guest = viewModel()
+        val host = ScriptedHost(relay)
+        relay.offline("jo")
+        guest.join(relay.phone("jo"), host.code, "Jo", null)
+        runCurrent()
+        assertEquals(GuestState.Failed(LinkFailure.OFFLINE), guest.guestState.value)
     }
 
     @Test

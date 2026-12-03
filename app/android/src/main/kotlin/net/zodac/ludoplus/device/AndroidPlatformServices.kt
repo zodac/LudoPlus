@@ -1,6 +1,7 @@
 package net.zodac.ludoplus.device
 
 import android.content.Context
+import android.content.Intent
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
@@ -80,6 +81,13 @@ class AndroidPlatformServices(context: Context, override val progressFiles: Prog
     override fun showTransientMessage(message: String) {
         transientMessage?.cancel()
         transientMessage = Toast.makeText(appContext, message, Toast.LENGTH_SHORT).also { it.show() }
+    }
+
+    /** Android's share sheet, started from the application (so as a new task), never failing: no app to share to is a no-op. */
+    override fun shareText(text: String, title: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        val chooser = Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { appContext.startActivity(chooser) }
     }
 
     /** Both generated into res/raw by the build - see the "Open-source licenses" section of app/android/build.gradle.kts. */

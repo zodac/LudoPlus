@@ -263,6 +263,24 @@ class NetplaySessionsTest {
     }
 
     @Test
+    fun `a link never made fails for its reason - a failure once linked is a link lost, and nothing after it changes it`() {
+        val joining = GuestSession {}
+        joining.lost(LinkFailure.NO_ROOM)
+        assertEquals(GuestState.Failed(LinkFailure.NO_ROOM), joining.state.value)
+        joining.lost()
+        assertEquals(GuestState.Failed(LinkFailure.NO_ROOM), joining.state.value)
+
+        val seated = GuestSession {}
+        seated.handle(NetMessage.Welcome(1, "t1"))
+        seated.lost(LinkFailure.OFFLINE)
+        assertEquals(GuestState.Lost, seated.state.value)
+
+        val unexplained = GuestSession {}
+        unexplained.lost()
+        assertEquals(GuestState.Lost, unexplained.state.value)
+    }
+
+    @Test
     fun `a guest stops reconnecting when it gives up - and a link lost before the game is lost for good`() {
         val playing = { GuestSession {}.apply { handle(NetMessage.Welcome(1, "t1")); handle(NetMessage.Game(1, SavedGameJson.encode(GAME))); lost() } }
         val givenUp = playing()

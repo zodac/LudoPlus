@@ -236,6 +236,9 @@ sealed interface GuestState {
 
     data class Refused(val reason: RefusedReason) : GuestState
 
+    /** The link to the host was never made: [failure] says why (no game under the code, or no way through to it). */
+    data class Failed(val failure: LinkFailure) : GuestState
+
     /** The host ended the session. */
     data object Ended : GuestState
 
@@ -327,11 +330,13 @@ class GuestSession(private val onRejoinRefused: () -> Unit = {}, private val sen
 
     /**
      * The link to the host is gone, unless the session had already ended: in a game under way, until it's found again
-     * ([GuestState.Reconnecting]); for good otherwise.
+     * ([GuestState.Reconnecting]); for good otherwise. A link never made, while still joining, is [GuestState.Failed] for
+     * its [failure].
      */
-    fun lost() {
+    fun lost(failure: LinkFailure? = null) {
         mutableState.value = when (val now = mutableState.value) {
-            GuestState.Ended, is GuestState.Refused, is GuestState.Reconnecting -> return
+            GuestState.Ended, is GuestState.Refused, is GuestState.Failed, is GuestState.Reconnecting -> return
+            GuestState.Joining -> if (failure != null) GuestState.Failed(failure) else GuestState.Lost
             is GuestState.Playing -> if (now.game.state.isFinished) GuestState.Lost else GuestState.Reconnecting(now.seat, now.game)
             else -> GuestState.Lost
         }

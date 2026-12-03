@@ -133,6 +133,7 @@ Schedule schedule
 ScreenRotation screen_rotation
 SentimentNeutral sentiment_neutral
 SentimentVerySatisfied sentiment_very_satisfied
+Share share
 Shield shield
 SkipPrevious skip_previous
 SmartToy smart_toy

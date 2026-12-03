@@ -26,12 +26,15 @@ import kotlinx.coroutines.flow.StateFlow
  *
  * The database is online only while a room is hosted or joined ([services] gives it offline): the app holds no
  * connection outside an online game. Every callback comes on the main thread, after the call that set it off has
- * returned. Firebase's own failures are logged under [LOG_TAG]; a join that fails is a [LinkEvent.Disconnected] with
- * no [LinkEvent.Connected] before it.
+ * returned. Firebase's own failures are logged under [LOG_TAG]. A join that fails is a [LinkEvent.Disconnected] with no
+ * [LinkEvent.Connected] before it, and a room that can't be opened is [Hosting.failure]: [LinkFailure.NO_ROOM] for no
+ * room to join, otherwise [LinkFailure.OFFLINE] or [LinkFailure.BUSY] as [online] says whether this phone is on the
+ * internet.
  */
 internal class RelayNetplay(
     private val services: () -> RelayServices,
     private val random: Random = Random.Default,
+    private val online: () -> Boolean = { true },
 ) : Netplay {
 
     override val available: Boolean = true
@@ -69,6 +72,9 @@ internal class RelayNetplay(
             }
         }
     }
+
+    /** Why the relay failed a request, when it isn't for want of a room: this phone offline, or the relay busy. */
+    private fun unreachable(): LinkFailure = if (online()) LinkFailure.BUSY else LinkFailure.OFFLINE
 
     /** One session fewer: the database goes offline with the last, once [pending] writes have reached it. */
     private fun release(relay: RelayServices, pending: List<Task<*>> = emptyList()) {
@@ -109,6 +115,7 @@ internal class RelayNetplay(
 
     private inner class RelayHosting(private val name: String, private val events: (LinkEvent) -> Unit) : Hosting {
         override val code = MutableStateFlow<String?>(null)
+        override val failure = MutableStateFlow<LinkFailure?>(null)
 
         private var closed = false
         private var relay: RelayServices? = null
@@ -126,8 +133,14 @@ internal class RelayNetplay(
                 this.uid = uid
                 if (closed) release(relay) else tidyThenClaim(relay)
             },
-            failed = { relay -> release(relay) },
+            failed = { relay -> failed(relay) },
         )
+
+        /** No room: why, once known, and the session over. */
+        private fun failed(relay: RelayServices) {
+            if (!closed) failure.value = unreachable()
+            release(relay)
+        }
 
         /** Takes away the room this host left open last time (an app killed mid-game), then claims a new one. */
         private fun tidyThenClaim(relay: RelayServices) {
@@ -161,7 +174,7 @@ internal class RelayNetplay(
                             error == null && attempt < MAX_CLAIMS -> claim(relay, attempt + 1)
                             else -> {
                                 Log.w(LOG_TAG, "Couldn't claim a room: ${error?.message ?: "every code tried was taken"}")
-                                release(relay)
+                                failed(relay)
                             }
                         }
                     }
@@ -268,7 +281,7 @@ internal class RelayNetplay(
 
         fun start() {
             if (!JoinCode.isValid(code)) {
-                main.post { if (!closed) events(LinkEvent.Disconnected(code)) }
+                main.post { if (!closed) events(LinkEvent.Disconnected(code, LinkFailure.NO_ROOM)) }
                 return
             }
             open(
@@ -276,7 +289,7 @@ internal class RelayNetplay(
                     this.relay = relay
                     if (closed) release(relay) else findRoom(relay, uid)
                 },
-                failed = { relay -> refused(relay) },
+                failed = { relay -> refused(relay, unreachable()) },
             )
         }
 
@@ -290,7 +303,8 @@ internal class RelayNetplay(
                 val hostOnline = online.isSuccessful && online.result.getValue(Boolean::class.java) == true
                 when {
                     closed -> release(relay)
-                    host == null || !hostOnline -> refused(relay)
+                    !meta.isSuccessful || !online.isSuccessful -> refused(relay, unreachable())
+                    host == null || !hostOnline -> refused(relay, LinkFailure.NO_ROOM)
                     else -> {
                         this.host = host
                         emptyInbox(room.child("to/$uid")) { goOnline(relay, room, uid) }
@@ -319,7 +333,7 @@ internal class RelayNetplay(
                         Log.w(LOG_TAG, "Couldn't join $code", task.exception)
                         this.presence = null
                         presence.onDisconnect().cancel()
-                        refused(relay)
+                        refused(relay, unreachable())
                     }
                     else -> linked(relay, room, uid)
                 }
@@ -342,9 +356,9 @@ internal class RelayNetplay(
             }
         }
 
-        /** No room to join, or none this guest may join: told as a disconnect with no connect before it. */
-        private fun refused(relay: RelayServices) {
-            if (!closed) events(LinkEvent.Disconnected(code))
+        /** No room to join, or no way through to it: told as a disconnect with no connect before it, saying why. */
+        private fun refused(relay: RelayServices, failure: LinkFailure) {
+            if (!closed) events(LinkEvent.Disconnected(code, failure))
             release(relay)
         }
 

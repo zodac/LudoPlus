@@ -44,7 +44,9 @@ subject. Commits go under `[Netplay]`.
 - **The transport seam** (`netplay/Netplay.kt`, from slice 1): `host(name)` opens a room and gives a `Hosting`, whose
     `code` is the room's join code once it has one; `join(code, name)` gives a `Joining`. `LinkEvent`s (connected,
     received, disconnected) name the other side by its id: a guest's (the relay's anonymous uid) on the host, the host's on
-    a guest. A code with no room behind it is a disconnect with no connect before it. Callbacks come on the main thread,
+    a guest. A link never made is a disconnect with no connect before it, carrying its `LinkFailure` (`NO_ROOM`,
+    `OFFLINE`, or `BUSY`: the relay out of reach though the phone is online), and a room never opened is the
+    `Hosting`'s `failure` (from slice 5). Callbacks come on the main thread,
     never inside the call that set them off. `NoNetplay` for previews, tests, and the github app, and in the play app
     until slices 5 and 6; `InMemoryRelay` (`commonTest`) for the tests, with the relay's rooms, inboxes, and presence.
 - **The join code** (`JoinCode`): 6 characters from 30 (no 0/O, 1/I/L, or U): about 729 million codes. The join page
@@ -148,13 +150,20 @@ from the maintainer; slice 2 needs the Firebase project.
     - Firebase keeps the anonymous account in its own shared preferences: whether backups and device transfers carry
         it (`backup_rules.xml`, `data_extraction_rules.xml`, and `PlayFlavourTest`, which pins their lists) is
         slice 6's.
-5. **Hosting and joining on screen** (`render` first, then the APK).
-    - New Game's type chip cycles Player, CPU, Online. The lobby shows the code large, with a Share button (the system
-        share sheet, through `PlatformServices`); TalkBack reads the code character by character.
-    - "Join with a code": a 6-character field, upper-cased as it's typed, refusing characters the alphabet leaves
-        out, and Join. Errors said plainly: no such game, game full, already started, update the app, no internet, online
-        play busy.
-    - The accessibility checklist (`UI.md`) for every new element.
+5. **Done** (2026-12-03, renders approved): **hosting and joining on screen** (`ui/netplay/NetplayScreens.kt`).
+    - New Game's type chip cycles Player, CPU, Online (from slice 1).
+    - The lobby shows the code large under "Game code", with Share Code (`PlatformServices.shareText`, Android's share
+        sheet: "Join my game of LudoPlus! Open New Game, choose Join with a code, and enter K7QM3X."). TalkBack: one
+        stop, "Game code" and the code's characters one by one (a `VerbatimTtsAnnotation`), a polite live region. A room
+        that can't be opened says why ("busy" or "no internet") with Try Again.
+    - "Join with a code": the field (`JoinCode.normalise`d as it's typed) and Join. Each failure said plainly, as a
+        polite live region: no game under the code (`GuestState.Failed`), full, already started, update the app, no
+        internet, online play busy. A join that's over (failed, refused, lost, or ended) brings the field back with its
+        code, to try again (`GameViewModel.clearJoined`).
+    - `RelayNetplay` tells offline from busy by Android's validated network (`hasInternet`, the play manifest's
+        `ACCESS_NETWORK_STATE`).
+    - Tests: `NetplayScreensTest` (the spoken code, the share text, both lobby failures, a failed join kept for another
+        try), `NetplayGameTest`, `NetplaySessionsTest`, and `RelayNetplayTest` (an unreachable relay, busy and offline).
 6. **Mobile networks.**
     - Every connect and join has a time limit (10 s): at Spark's cap, or with no internet, it fails with a message,
         never a hang.
@@ -162,8 +171,8 @@ from the maintainer; slice 2 needs the Firebase project.
         `RECONNECT_MILLIS`, the game frozen; the host's link back resumes the room. Only the host's Leave, or the time
         running out, ends it. Protocol version 4 if this needs a message.
     - Rooms tidied away: the host removes its room when the game ends or it leaves, and as it hosts again (slice 4),
-        and on each launch removes the room `hosts/{uid}` names (an app killed mid-game). The rules' one-day limit covers the rest; Spark has no
-        Cloud Functions.
+        and on each launch removes the room `hosts/{uid}` names (an app killed mid-game). The rules' one-day limit
+        covers the rest; Spark has no Cloud Functions.
     - Turn timeouts, the CPU stepping in, Play Again, and rejoining by token, checked over the relay.
     - Backups and device transfers: whether they carry Firebase's anonymous account (slice 4).
     - `Distribution.netplay` gives `RelayNetplay` where `RelayFirebase.available`: online play in the play release.

@@ -87,6 +87,12 @@ internal class NetJoining(
         link = null
     }
 
+    /** Forgets a join that's over (left, refused, failed, or lost), so another can be made: [guestState] back to null. */
+    fun clear() {
+        if (session != null) leave()
+        _guestState.value = null
+    }
+
     /** Links [joined] to the room under [code] as [name], [onConnected] once it's up: its events count only while it's the link of the moment. */
     private fun link(netplay: Netplay, joined: GuestSession, code: String, name: String, onConnected: () -> Unit) {
         var made: Joining? = null
@@ -97,7 +103,7 @@ internal class NetJoining(
                 is LinkEvent.Received -> joined.received(event.bytes)
                 is LinkEvent.Disconnected -> {
                     link = null
-                    joined.lost()
+                    joined.lost(event.failure)
                     // A new link that failed: try again, after a wait.
                     relink?.invoke()
                 }

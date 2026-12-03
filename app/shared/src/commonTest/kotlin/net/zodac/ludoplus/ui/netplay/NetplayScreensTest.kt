@@ -1,0 +1,150 @@
+package net.zodac.ludoplus.ui.netplay
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.VerbatimTtsAnnotation
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import net.zodac.ludoplus.UiTest
+import net.zodac.ludoplus.gameViewModel
+import net.zodac.ludoplus.model.PlayerType
+import net.zodac.ludoplus.netplay.Hosting
+import net.zodac.ludoplus.netplay.InMemoryRelay
+import net.zodac.ludoplus.netplay.Joining
+import net.zodac.ludoplus.netplay.LinkEvent
+import net.zodac.ludoplus.netplay.LinkFailure
+import net.zodac.ludoplus.netplay.LocalNetplay
+import net.zodac.ludoplus.netplay.Netplay
+import net.zodac.ludoplus.platform.LocalPlatformServices
+import net.zodac.ludoplus.platform.PlatformServices
+import net.zodac.ludoplus.ui.common.SilentPlatformServices
+import net.zodac.ludoplus.ui.game.GameViewModel
+import net.zodac.ludoplus.ui.theme.LudoPlusTheme
+
+/** The lobby's code, Share Code, and a room that can't be opened; the join page's failures, and trying again. */
+class NetplayScreensTest : UiTest() {
+
+    /** The platform, noting what it was asked to share. */
+    private class SharingPlatform : PlatformServices by SilentPlatformServices {
+        val shared = mutableListOf<Pair<String, String>>()
+
+        override fun shareText(text: String, title: String) {
+            shared += text to title
+        }
+    }
+
+    /** A relay whose rooms never open, for [failure]: counting each try. */
+    private class FailingNetplay(private val failure: LinkFailure) : Netplay {
+        var hosted = 0
+        override val available = true
+
+        override fun host(name: String, events: (LinkEvent) -> Unit): Hosting {
+            hosted++
+            return object : Hosting {
+                override val code: StateFlow<String?> = MutableStateFlow(null)
+                override val failure: StateFlow<LinkFailure?> = MutableStateFlow(this@FailingNetplay.failure)
+
+                override fun send(endpoint: String, bytes: ByteArray) = Unit
+
+                override fun close() = Unit
+            }
+        }
+
+        override fun join(code: String, name: String, events: (LinkEvent) -> Unit): Joining = error("Not joining")
+    }
+
+    private fun hostViewModel(): GameViewModel = gameViewModel().apply {
+        setupForm.setPlayerCount(2)
+        setupForm.setPlayerType(2, PlayerType.ONLINE)
+    }
+
+    private fun showLobby(netplay: Netplay, platform: PlatformServices = SilentPlatformServices, viewModel: GameViewModel = hostViewModel()) {
+        compose.setContent {
+            CompositionLocalProvider(LocalNetplay provides netplay, LocalPlatformServices provides platform) {
+                LudoPlusTheme { HostLobbyScreen(viewModel, onStart = {}, onBack = {}) }
+            }
+        }
+    }
+
+    private fun showJoin(netplay: Netplay) {
+        compose.setContent {
+            CompositionLocalProvider(LocalNetplay provides netplay, LocalPlatformServices provides SilentPlatformServices) {
+                LudoPlusTheme { JoinScreen(gameViewModel(), onPlaying = {}, onBack = {}) }
+            }
+        }
+    }
+
+    private fun awaitText(text: String) = compose.waitUntil(timeoutMillis = 5_000) {
+        compose.onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test
+    fun `the lobby shows its code large - one stop for TalkBack, its characters spoken one by one - and shares it`() = uiTest {
+        val relay = InMemoryRelay()
+        val platform = SharingPlatform()
+        showLobby(relay.phone("sam"), platform)
+        compose.waitUntil(timeoutMillis = 5_000) { relay.codes.isNotEmpty() }
+        val code = relay.codes.single()
+        awaitText(code)
+
+        val node = compose.onNodeWithText("Game code").fetchSemanticsNode()
+        val texts = node.config.getOrNull(SemanticsProperties.Text).orEmpty()
+        assertEquals(listOf("Game code", code), texts.map { it.text })
+        assertEquals(listOf(VerbatimTtsAnnotation(code)), texts[1].getTtsAnnotations(0, code.length).map { it.item })
+
+        compose.onNode(hasText("Share Code") and hasClickAction()).performClick()
+        assertEquals(
+            listOf("Join my game of LudoPlus! Open New Game, choose Join with a code, and enter $code." to "Share the game code"),
+            platform.shared,
+        )
+    }
+
+    @Test
+    fun `a room that can't be opened for want of the relay says it's busy - and Try Again opens another`() = uiTest {
+        roomFails(LinkFailure.BUSY, "Online play is busy just now. Try again in a few minutes.")
+    }
+
+    @Test
+    fun `a room that can't be opened for want of the internet says so - and Try Again opens another`() = uiTest {
+        roomFails(LinkFailure.OFFLINE, "This phone isn't online. Connect to the internet, then try again.")
+    }
+
+    private fun roomFails(failure: LinkFailure, message: String) {
+        val netplay = FailingNetplay(failure)
+        showLobby(netplay)
+        awaitText(message)
+        assertEquals(0, compose.onAllNodes(hasText("Share Code")).fetchSemanticsNodes().size)
+
+        compose.onNode(hasText("Try Again") and hasClickAction()).performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { netplay.hosted == 2 }
+    }
+
+    @Test
+    fun `a code with no game behind it says so - and the code stays, to join again`() = uiTest {
+        val relay = InMemoryRelay()
+        showJoin(relay.phone("jo"))
+        compose.onNode(hasSetTextAction()).performTextInput("abc-234")
+        compose.onNode(hasText("Join") and hasClickAction()).performClick()
+
+        awaitText("No game is open under that code. Check it with the host, then try again.")
+        compose.onNode(hasSetTextAction()).assert(hasText("ABC234"))
+        compose.onNode(hasText("Join") and hasClickAction()).assertIsEnabled()
+
+        relay.offline("jo")
+        compose.onNode(hasText("Join") and hasClickAction()).performClick()
+        awaitText("This phone isn't online. Connect to the internet, then try again.")
+        assertTrue(compose.onAllNodes(hasText("No game is open", substring = true)).fetchSemanticsNodes().isEmpty())
+    }
+}

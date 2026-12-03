@@ -57,6 +57,9 @@ interface PlatformServices {
     /** A short message that shows for a moment and needs no response - each platform's own (a toast, on Android). */
     fun showTransientMessage(message: String)
 
+    /** Offers [text] to the platform's other apps (Android's share sheet, titled [title]); nothing where there's no way to. */
+    fun shareText(text: String, title: String) {}
+
     /** The build-generated open-source licence reports the Licences dialog lists - see [LicenceReports]. */
     suspend fun loadLicenceReports(): LicenceReports
 

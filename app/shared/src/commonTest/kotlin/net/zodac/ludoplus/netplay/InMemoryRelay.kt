@@ -52,6 +52,8 @@ internal class InMemoryRelay(private val random: Random = Random(0), dispatcher:
             return object : Hosting {
                 override val code: StateFlow<String?> = codeFlow
 
+                override val failure: StateFlow<LinkFailure?> = MutableStateFlow(null)
+
                 override fun send(endpoint: String, bytes: ByteArray) {
                     val guest = room.guests[endpoint] ?: return
                     if (!room.hostOnline) return
@@ -73,7 +75,8 @@ internal class InMemoryRelay(private val random: Random = Random(0), dispatcher:
         override fun join(code: String, name: String, events: (LinkEvent) -> Unit): Joining {
             val room = rooms[code]?.takeIf { it.hostOnline && id !in offline }
             if (room == null) {
-                post { events(LinkEvent.Disconnected(code)) }
+                val failure = if (id in offline) LinkFailure.OFFLINE else LinkFailure.NO_ROOM
+                post { events(LinkEvent.Disconnected(code, failure)) }
                 return object : Joining {
                     override fun send(bytes: ByteArray) = Unit
 

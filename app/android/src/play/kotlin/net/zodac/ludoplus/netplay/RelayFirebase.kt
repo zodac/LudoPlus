@@ -1,6 +1,8 @@
 package net.zodac.ludoplus.netplay
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.annotation.VisibleForTesting
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
@@ -57,6 +59,16 @@ internal object RelayFirebase {
             }
         return RelayServices(FirebaseAuth.getInstance(app), FirebaseDatabase.getInstance(app))
     }
+}
+
+/**
+ * Whether this phone is on the internet, as Android has checked it (a validated network): online play's failures are
+ * "no internet" without, "busy" with.
+ */
+internal fun hasInternet(context: Context): Boolean {
+    val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return true
+    val network = connectivity.getNetworkCapabilities(connectivity.activeNetwork) ?: return false
+    return network.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }
 
 /** The started project's sign-in and database, for the relay. */
