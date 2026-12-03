@@ -29,6 +29,18 @@ class RelayFirebaseTest {
     }
 
     @Test
+    fun `the project number is the app id's - App Check's Play Integrity provider asks for its verdict by it`() {
+        assertEquals("123456789012", RelayFirebase.options(APP_ID, API_KEY, PROJECT_ID, DATABASE_URL)!!.gcmSenderId)
+    }
+
+    @Test
+    fun `an app id without a project number - no project, as App Check could never vouch for it`() {
+        assertNull(RelayFirebase.options("1::android:0123456789abcdef", API_KEY, PROJECT_ID, DATABASE_URL))
+        assertNull(RelayFirebase.options("1:abc:android:0123456789abcdef", API_KEY, PROJECT_ID, DATABASE_URL))
+        assertNull(RelayFirebase.options("not an app id", API_KEY, PROJECT_ID, DATABASE_URL))
+    }
+
+    @Test
     fun `any id missing - no project, so no online play`() {
         assertNull(RelayFirebase.options("", API_KEY, PROJECT_ID, DATABASE_URL))
         assertNull(RelayFirebase.options(APP_ID, " ", PROJECT_ID, DATABASE_URL))

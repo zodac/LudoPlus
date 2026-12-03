@@ -164,6 +164,11 @@ from the maintainer; slice 2 needs the Firebase project.
         code, to try again (`GameViewModel.clearJoined`).
     - `RelayNetplay` tells offline from busy by Android's validated network (`hasInternet`, the play manifest's
         `ACCESS_NETWORK_STATE`).
+    - **The project number** (2026-12-04): 1.4.0 could never host or join. App Check's Play Integrity provider asks
+        for a verdict by `FirebaseOptions.gcmSenderId`, which `RelayFirebase` never set, so it failed on the phone
+        ("Cannot parse null string") and sent a placeholder token that Auth and the database refused. The sender id is
+        now the project number from `FIREBASE_APP_ID` (`1:<number>:android:…`); an app id without one gives no
+        online play (`RelayFirebaseTest`).
     - **Busy is load alone** (2026-12-03, after 1.4.0's testers met "busy" with an idle relay): no answer in time, a
         network error, `UNAVAILABLE`, `DISCONNECTED`, `MAX_RETRIES`, sign-in's network failure or rate limit, or a read
         while the database was never connected. With no internet, any failure is "no internet". Anything else (the
@@ -230,7 +235,9 @@ slice lands.
         account: in step 2, make a new project instead.
     - You must be the project's **Owner** yourself, not through a group: Play Console's link in step 6 requires it.
 
-   Checked (the maintainer, 2026-12-01): billing is disabled, so Firebase goes on the Play Games Cloud project.
+   Checked (the maintainer, 2026-12-01): billing is disabled, so Firebase was to go on the Play Games Cloud project.
+   It ended up on a project of its own (number `535908324860`; Play Games' is `246505904027`, found 2026-12-04), so
+   step 6 links that one too, and its Play Integrity API is enabled in its own Cloud console.
 2. **Create the Firebase project** at the [Firebase console](https://console.firebase.google.com/):
     - On the Cloud project from step 1: Create a new Firebase project, then, at the bottom of the page, **Add Firebase
         to Google Cloud project**, pick it, **Open project**, accept the terms, and **Continue**.
@@ -253,7 +260,10 @@ slice lands.
     - Don't upgrade to "Firebase Authentication with Identity Platform" if offered: it adds a 50,000 monthly-user cap
         on Spark. Its only gain here, deleting anonymous accounts after 30 days, isn't needed: an account holds nothing.
 6. **Link the Cloud project for Play Integrity**: [Play Console](https://play.google.com/console) > LudoPlus > Test and
-    release > **App integrity** > Play Integrity API > **Link Cloud project**: the Firebase project from step 2.
+    release > **App integrity** > Play Integrity API > **Link Cloud project**: the Firebase project from step 2, by
+    its number (Firebase > Project settings > General). Play Console offers only projects your account owns directly:
+    add yourself as **Owner** in Firebase > Project settings > Users and permissions first if it isn't listed. Its
+    **Play Integrity API** must be enabled in the Cloud console with that project selected.
     - On the same page's **App signing** tab, copy the **SHA-256** of the **App signing key certificate**.
 7. **The Realtime Database**: Databases & Storage >
     [Realtime Database](https://console.firebase.google.com/project/_/database) > **Create database**.

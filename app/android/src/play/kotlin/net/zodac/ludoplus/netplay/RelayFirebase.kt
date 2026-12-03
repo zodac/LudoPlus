@@ -35,14 +35,21 @@ internal object RelayFirebase {
     /** Whether this build can play online. */
     val available: Boolean get() = options != null
 
+    /**
+     * The project from its four ids, or null without all of them. Its sender id is the project number, the second field of
+     * [appId] (`1:<project number>:android:<hex>`): App Check's Play Integrity provider asks Play Integrity for a verdict
+     * for that number, and without it every token is a placeholder the relay refuses.
+     */
     @VisibleForTesting
     internal fun options(appId: String, apiKey: String, projectId: String, databaseUrl: String): FirebaseOptions? {
         if (listOf(appId, apiKey, projectId, databaseUrl).any { it.isBlank() }) return null
+        val projectNumber = appId.split(":").getOrNull(1)?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
         return FirebaseOptions.Builder()
             .setApplicationId(appId)
             .setApiKey(apiKey)
             .setProjectId(projectId)
             .setDatabaseUrl(databaseUrl)
+            .setGcmSenderId(projectNumber)
             .build()
     }
 
