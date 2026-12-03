@@ -27,7 +27,10 @@ internal object Distribution {
 
     fun ads(activity: ComponentActivity): Ads = AdMobAds.attach(activity)
 
-    /** None yet: online play's relay comes in Phase 13, slice 4 (.claude/NETPLAY.md). */
+    /**
+     * None yet: the relay (netplay/RelayNetplay) is built, but stays out of the app until hosting and joining are on
+     * screen and every wait has its time limit (Phase 13, slices 5 and 6: .claude/NETPLAY.md).
+     */
     fun netplay(activity: ComponentActivity): Netplay = NoNetplay
 
     /** None: a file's progress could otherwise reach Play Games' achievements and leaderboards. */

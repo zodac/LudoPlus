@@ -46,7 +46,7 @@ subject. Commits go under `[Netplay]`.
     received, disconnected) name the other side by its id: a guest's (the relay's anonymous uid) on the host, the host's on
     a guest. A code with no room behind it is a disconnect with no connect before it. Callbacks come on the main thread,
     never inside the call that set them off. `NoNetplay` for previews, tests, and the github app, and in the play app
-    until slice 4; `InMemoryRelay` (`commonTest`) for the tests, with the relay's rooms, inboxes, and presence.
+    until slices 5 and 6; `InMemoryRelay` (`commonTest`) for the tests, with the relay's rooms, inboxes, and presence.
 - **The join code** (`JoinCode`): 6 characters from 30 (no 0/O, 1/I/L, or U): about 729 million codes. The join page
     upper-cases what's typed and drops what the alphabet leaves out.
 - **The device's own seat** is no longer always seat 1 in an online game: what records and achievements count as "this
@@ -90,7 +90,7 @@ from the maintainer; slice 2 needs the Firebase project.
 ### Slices
 
 1. **Done** (2026-12-01): **a transport-neutral seam, Nearby removed** ("Design"): `Netplay`, `NetHosting`/`NetJoining`,
-    `PlayerType.ONLINE` (id `"NEARBY"` kept), `NoNetplay` in the play app until slice 4, `InMemoryRelay` running
+    `PlayerType.ONLINE` (id `"NEARBY"` kept), `NoNetplay` in the play app until slices 5 and 6, `InMemoryRelay` running
     `NetplaySessionsTest` and `NetplayGameTest`, the join code (`JoinCodeTest`), and "Online player" / "Join with a
     code" in place of Nearby's words. The privacy policy, `README.md`, and the store description still describe Nearby
     until slice 7.
@@ -122,11 +122,32 @@ from the maintainer; slice 2 needs the Firebase project.
     transaction on `rooms/{code}/meta`, which the rules refuse once the code is taken (tested): `RelayNetplay` draws
     another and tries again (slice 4). The test packages are pinned in `firebase/tests/package-lock.json`, outside the
     monthly update for now.
-4. **The relay transport** (`netplay/RelayNetplay.kt`, play flavour): the seam over the database, presence as link
-    events, inboxes read and removed, `goOffline` when the session closes. The anonymous uid survives a restart, so a
-    dropped guest rejoins its room by code and token as it did over Nearby.
-    Firebase keeps that account in its own shared preferences: decide whether backups and device transfers carry it
-    (`backup_rules.xml`, `data_extraction_rules.xml`, and `PlayFlavourTest`, which pins their lists).
+4. **Done** (2026-12-03): **the relay transport** (`netplay/RelayNetplay.kt`, play flavour): the seam over the
+    database, as "The relay's shape" has it.
+    - Hosting: signs in anonymously if it hasn't, takes away the room `hosts/{uid}` names (one left open), claims a code
+        in a transaction (another drawn on a clash, up to `MAX_CLAIMS`, 5), and writes `hosts/{uid}` and `hostOnline`
+        (false by its on-disconnect write). A guest whose `guests/{uid}/online` turns true is `Connected`, its
+        `from/{uid}` read in key order and each message removed as it's read; false, or gone, is `Disconnected`.
+        Closing removes the room and `hosts/{uid}`.
+    - Joining: an invalid code, a room with no `meta`, or a host not online is a `Disconnected(code)` with no
+        `Connected`. Otherwise the guest empties its own `to/{uid}` (what was sent before it last dropped), sets
+        `online` true (false by its on-disconnect write), and is `Connected` to the host's uid. The room removed,
+        `hostOnline` false, or its own connection dropped is `Disconnected(host)`, and that joining is over: the
+        session joins again, as itself (the anonymous uid outlives a restart), to take its seat back by token.
+    - A host whose connection drops tells its session each guest is `Disconnected`, and once back sets `hostOnline`
+        again and links each guest still online. Guests seeing `hostOnline` false have dropped meanwhile.
+    - The database is online from a session's start to its last write after it closes, then offline (`goOffline`);
+        `RelayFirebase.start` leaves it offline.
+    - **Not yet in the app**: `Distribution.netplay` stays `NoNetplay` until slices 5 and 6, so no release offers
+        online play half-built.
+    - Tests: `RelayNetplayTest` (`testPlay`) on the Firebase emulator (the database with the rules, and Auth), each phone
+        a Firebase app of its own: rooms and clashes, messages both ways in order, leaving, the host closing, either
+        side's connection dropping and the guest rejoining as itself, the database offline after, and a lobby through
+        `HostSession` and `GuestSession`. Skipped without the emulator; `.github/scripts/test_relay.sh` runs it, as does
+        the release workflow's Play test leg.
+    - Firebase keeps the anonymous account in its own shared preferences: whether backups and device transfers carry
+        it (`backup_rules.xml`, `data_extraction_rules.xml`, and `PlayFlavourTest`, which pins their lists) is
+        slice 6's.
 5. **Hosting and joining on screen** (`render` first, then the APK).
     - New Game's type chip cycles Player, CPU, Online. The lobby shows the code large, with a Share button (the system
         share sheet, through `PlatformServices`); TalkBack reads the code character by character.
@@ -140,10 +161,12 @@ from the maintainer; slice 2 needs the Firebase project.
     - **The host drops and comes back** (new, closing Nearby's known gap): guests see "Waiting for the host..." for
         `RECONNECT_MILLIS`, the game frozen; the host's link back resumes the room. Only the host's Leave, or the time
         running out, ends it. Protocol version 4 if this needs a message.
-    - Rooms tidied away: the host removes its room when the game ends or it leaves, and on each launch removes the
-        room `hosts/{uid}` names (an app killed mid-game). The rules' one-day limit covers the rest; Spark has no
+    - Rooms tidied away: the host removes its room when the game ends or it leaves, and as it hosts again (slice 4),
+        and on each launch removes the room `hosts/{uid}` names (an app killed mid-game). The rules' one-day limit covers the rest; Spark has no
         Cloud Functions.
     - Turn timeouts, the CPU stepping in, Play Again, and rejoining by token, checked over the relay.
+    - Backups and device transfers: whether they carry Firebase's anonymous account (slice 4).
+    - `Distribution.netplay` gives `RelayNetplay` where `RelayFirebase.available`: online play in the play release.
 7. **Privacy and the listing.** The privacy policy's section 4a rewritten (game data and player names pass through
     Google's servers under an anonymous id, deleted with the room), the data-safety draft (`PUBLISHING.md`),
     `CLAUDE.md`'s aims (the play app's network use), `README.md`, and `assets/full-description.txt`.

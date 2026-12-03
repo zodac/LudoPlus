@@ -208,6 +208,11 @@ jobs:
       - name: Run app unit tests
         run: ./gradlew :app:android:test${{ matrix.flavour }}DebugUnitTest --console=plain
 
+      # The play app's relay transport (RelayNetplayTest) on the Firebase emulator, which the run above skips without it.
+      - name: Test the relay on the Firebase emulator
+        if: matrix.flavour == 'Play'
+        run: .github/scripts/test_relay.sh
+
   # app:shared's tests as Android runs them (commonTest and androidHostTest, under Robolectric for the UI) - see the
   # testDebugUnitTest task in app/shared/build.gradle.kts.
   shared-tests:

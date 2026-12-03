@@ -78,6 +78,10 @@ The tiers, and why a test isn't in the one above it, are in `.claude/MULTIPLATFO
 - **`app/android/src/test`**: the app itself - `MainActivity`, `device/`, the manifest, Room on Android's SQLite, the
     store-asset generators. What only one app has goes in `src/testPlay` (Play Games, Sidekick, the Play Console sheets)
     or `src/testGithub` (progress files on Android).
+- **`RelayNetplayTest`** (`src/testPlay`) needs the Firebase emulator, and is skipped without it, so the gate never runs
+    it: `.github/scripts/test_relay.sh` does (node, npm, and the internet the first time). Run it after any change to
+    `netplay/RelayNetplay.kt` or `firebase/database.rules.json`; the rules' own tests are
+    `.github/scripts/test_database_rules.sh`.
 
 ## Traps
 
