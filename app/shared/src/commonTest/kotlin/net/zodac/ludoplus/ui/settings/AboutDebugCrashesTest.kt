@@ -65,7 +65,7 @@ class AboutDebugCrashesTest : UiTest() {
     private fun tapAuthorName(times: Int) {
         val body = compose.onNodeWithText("LudoPlus is created by zodac.").performScrollTo()
         val layouts = mutableListOf<TextLayoutResult>()
-        body.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        val _ = body.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
         val name = layouts.single().getBoundingBox("LudoPlus is created by z".length)
         // The text is drawn below its 4dp top padding, which the node's bounds include.
         val top = with(compose.density) { 4.dp.toPx() }

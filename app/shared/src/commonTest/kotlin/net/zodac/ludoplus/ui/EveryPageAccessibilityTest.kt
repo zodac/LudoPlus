@@ -124,7 +124,7 @@ class EveryPageAccessibilityTest : UiTest() {
                 // The menu's is the logo's wordmark: a picture, the same size at any font.
                 if (title == "LudoPlus") continue
                 val layouts = mutableListOf<TextLayoutResult>()
-                heading.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+                val _ = heading.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
                 layouts.forEach { assertEquals(false, it.hasVisualOverflow, "$title at $scale: cut off") }
             }
         }

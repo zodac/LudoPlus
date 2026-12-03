@@ -118,7 +118,7 @@ class StarBoardLayoutTest {
             for (pawns in 2..4) {
                 val spots = (0..<pawns).map { layout.yardSpotOf(seat, it, pawns) }
                 val step = spots[1] - spots[0]
-                spots.zipWithNext { a, b -> assertTrue((b - a - step).getDistance() < 0.001f, "seat $seat: $spots") }
+                spots.zipWithNext().forEach { (a, b) -> assertTrue((b - a - step).getDistance() < 0.001f, "seat $seat: $spots") }
                 assertTrue(((spots.first() + spots.last()) / 2f - middle).getDistance() < 0.001f, "seat $seat: $spots")
                 spots.forEach { assertEquals(0f, out(it), 0.001f, "seat $seat") }
             }
@@ -170,7 +170,7 @@ class StarBoardLayoutTest {
                     val radius = (arc.first() - middle).getDistance()
                     arc.forEach { assertEquals(radius, (it - middle).getDistance(), 0.001f, about) }
                     // No step of it strays from the circle by as much as a pixel of a big board's square.
-                    arc.zipWithNext { a, b -> assertTrue(radius - ((a + b) / 2f - middle).getDistance() < 0.005f, about) }
+                    arc.zipWithNext().forEach { (a, b) -> assertTrue(radius - ((a + b) / 2f - middle).getDistance() < 0.005f, about) }
                 }
                 // The arc runs between the arms' ends, through the rim.
                 val arc = strokes(yard).single { it.size > 2 }

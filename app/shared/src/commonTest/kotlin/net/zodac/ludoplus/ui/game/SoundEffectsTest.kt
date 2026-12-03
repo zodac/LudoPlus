@@ -26,14 +26,14 @@ private class CountingPlatform : PlatformServices by SilentPlatformServices {
     val released = AtomicInt(0)
 
     override fun createSoundPlayer(): SoundPlayer {
-        playersBuilt.incrementAndFetch()
+        val _ = playersBuilt.incrementAndFetch()
         return object : SoundPlayer {
             override fun play(effect: SoundEffect, volume: Float) {
                 played += effect
             }
 
             override fun release() {
-                released.incrementAndFetch()
+                val _ = released.incrementAndFetch()
             }
         }
     }

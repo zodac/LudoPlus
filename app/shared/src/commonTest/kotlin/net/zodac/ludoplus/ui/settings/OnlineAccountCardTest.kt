@@ -174,7 +174,7 @@ class OnlineAccountCardTest : UiTest() {
         }
         val line = "Couldn't sign in: signIn failed: status 10 (DEVELOPER_ERROR)"
         val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText(line, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        compose.onNodeWithText(line, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(layouts) }
         assertEquals(red, layouts.single().layoutInput.style.color)
         assertEquals(
             listOf("Test Games, Not signed in, couldn't sign in: signIn failed: status 10 (DEVELOPER_ERROR)"),
@@ -240,7 +240,7 @@ class OnlineAccountCardTest : UiTest() {
         compose.onNodeWithText("Signed in as", substring = true, useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("Test Games", useUnmergedTree = true).assertDoesNotExist()
         val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText(longName, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        compose.onNodeWithText(longName, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(layouts) }
         val style = layouts.single().layoutInput.style
         assertEquals(16.sp, style.fontSize)
         assertEquals(gold, style.color)

@@ -30,6 +30,9 @@
 # Needs jq to read the payload (the sandbox's setup step warns if it's missing). Without it, a file
 # edit whose payload mentions the file still asks, and shell commands go unchecked.
 set -euo pipefail
+# inherit_errexit: a command substitution keeps `set -e`, so a function called in one, as in
+# `x="$(f)"`, stops at its first failing command instead of carrying on (ShellCheck SC2311).
+shopt -s inherit_errexit
 
 payload="$(cat)"
 target="RELEASE_NOTES.md"

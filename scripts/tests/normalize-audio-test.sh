@@ -4,6 +4,9 @@
 # Each command substitution is a check's subject: a command that fails gives the wrong output, which fails the check.
 # shellcheck disable=SC2312
 set -euo pipefail
+# inherit_errexit: a command substitution keeps `set -e`, so a function called in one, as in
+# `x="$(f)"`, stops at its first failing command instead of carrying on (ShellCheck SC2311).
+shopt -s inherit_errexit
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 script="${root}/scripts/normalize-audio.sh"

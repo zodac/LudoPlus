@@ -33,6 +33,9 @@
 # through command substitutions whose failure is an empty answer - "not up yet", or a blank in a progress line.
 # shellcheck disable=SC2310,SC2312
 set -euo pipefail
+# inherit_errexit: a command substitution keeps `set -e`, so a function called in one, as in
+# `x="$(f)"`, stops at its first failing command instead of carrying on (ShellCheck SC2311).
+shopt -s inherit_errexit
 
 api=$(grep -oP '^ARG EMULATOR_API=\K[0-9.]+' ai-sandbox-configuration/Dockerfile | head -1 || true)
 if [[ -z "${api}" ]]; then
@@ -68,7 +71,7 @@ is_up() { [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" 
 framework_up() {
     local service session out
     for service in package activity; do
-        if ! adb shell service check "${service}" 2>/dev/null | grep -q ': found'; then
+        if ! grep -q ': found' < <(adb shell service check "${service}" 2>/dev/null); then
             not_up_because="the ${service} service is missing"
             return 1
         fi
@@ -206,14 +209,14 @@ set_target() {
 # (see set_target); its -verbose log, in the report artifact, records what it decided and why. Forcing it
 # on with `-feature Vulkan` is not enough: without GLDirectMem, apps then crash allocating Vulkan memory.
 check_vulkan() {
-    if ! adb shell cmd gpu vkjson 2>/dev/null | grep -q '"deviceName"'; then
+    if ! grep -q '"deviceName"' < <(adb shell cmd gpu vkjson 2>/dev/null); then
         echo "The device has no Vulkan GPU, which every app's UI is drawn through here; the emulator said:" >&2
         grep -iE "Vulkan" "${log}" | grep -viE "androidboot|initHostFeatureAndParseDefault|gfxstreamFeature" \
             | head -n 20 >&2 || true
         save_logcat
         exit 1
     fi
-    echo "Vulkan: $(adb shell cmd gpu vkjson 2>/dev/null | grep -m1 '"deviceName"' | tr -d '\r\t' | sed 's/.*: *//')"
+    echo "Vulkan: $(grep -m1 '"deviceName"' < <(adb shell cmd gpu vkjson 2>/dev/null) | tr -d '\r\t' | sed 's/.*: *//')"
 }
 
 # Waits up to five minutes for the framework (see framework_up), which can trail sys.boot_completed by
@@ -254,7 +257,7 @@ ready() {
 stop() {
     adb emu kill >/dev/null 2>&1 || true
     local waited=0
-    while adb devices 2>/dev/null | grep -q '^emulator-' && (( waited < 30 )); do
+    while grep -q '^emulator-' < <(adb devices 2>/dev/null) && (( waited < 30 )); do
         sleep 1
         waited=$((waited + 1))
     done

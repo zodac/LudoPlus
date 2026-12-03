@@ -18,6 +18,9 @@
 # A date read from the live page or git may come back empty, which falls through to the next source.
 # shellcheck disable=SC2310,SC2312
 set -euo pipefail
+# inherit_errexit: a command substitution keeps `set -e`, so a function called in one, as in
+# `x="$(f)"`, stops at its first failing command instead of carrying on (ShellCheck SC2311).
+shopt -s inherit_errexit
 
 policy="${1:?usage: $0 <policy file> <before sha, or empty> <live page URL>}"
 before="${2:-}"

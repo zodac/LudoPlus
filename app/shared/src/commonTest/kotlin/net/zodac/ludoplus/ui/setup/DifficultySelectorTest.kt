@@ -34,7 +34,7 @@ class DifficultySelectorTest : UiTest() {
         compose.onNodeWithText("Medium").assertExists()
         compose.onNodeWithText("Hard").assertExists()
         val results = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText("Medium").fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(results)
+        val _ = compose.onNodeWithText("Medium").fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(results)
         assertEquals(14f, results.first().layoutInput.style.fontSize.value, 0.01f)
 
         show(width = 40)

@@ -87,7 +87,7 @@ class AndroidPlatformServices(context: Context, override val progressFiles: Prog
     override fun shareText(text: String, title: String) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         val chooser = Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { appContext.startActivity(chooser) }
+        val _ = runCatching { appContext.startActivity(chooser) }
     }
 
     /** Both generated into res/raw by the build - see the "Open-source licenses" section of app/android/build.gradle.kts. */

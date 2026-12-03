@@ -107,7 +107,7 @@ class StylesBannerTest : UiTest() {
 
         // Its Die opened: the request goes with it, its style put in view.
         compose.onNode(hasContentDescription("Die") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-            .let { it.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action?.invoke() }
+            .let { val _ = it.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action?.invoke() }
         assertEquals(listOf(StyleCategory.DICE), opened)
         showCategory(StyleCategory.DICE)
         assertInViewAtOnce(getString(lastDice.name))

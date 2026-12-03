@@ -99,7 +99,7 @@ class LicensesDialogTest {
 
     private fun findDocument(): TextView? {
         var found: TextView? = null
-        runCatching {
+        val _ = runCatching {
             onView(withText(containsString("Apache License 2.0"))).inRoot(isDialog()).check { view, _ -> found = view as? TextView }
         }
         return found
@@ -315,7 +315,7 @@ class LicensesDialogTest {
         val title = hasText("Apache License 2.0")
         compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodes(title, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         val layouts = mutableListOf<TextLayoutResult>()
-        compose.onAllNodes(title, useUnmergedTree = true)[0].fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        val _ = compose.onAllNodes(title, useUnmergedTree = true)[0].fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
         assertEquals(ResolvedTextDirection.Ltr, layouts.single().getParagraphDirection(0))
         assertEquals(0f, layouts.single().getLineLeft(0), 0.5f)
     }

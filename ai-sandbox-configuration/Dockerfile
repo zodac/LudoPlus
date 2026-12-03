@@ -126,7 +126,7 @@ RUN --mount=type=cache,id=fetch-apt-cache,target=/var/cache/apt,sharing=locked -
 #
 # cmdline-tools is pinned to the build Google's own repository manifest
 # (https://dl.google.com/android/repository/repository2-3.xml) currently serves as
-# `cmdline-tools;latest` (tool revision 23.0), sha1-verified against that same
+# `cmdline-tools;latest` (tool revision 24.0), sha1-verified against that same
 # manifest. Its installer, `android`, is a native binary that needs no JDK. A bump
 # here rebuilds the three stages below, which are built on it.
 FROM fetch AS android-cli
@@ -134,8 +134,8 @@ FROM fetch AS android-cli
 # hadolint ignore=DL4006
 RUN set -eux; \
     curl -fsSL -o /tmp/cmdline-tools.zip \
-        "https://dl.google.com/android/repository/commandlinetools-linux-16111833_latest.zip"; \
-    echo "e025545c62a8e64c7559119566a569fb1dec5f60  /tmp/cmdline-tools.zip" | sha1sum -c -; \
+        "https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip"; \
+    echo "004febf4fc1c08a429c3a8bb9811ce5b48c69652  /tmp/cmdline-tools.zip" | sha1sum -c -; \
     mkdir -p /opt/android-sdk/cmdline-tools; \
     unzip -q /tmp/cmdline-tools.zip -d /opt/android-sdk/cmdline-tools; \
     mv /opt/android-sdk/cmdline-tools/cmdline-tools /opt/android-sdk/cmdline-tools/latest; \
@@ -256,7 +256,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN --mount=type=cache,id=playwright-apt-cache,target=/var/cache/apt,sharing=locked --mount=type=cache,id=playwright-npm,target=/root/.npm,sharing=locked \
     apt-get update \
     && apt-mark showmanual | sort > /tmp/before \
-    && npx --yes playwright@1.65.1 install-deps chromium \
+    && npx --yes playwright@1.65.2 install-deps chromium \
     && apt-mark showmanual | sort | comm -13 /tmp/before - > /playwright-packages.txt \
     && test -s /playwright-packages.txt
 

@@ -107,7 +107,7 @@ class CrashActivity : ComponentActivity() {
          * Their ContentProvider sets it, and a provider only starts in the app's own process, never this page's.
          */
         internal fun provideComposeResourcesContext(context: Context) {
-            runCatching {
+            val _ = runCatching {
                 val field = Class.forName(RESOURCES_CONTEXT_CLASS).getDeclaredField(RESOURCES_CONTEXT_FIELD).apply { isAccessible = true }
                 if (field.get(null) == null) field.set(null, context)
             }

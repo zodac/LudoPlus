@@ -68,7 +68,9 @@ internal object CrashHandler {
             if (!tried) {
                 tried = true
                 val gameRemoved = ResumeAttempt.active
-                if (gameRemoved) runCatching { SavedGameDiscardFile(appContext).request() }
+                if (gameRemoved) {
+                    val _ = runCatching { SavedGameDiscardFile(appContext).request() }
+                }
                 // Whatever goes wrong opening the page (out of memory, for one), the error still goes somewhere.
                 opened = runCatching {
                     onScreen() && run { appContext.startActivity(CrashActivity.intent(appContext, CrashReport.of(appContext, thread, error), gameRemoved = gameRemoved)); true }

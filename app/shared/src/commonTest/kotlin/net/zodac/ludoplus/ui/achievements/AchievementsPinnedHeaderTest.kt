@@ -53,7 +53,7 @@ class AchievementsPinnedHeaderTest : UiTest() {
     }
 
     private fun ComposeUiTest.scrollOneStep() {
-        onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, SCROLL_STEP_PX) }
+        onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, SCROLL_STEP_PX) }
         mainClock.advanceTimeBy(100)
     }
 

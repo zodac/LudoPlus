@@ -129,6 +129,9 @@
 # found", which is what SC2312 (the masked return value) flags.
 # shellcheck disable=SC2310,SC2312
 set -euo pipefail
+# inherit_errexit: a command substitution keeps `set -e`, so a function called in one, as in
+# `x="$(f)"`, stops at its first failing command instead of carrying on (ShellCheck SC2311).
+shopt -s inherit_errexit
 
 SANDBOX_DOCKERFILE="./ai-sandbox-configuration/Dockerfile"
 SANDBOX_EMULATOR_SCRIPT="./ai-sandbox-configuration/bin/emulator.sh"

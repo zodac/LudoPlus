@@ -57,7 +57,7 @@ class AchievementsLastRowTest : UiTest() {
         onNode(hasText("All") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).performClick()
         mainClock.advanceTimeBy(1000)
         repeat(SCROLLS_TO_THE_END) {
-            onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, PAST_THE_END_PX) }
+            onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, PAST_THE_END_PX) }
             mainClock.advanceTimeBy(1000)
         }
     }

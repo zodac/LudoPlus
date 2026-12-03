@@ -14,6 +14,9 @@
 # `wants` is a predicate, only ever a condition.
 # shellcheck disable=SC2310
 set -euo pipefail
+# inherit_errexit: a command substitution keeps `set -e`, so a function called in one, as in
+# `x="$(f)"`, stops at its first failing command instead of carrying on (ShellCheck SC2311).
+shopt -s inherit_errexit
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
@@ -49,9 +52,10 @@ if ! git check-ignore -q assets/probe.png; then
 fi
 # The listing's hand-written full description is the one tracked file there.
 TRACKED_IN_ASSETS="assets/full-description.txt"
-if git ls-files assets | grep -qvxF "${TRACKED_IN_ASSETS}"; then
+TRACKED_EXTRA="$(git ls-files assets | grep -vxF "${TRACKED_IN_ASSETS}" || true)"
+if [[ -n "${TRACKED_EXTRA}" ]]; then
     echo "Generated files under assets/ are tracked by git - remove them from the index (git rm --cached) first:" >&2
-    git ls-files assets | grep -vxF "${TRACKED_IN_ASSETS}" >&2
+    echo "${TRACKED_EXTRA}" >&2
     exit 1
 fi
 
