@@ -5,7 +5,9 @@ description: Make a git commit in this repo - the required "[Category] Short des
 
 # Committing
 
-1. Check `git config user.name`/`user.email` match the maintainer's identity before the first commit of a session.
+1. Before the first commit of a session, check `git config user.name`/`user.email` match the author of the maintainer's
+   recent commits (`git log -10 --format='%an <%ae>' | sort | uniq -c`). The maintainer's git email differs from their
+   Claude account's, so never compare against the account's email. Ask only if they don't match.
 2. Stage only what the task changed. Never stage `RELEASE_NOTES.md` unless the maintainer agreed to its change in
    this conversation. Never commit scratch tests, debug colours (`grep` for `Color.Green`/`Magenta` after art work), or
    anything under `assets/` (except `assets/full-description.txt`).
