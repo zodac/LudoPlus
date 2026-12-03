@@ -672,6 +672,11 @@ jobs:
             echo "::error::The FIREBASE_APP_ID, FIREBASE_API_KEY, FIREBASE_PROJECT_ID and FIREBASE_DATABASE_URL repository variables must be set from the play app's google-services.json - see .claude/NETPLAY.md, \"The maintainer's steps\""
             exit 1
           fi
+          # The project's default database is named after it: a URL from another project would fail only on a phone.
+          if [[ "$FIREBASE_DATABASE_URL" != "https://${FIREBASE_PROJECT_ID}-default-rtdb."* ]]; then
+            echo "::error::FIREBASE_DATABASE_URL isn't FIREBASE_PROJECT_ID's default database (https://${FIREBASE_PROJECT_ID}-default-rtdb...) - both must come from the same google-services.json"
+            exit 1
+          fi
 
       # Through env, never ${{ }} in the script: the secret is then never part of the script's text.
       - name: Decode release keystore
