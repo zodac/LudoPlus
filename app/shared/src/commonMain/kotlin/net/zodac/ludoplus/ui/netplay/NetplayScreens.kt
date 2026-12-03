@@ -60,6 +60,7 @@ import net.zodac.ludoplus.resources.netplay_code_field
 import net.zodac.ludoplus.resources.netplay_cpu_seat
 import net.zodac.ludoplus.resources.netplay_ended
 import net.zodac.ludoplus.resources.netplay_failed_busy
+import net.zodac.ludoplus.resources.netplay_failed_host_away
 import net.zodac.ludoplus.resources.netplay_failed_no_room
 import net.zodac.ludoplus.resources.netplay_failed_offline
 import net.zodac.ludoplus.resources.netplay_host_hint
@@ -253,6 +254,7 @@ private fun RoomCode(code: String) {
 private fun FailureText(failure: LinkFailure) {
     val message = when (failure) {
         LinkFailure.NO_ROOM -> stringResource(Res.string.netplay_failed_no_room)
+        LinkFailure.HOST_AWAY -> stringResource(Res.string.netplay_failed_host_away)
         LinkFailure.OFFLINE -> stringResource(Res.string.netplay_failed_offline)
         LinkFailure.BUSY -> stringResource(Res.string.netplay_failed_busy)
     }

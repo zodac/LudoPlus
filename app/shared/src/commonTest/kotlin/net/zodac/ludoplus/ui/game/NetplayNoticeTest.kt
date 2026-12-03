@@ -91,6 +91,30 @@ class NetplayNoticeTest : UiTest() {
         compose.onNodeWithText("dropped out", substring = true).assertDoesNotExist()
     }
 
+    @Test
+    fun `the host that loses its connection hears the others are waiting for it - until it's back`() = uiTest(TestScreen(411, 891)) {
+        val host = viewModel()
+        compose.waitForIdle()
+        host.setupForm.setPlayerCount(2)
+        host.setupForm.setPlayerType(2, PlayerType.ONLINE)
+        host.openLobby(relay.phone("sam"), "Sam") { "Player $it" }
+        val jo = ScriptedGuest(relay, "jo", checkNotNull(host.roomCode.value))
+        compose.waitForIdle()
+        jo.send(NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
+        compose.waitForIdle()
+        check(host.startHostedGame { "Player $it" })
+        show(host)
+
+        relay.offline("sam")
+        compose.waitForIdle()
+        compose.onNodeWithText("You've lost your connection: the others are waiting for you to come back.").assertExists()
+        compose.onNodeWithText("dropped out", substring = true).assertDoesNotExist()
+
+        relay.online("sam")
+        compose.waitForIdle()
+        compose.onNodeWithText("lost your connection", substring = true).assertDoesNotExist()
+    }
+
     /** A guest's phone, Jo's, joined to [host]'s room by its code, and seated at seat 2. */
     private fun guest(host: ScriptedHost): GameViewModel {
         val guest = viewModel()

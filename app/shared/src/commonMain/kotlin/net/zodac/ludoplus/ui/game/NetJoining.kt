@@ -13,6 +13,7 @@ import net.zodac.ludoplus.netplay.GuestSession
 import net.zodac.ludoplus.netplay.GuestState
 import net.zodac.ludoplus.netplay.Joining
 import net.zodac.ludoplus.netplay.LinkEvent
+import net.zodac.ludoplus.netplay.LinkFailure
 import net.zodac.ludoplus.netplay.NetCodec
 import net.zodac.ludoplus.netplay.Netplay
 
@@ -104,8 +105,9 @@ internal class NetJoining(
                 is LinkEvent.Disconnected -> {
                     link = null
                     joined.lost(event.failure)
-                    // A new link that failed: try again, after a wait.
-                    relink?.invoke()
+                    // A room gone is a game over: no host to wait for. Otherwise a new link that failed is tried again,
+                    // after a wait (the host may be away for a moment, or this phone).
+                    if (event.failure == LinkFailure.NO_ROOM) joined.giveUp() else relink?.invoke()
                 }
             }
         }

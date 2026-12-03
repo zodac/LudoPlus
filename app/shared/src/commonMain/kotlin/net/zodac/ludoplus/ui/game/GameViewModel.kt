@@ -642,6 +642,9 @@ class GameViewModel(
     /** Why the room this phone tried to host couldn't be opened; null while it's opening or open, or none is. */
     val roomFailure: StateFlow<LinkFailure?> = hosting.failure
 
+    /** Whether this phone, hosting an online game, has lost its own connection: its guests wait for it to come back. */
+    val hostOffline: StateFlow<Boolean> = hosting.offline
+
     /** Where this phone is in a game it joined, or null while it hasn't joined one. */
     val guestState: StateFlow<GuestState?> = joining.guestState
 

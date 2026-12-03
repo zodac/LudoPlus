@@ -3,6 +3,7 @@ package net.zodac.ludoplus.netplay
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import androidx.core.content.edit
 import androidx.annotation.VisibleForTesting
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
@@ -73,3 +74,20 @@ internal fun hasInternet(context: Context): Boolean {
 
 /** The started project's sign-in and database, for the relay. */
 internal class RelayServices(val auth: FirebaseAuth, val database: FirebaseDatabase)
+
+/**
+ * Where [RelayNetplay] keeps the code of the room this phone has open: this device's own preferences
+ * ([PREFERENCES_FILE]), which backups and transfers leave out, as a room is this device's alone.
+ */
+internal class PreferencesOpenRoom(context: Context) : RelayNetplay.OpenRoom {
+    private val preferences = context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE)
+
+    override var code: String?
+        get() = preferences.getString(OPEN_ROOM, null)
+        set(value) = preferences.edit { if (value == null) remove(OPEN_ROOM) else putString(OPEN_ROOM, value) }
+
+    companion object {
+        const val PREFERENCES_FILE = "netplay"
+        private const val OPEN_ROOM = "open_room"
+    }
+}

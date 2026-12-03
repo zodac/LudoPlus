@@ -9,6 +9,7 @@ import net.zodac.ludoplus.ads.AdMobAds
 import net.zodac.ludoplus.data.PreferencesFile
 import net.zodac.ludoplus.data.game.SAVED_GAME_LOG_FILE_NAME
 import net.zodac.ludoplus.data.records.AppDatabase
+import net.zodac.ludoplus.netplay.PreferencesOpenRoom
 import net.zodac.ludoplus.online.PlayGamesServices
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -62,13 +63,13 @@ class PlayFlavourTest {
     }
 
     @Test
-    fun `backups and device transfers carry everything but Play Games' sign-in at launch - from Android 12`() {
+    fun `backups and device transfers carry everything but Play Games' sign-in at launch and the online room open - from Android 12`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertEquals(R.xml.data_extraction_rules, applicationManifestResource(context, "dataExtractionRules"))
 
-        val playGames = "sharedpref:${PlayGamesServices.PREFERENCES_FILE}.xml"
+        val ownOnly = listOf("sharedpref:${PlayGamesServices.PREFERENCES_FILE}.xml", "sharedpref:${PreferencesOpenRoom.PREFERENCES_FILE}.xml")
         assertEquals(
-            listOf("cloud-backup/exclude $playGames", "device-transfer/exclude $playGames"),
+            ownOnly.map { "cloud-backup/exclude $it" } + ownOnly.map { "device-transfer/exclude $it" },
             rules(context, R.xml.data_extraction_rules),
         )
     }
@@ -84,7 +85,8 @@ class PlayFlavourTest {
         val gameLog = listOf("", ".tmp").map { "file:datastore/$SAVED_GAME_LOG_FILE_NAME$it" }
         val files = preferences.flatMap { if (it.endsWith(PreferencesFile.IN_PROGRESS_GAME.fileName)) listOf(it) + gameLog else listOf(it) }
         assertEquals(
-            (listOf("sharedpref:${PlayGamesServices.PREFERENCES_FILE}.xml") + database + files).map { "full-backup-content/exclude $it" },
+            (listOf("sharedpref:${PlayGamesServices.PREFERENCES_FILE}.xml", "sharedpref:${PreferencesOpenRoom.PREFERENCES_FILE}.xml") + database + files)
+                .map { "full-backup-content/exclude $it" },
             rules(context, R.xml.backup_rules),
         )
     }

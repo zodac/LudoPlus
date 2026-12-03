@@ -2,14 +2,18 @@ package net.zodac.ludoplus.netplay
 
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import net.zodac.ludoplus.BuildConfig
+import net.zodac.ludoplus.Distribution
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 
 /** Which builds have online play's Firebase project, and that Firebase never starts by itself. */
 @RunWith(AndroidJUnit4::class)
@@ -37,6 +41,22 @@ class RelayFirebaseTest {
         if (!BuildConfig.DEBUG) return
         assertFalse(RelayFirebase.available)
         assertNull(RelayFirebase.start(ApplicationProvider.getApplicationContext()))
+    }
+
+    @Test
+    fun `a debug build offers no online play - the app's netplay is none`() {
+        if (!BuildConfig.DEBUG) return
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).create().get()
+        assertSame(NoNetplay, Distribution.netplay(activity))
+    }
+
+    @Test
+    fun `the open room's code is kept on the device - until it's forgotten`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        PreferencesOpenRoom(context).code = "ABC234"
+        assertEquals("ABC234", PreferencesOpenRoom(context).code)
+        PreferencesOpenRoom(context).code = null
+        assertNull(PreferencesOpenRoom(context).code)
     }
 
     @Test

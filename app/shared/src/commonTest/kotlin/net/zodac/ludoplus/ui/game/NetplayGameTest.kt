@@ -34,6 +34,7 @@ import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.netplay.GuestState
+import net.zodac.ludoplus.netplay.HOST_RETURN_GRACE_MILLIS
 import net.zodac.ludoplus.netplay.InMemoryRelay
 import net.zodac.ludoplus.netplay.LinkFailure
 import net.zodac.ludoplus.netplay.NetMessage
@@ -182,6 +183,51 @@ class NetplayGameTest {
         runCurrent()
         assertTrue(host.awaySeats.value.isEmpty())
         assertEquals(SavedGameJson.encode(host.game.value!!, withLog = false), (back.received.last() as NetMessage.Game).json)
+    }
+
+    @Test
+    fun `the host losing its connection - its guest's turn waits, untimed, and the guest back within the grace plays on, no CPU`() = runTest(dispatcher) {
+        val host = hostWithGuest(samNoSix)
+        passToJo(host)
+        relay.offline("sam")
+        runCurrent()
+        assertTrue(host.hostOffline.value)
+        assertTrue(host.awaySeats.value.isEmpty())
+        // Jo can't play meanwhile, and the CPU doesn't play for it.
+        advanceTimeBy(NetHosting.GUEST_TURN_MILLIS * 2)
+        runCurrent()
+        assertEquals(0, host.game.value?.state?.lastEvent?.player)
+
+        relay.online("sam")
+        runCurrent()
+        assertFalse(host.hostOffline.value)
+        val token = hostSent.first { it.first == "jo" && it.second is NetMessage.Welcome }.second.let { (it as NetMessage.Welcome).token }
+        val back = ScriptedGuest(relay, "jo", checkNotNull(host.roomCode.value))
+        runCurrent()
+        back.send(NetMessage.Hello(PROTOCOL_VERSION, "Jo", null, token))
+        advanceTimeBy(HOST_RETURN_GRACE_MILLIS + 1)
+        runCurrent()
+        assertTrue(host.awaySeats.value.isEmpty())
+        assertEquals(0, host.game.value?.state?.lastEvent?.player)
+        back.send(NetMessage.Roll)
+        runCurrent()
+        assertEquals(1, host.game.value?.state?.lastEvent?.player)
+    }
+
+    @Test
+    fun `a guest not back within the grace after its host's connection returns is played by the CPU`() = runTest(dispatcher) {
+        val host = hostWithGuest(samNoSix)
+        passToJo(host)
+        relay.offline("sam")
+        runCurrent()
+        relay.online("sam")
+        advanceTimeBy(HOST_RETURN_GRACE_MILLIS - 1)
+        runCurrent()
+        assertTrue(host.awaySeats.value.isEmpty())
+
+        advanceTimeBy(2)
+        runCurrent()
+        assertEquals(setOf(1), host.awaySeats.value)
     }
 
     @Test
@@ -393,6 +439,29 @@ class NetplayGameTest {
         runCurrent()
         assertEquals(GuestState.Lost, guest.guestState.value)
         assertEquals(1, host.received.count { (it.second as? NetMessage.Hello)?.token != null })
+    }
+
+    @Test
+    fun `a guest whose host's room has gone stops waiting at once - one whose host is away waits for it`() = runTest(dispatcher) {
+        val start = StartedGame(GameMode.CLASSIC, players, GameState.new(GameMode.CLASSIC, 2, first = 0), first = 0, id = "a".repeat(32))
+        val away = viewModel()
+        val awayHost = joinedGuest(away)
+        awayHost.send("jo", NetMessage.Game(1, SavedGameJson.encode(start)))
+        runCurrent()
+        relay.offline("host")
+        advanceTimeBy(NetJoining.REJOIN_RETRY_MILLIS * 5)
+        runCurrent()
+        assertIs<GuestState.Reconnecting>(away.guestState.value)
+        relay.online("host")
+        advanceTimeBy(NetJoining.REJOIN_RETRY_MILLIS)
+        runCurrent()
+        assertEquals("jo" to NetMessage.Hello(PROTOCOL_VERSION, "Jo", null, token = "t1"), awayHost.received.last())
+
+        // The room closed: the next try finds it gone, and stops, long before the time to give up.
+        awayHost.close()
+        advanceTimeBy(NetJoining.REJOIN_RETRY_MILLIS)
+        runCurrent()
+        assertEquals(GuestState.Lost, away.guestState.value)
     }
 
     @Test

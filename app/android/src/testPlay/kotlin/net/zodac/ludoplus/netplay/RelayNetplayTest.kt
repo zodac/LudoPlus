@@ -13,8 +13,14 @@ import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
 import java.net.HttpURLConnection
 import java.net.URI
+import java.time.Duration
 import kotlin.random.Random
+import net.zodac.ludoplus.game.GameState
+import net.zodac.ludoplus.game.StartedGame
+import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PlayerColour
+import net.zodac.ludoplus.model.PlayerConfig
+import net.zodac.ludoplus.model.PlayerType
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -52,9 +58,15 @@ class RelayNetplayTest {
     }
 
     /** A phone on the relay: its own Firebase app, signed in anonymously as it first hosts or joins. */
-    private inner class Phone(random: Random = Random.Default, reachable: Boolean = true, online: Boolean = true) {
+    private inner class Phone(
+        private val random: Random = Random.Default,
+        reachable: Boolean = true,
+        databaseReachable: Boolean = true,
+        private val online: Boolean = true,
+    ) {
         val services: RelayServices
-        val netplay: RelayNetplay
+        val openRoom = RelayNetplay.OpenRoom.InMemory()
+        var netplay: RelayNetplay
         val events = mutableListOf<LinkEvent>()
 
         init {
@@ -68,13 +80,20 @@ class RelayNetplayTest {
             apps += app
             // Unreachable: sign-in sent to a port nothing listens on.
             val (authHost, authPort) = if (reachable) checkNotNull(auth).split(":") else listOf("127.0.0.1", "1")
-            val (databaseHost, databasePort) = checkNotNull(database).split(":")
+            val (databaseHost, databasePort) = if (databaseReachable) checkNotNull(database).split(":") else listOf("127.0.0.1", "1")
             services = RelayServices(
                 FirebaseAuth.getInstance(app).apply { useEmulator(authHost, authPort.toInt()) },
                 FirebaseDatabase.getInstance(app).apply { useEmulator(databaseHost, databasePort.toInt()) },
             )
             services.database.goOffline()
-            netplay = RelayNetplay({ services }, random, online = { online })
+            netplay = relay()
+        }
+
+        /** This phone's relay, as the app makes it at launch: [restart] makes another, as after the app was killed. */
+        private fun relay() = RelayNetplay({ services }, random, { online }, openRoom, CONNECT_MILLIS, GRACE_MILLIS)
+
+        fun restart() {
+            netplay = relay()
         }
 
         /** Its anonymous uid: empty until it first signs in. */
@@ -179,7 +198,7 @@ class RelayNetplayTest {
     }
 
     @Test
-    fun `a room whose host is offline takes no guest`() {
+    fun `a room whose host is offline takes no guest - it's away`() {
         val host = Phone()
         val code = checkNotNull(host.host().code.value)
         await("the host online") { owner("GET", "rooms/$code/hostOnline") == "true" }
@@ -189,7 +208,7 @@ class RelayNetplayTest {
         guest.join(code)
 
         await("refused") { guest.events.isNotEmpty() }
-        assertEquals(listOf(LinkEvent.Disconnected(code, LinkFailure.NO_ROOM)), guest.events)
+        assertEquals(listOf(LinkEvent.Disconnected(code, LinkFailure.HOST_AWAY)), guest.events)
     }
 
     @Test
@@ -251,7 +270,7 @@ class RelayNetplayTest {
     }
 
     @Test
-    fun `the host's connection dropping - its guest told, and the room open to it again once the host is back`() {
+    fun `the host's connection dropping - its guest waits, and takes its link back once the host is back, the host none the wiser`() {
         val host = Phone()
         val hosting = host.host()
         val code = checkNotNull(hosting.code.value)
@@ -260,16 +279,83 @@ class RelayNetplayTest {
         await("linked") { LinkEvent.Connected(guest.uid) in host.events }
 
         host.services.database.goOffline()
-        await("both told") { LinkEvent.Disconnected(guest.uid) in host.events && LinkEvent.Disconnected(host.uid) in guest.events }
+        await("the guest told") { LinkEvent.Disconnected(host.uid) in guest.events }
+        assertEquals(false, hosting.connected.value)
         assertEquals("false", owner("GET", "rooms/$code/hostOnline"))
-
-        host.services.database.goOnline()
-        await("the host back") { owner("GET", "rooms/$code/hostOnline") == "true" }
-        host.events.clear()
         guest.events.clear()
         guest.join(code)
-        await("linked again") { LinkEvent.Connected(guest.uid) in host.events && LinkEvent.Connected(host.uid) in guest.events }
+        await("the host away") { guest.events.isNotEmpty() }
+        assertEquals(listOf(LinkEvent.Disconnected(code, LinkFailure.HOST_AWAY)), guest.events)
+
+        host.services.database.goOnline()
+        await("the host back") { hosting.connected.value && owner("GET", "rooms/$code/hostOnline") == "true" }
+        guest.events.clear()
+        val joining = guest.join(code)
+        await("linked again") { LinkEvent.Connected(host.uid) in guest.events }
+        joining.send("back".encodeToByteArray())
+        await("its message") { host.received.isNotEmpty() }
+        // Past the grace: the guest was never gone, as far as the host's session goes.
+        pass(GRACE_MILLIS + 500)
+        assertEquals(listOf(LinkEvent.Connected(guest.uid), LinkEvent.Received(guest.uid, "back".encodeToByteArray())), host.events)
         assertEquals(code, hosting.code.value)
+    }
+
+    @Test
+    fun `a guest not back in the grace after its host's connection returns - the host told it's gone`() {
+        val host = Phone()
+        val hosting = host.host()
+        val guest = Phone()
+        guest.join(checkNotNull(hosting.code.value))
+        await("linked") { LinkEvent.Connected(guest.uid) in host.events }
+
+        host.services.database.goOffline()
+        await("the guest told") { guest.events.any { it is LinkEvent.Disconnected } }
+        host.services.database.goOnline()
+        await("the host back") { hosting.connected.value }
+        assertTrue(LinkEvent.Disconnected(guest.uid) !in host.events)
+
+        await("the guest gone") { LinkEvent.Disconnected(guest.uid) in host.events }
+    }
+
+    @Test
+    fun `a relay that doesn't answer - opening a room and joining one give up in time, the database offline after`() {
+        val phone = Phone(databaseReachable = false)
+        val connected = phone.connected()
+        val hosting = phone.netplay.host("Sam") {}
+        phone.join("ABC234")
+
+        await("both given up") { hosting.failure.value != null && phone.events.isNotEmpty() }
+        assertEquals(LinkFailure.BUSY, hosting.failure.value)
+        assertEquals(listOf(LinkEvent.Disconnected("ABC234", LinkFailure.BUSY)), phone.events)
+        assertTrue(!connected())
+    }
+
+    @Test
+    fun `a room left open by an app killed mid-game - removed at the next launch, and forgotten`() {
+        val host = Phone()
+        val code = checkNotNull(host.host().code.value)
+        assertEquals(code, host.openRoom.code)
+        host.services.database.goOffline()
+
+        host.restart()
+        host.netplay.tidy()
+
+        await("the room gone") { owner("GET", "rooms/$code/meta") == "null" && owner("GET", "hosts/${host.uid}") == "null" }
+        await("forgotten") { host.openRoom.code == null }
+    }
+
+    @Test
+    fun `a room closed is forgotten - and with none left open, tidying holds no connection`() {
+        val host = Phone()
+        val hosting = host.host()
+        hosting.close()
+        await("forgotten") { host.openRoom.code == null }
+        val connected = host.connected()
+        await("offline") { !connected() }
+
+        host.netplay.tidy()
+        pass(500)
+        assertTrue(!connected())
     }
 
     @Test
@@ -334,15 +420,74 @@ class RelayNetplayTest {
         assertEquals("Jo", session.seats.value[1].name)
     }
 
-    /** Runs the main looper until [condition] holds, failing after [TIMEOUT_MILLIS]. */
+    @Test
+    fun `a game over the relay - a guest that drops rejoins its seat by token, sent the game as it stands`() {
+        val host = Phone()
+        lateinit var hosting: Hosting
+        val session = HostSession(
+            seats = listOf(LobbySeat(SeatKind.HOST, "Sam", PlayerColour.RED), LobbySeat(SeatKind.ONLINE, null, PlayerColour.GREEN)),
+            send = { endpoint, message -> hosting.send(endpoint, NetCodec.encode(message)) },
+        )
+        hosting = host.netplay.host("Sam") { event ->
+            when (event) {
+                is LinkEvent.Connected -> session.connected(event.endpoint)
+                is LinkEvent.Received -> session.received(event.endpoint, event.bytes)
+                is LinkEvent.Disconnected -> session.disconnected(event.endpoint)
+            }
+        }
+        await("a room") { hosting.code.value != null }
+        val code = checkNotNull(hosting.code.value)
+
+        val guest = Phone()
+        lateinit var joining: Joining
+        val guestSession = GuestSession { message -> joining.send(NetCodec.encode(message)) }
+        fun link(onConnected: () -> Unit) {
+            joining = guest.netplay.join(code, "Jo") { event ->
+                when (event) {
+                    is LinkEvent.Connected -> onConnected()
+                    is LinkEvent.Received -> guestSession.received(event.bytes)
+                    is LinkEvent.Disconnected -> guestSession.lost(event.failure)
+                }
+            }
+        }
+        link { guestSession.hello("Jo", PlayerColour.GREEN) }
+        await("seated") { guestSession.state.value is GuestState.Seated }
+        assertTrue(session.start())
+        val players = listOf(PlayerConfig(1, PlayerType.HUMAN, "Sam"), PlayerConfig(2, PlayerType.ONLINE, "Jo"))
+        val game = StartedGame(GameMode.CLASSIC, players, GameState.new(GameMode.CLASSIC, 2, first = 0), first = 0, id = "a".repeat(32))
+        session.gameChanged(game)
+        await("playing") { guestSession.state.value is GuestState.Playing }
+
+        guest.services.database.goOffline()
+        await("both told") { guestSession.state.value is GuestState.Reconnecting && session.away.value == setOf(1) }
+        link { guestSession.rejoin() }
+        await("back") { guestSession.state.value is GuestState.Playing && session.away.value.isEmpty() }
+        assertEquals(1, (guestSession.state.value as GuestState.Playing).seat)
+        assertEquals(game.state, (guestSession.state.value as GuestState.Playing).game.state)
+    }
+
+    /**
+     * Runs the main looper until [condition] holds, failing after [TIMEOUT_MILLIS]. Its clock is moved on as real time
+     * passes, so the relay's own time limits run as they would.
+     */
     private fun await(what: String, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + TIMEOUT_MILLIS
         while (true) {
-            shadowOf(Looper.getMainLooper()).idle()
+            tick()
             if (condition()) return
             check(System.currentTimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(POLL_MILLIS)
         }
+    }
+
+    /** Runs the main looper for [millis] of real time, its clock with it. */
+    private fun pass(millis: Long) {
+        val end = System.currentTimeMillis() + millis
+        while (System.currentTimeMillis() < end) tick()
+    }
+
+    private fun tick() {
+        Thread.sleep(POLL_MILLIS)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(POLL_MILLIS))
     }
 
     /** The emulator's database at [path] as its owner, past the rules: what [method] gives back, as JSON. */
@@ -363,6 +508,10 @@ class RelayNetplayTest {
         const val NAMESPACE = "$PROJECT-default-rtdb"
         const val TIMEOUT_MILLIS = 15_000L
         const val POLL_MILLIS = 10L
+
+        /** The relay's time limits, short for the tests: a phone that can't link gives up after [CONNECT_MILLIS]. */
+        const val CONNECT_MILLIS = 2_000L
+        const val GRACE_MILLIS = 2_000L
         var count = 0
     }
 }

@@ -16,7 +16,6 @@ import com.google.firebase.database.Transaction
 import com.google.firebase.database.ValueEventListener
 import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 
 /**
  * [Netplay] over Firebase's Realtime Database, in the shape `.claude/NETPLAY.md` gives ("The relay's shape"): a room
@@ -24,24 +23,31 @@ import kotlinx.coroutines.flow.StateFlow
  * by on-disconnect writes. A phone's id on the relay is its anonymous uid, which outlives a restart, so a dropped
  * guest joins again as itself.
  *
- * The database is online only while a room is hosted or joined ([services] gives it offline): the app holds no
- * connection outside an online game. Every callback comes on the main thread, after the call that set it off has
- * returned. Firebase's own failures are logged under [LOG_TAG]. A join that fails is a [LinkEvent.Disconnected] with no
- * [LinkEvent.Connected] before it, and a room that can't be opened is [Hosting.failure]: [LinkFailure.NO_ROOM] for no
- * room to join, otherwise [LinkFailure.OFFLINE] or [LinkFailure.BUSY] as [online] says whether this phone is on the
- * internet.
+ * The database is online only while a room is hosted or joined ([services] gives it offline), and for at most
+ * [connectMillis] after, for the last writes: the app holds no connection outside an online game. Opening a room or
+ * joining one fails after [connectMillis] rather than wait on a relay that doesn't answer. Every callback comes on the
+ * main thread, after the call that set it off has returned. Firebase's own failures are logged under [LOG_TAG].
+ *
+ * A join that fails is a [LinkEvent.Disconnected] with no [LinkEvent.Connected] before it, and a room that can't be
+ * opened is [Hosting.failure]: [LinkFailure.NO_ROOM] or [LinkFailure.HOST_AWAY] for the room, otherwise
+ * [LinkFailure.OFFLINE] or [LinkFailure.BUSY] as [online] says whether this phone is on the internet. A host whose own
+ * connection drops waits for its guests ([Hosting.connected]), each given [graceMillis] after it's back. The code of
+ * the room open is kept in [openRoom], so [tidy] can remove one an app killed mid-game left behind.
  */
 internal class RelayNetplay(
     private val services: () -> RelayServices,
     private val random: Random = Random.Default,
     private val online: () -> Boolean = { true },
+    private val openRoom: OpenRoom = OpenRoom.InMemory(),
+    private val connectMillis: Long = CONNECT_MILLIS,
+    private val graceMillis: Long = HOST_RETURN_GRACE_MILLIS,
 ) : Netplay {
 
     override val available: Boolean = true
 
     private val main = Handler(Looper.getMainLooper())
 
-    /** The rooms hosted or joined, for which the database stays online. */
+    /** The rooms hosted or joined, and the tidying, for which the database stays online. */
     private var sessions = 0
 
     override fun host(name: String, events: (LinkEvent) -> Unit): Hosting = RelayHosting(name, events).also { it.start() }
@@ -49,39 +55,69 @@ internal class RelayNetplay(
     override fun join(code: String, name: String, events: (LinkEvent) -> Unit): Joining = RelayJoining(code, events).also { it.start() }
 
     /**
-     * Puts the database online for one more session and signs in, then [ready] with this phone's uid; or [failed]. Online
-     * every time, not only for the first session: one that dropped holds its count until its last write gets through,
-     * which may need this.
+     * Removes the room [openRoom] says this phone left open (an app killed mid-game, or a room it couldn't remove), and
+     * forgets it; nothing, and no connection, when there's none.
      */
-    private fun open(ready: (RelayServices, String) -> Unit, failed: (RelayServices) -> Unit) {
+    fun tidy() {
+        val code = openRoom.code ?: return
         val relay = services()
+        open(
+            relay,
+            ready = { uid ->
+                val room = relay.database.getReference("rooms/$code")
+                room.child("meta/host").get().addOnCompleteListener { meta ->
+                    val ours = meta.isSuccessful && meta.result.value == uid
+                    val writes = listOfNotNull(room.removeValue().takeIf { ours }, relay.database.getReference("hosts/$uid").removeValue())
+                    Tasks.whenAll(writes).addOnSuccessListener { if (openRoom.code == code) openRoom.code = null }
+                    release(relay, writes)
+                }
+            },
+            failed = { release(relay) },
+        )
+    }
+
+    /**
+     * Puts the database online for one more session and signs in, then [ready] with this phone's uid; or [failed]. Each is
+     * paired with one [release]. Online every time, not only for the first session: one that's over holds its count until
+     * its last writes get through, which may need this.
+     */
+    private fun open(relay: RelayServices, ready: (String) -> Unit, failed: () -> Unit) {
         sessions++
         relay.database.goOnline()
         val user = relay.auth.currentUser
         if (user != null) {
-            main.post { ready(relay, user.uid) }
+            main.post { ready(user.uid) }
             return
         }
         relay.auth.signInAnonymously().addOnCompleteListener { task ->
             val uid = if (task.isSuccessful) relay.auth.currentUser?.uid else null
             if (uid != null) {
-                ready(relay, uid)
+                ready(uid)
             } else {
                 Log.w(LOG_TAG, "Sign-in failed", task.exception)
-                failed(relay)
+                failed()
             }
         }
     }
 
+    /**
+     * One session fewer: the database goes offline with the last, once [pending] writes have reached it or after
+     * [connectMillis], whichever is first (writes still pending go when it's next online).
+     */
+    private fun release(relay: RelayServices, pending: List<Task<*>> = emptyList()) {
+        var released = false
+        val once = {
+            if (!released) {
+                released = true
+                if (--sessions == 0) relay.database.goOffline()
+            }
+        }
+        Tasks.whenAllComplete(pending).addOnCompleteListener { once() }
+        main.postDelayed({ once() }, connectMillis)
+    }
+
     /** Why the relay failed a request, when it isn't for want of a room: this phone offline, or the relay busy. */
     private fun unreachable(): LinkFailure = if (online()) LinkFailure.BUSY else LinkFailure.OFFLINE
-
-    /** One session fewer: the database goes offline with the last, once [pending] writes have reached it. */
-    private fun release(relay: RelayServices, pending: List<Task<*>> = emptyList()) {
-        Tasks.whenAllComplete(pending).addOnCompleteListener {
-            if (--sessions == 0) relay.database.goOffline()
-        }
-    }
 
     /** [listener] on [query], and the way to take it off again. */
     private class Listening(private val query: Query, private val listener: Any) {
@@ -104,6 +140,16 @@ internal class RelayNetplay(
         }
     }))
 
+    /** Each change to `.info/connected`, this phone's own connection, after the first: [changed] with whether it's up. */
+    private fun RelayServices.onConnectionChanged(changed: (Boolean) -> Unit): Listening {
+        var was = true
+        return database.getReference(".info/connected").onValue { snapshot ->
+            val now = snapshot.getValue(Boolean::class.java) == true
+            if (now != was) changed(now)
+            was = now
+        }
+    }
+
     /** A message's bytes, as the relay keeps them: the protocol's JSON, as a string. */
     private fun DatabaseReference.post(bytes: ByteArray): Task<Void> = push().setValue(bytes.decodeToString())
 
@@ -116,47 +162,71 @@ internal class RelayNetplay(
     private inner class RelayHosting(private val name: String, private val events: (LinkEvent) -> Unit) : Hosting {
         override val code = MutableStateFlow<String?>(null)
         override val failure = MutableStateFlow<LinkFailure?>(null)
+        override val connected = MutableStateFlow(true)
 
-        private var closed = false
-        private var relay: RelayServices? = null
+        private val relay = services()
         private var uid = ""
+
+        /** Closed, or given up: nothing more is told, and anything that arrives late is undone. */
+        private var closed = false
+
+        /** Whether this room still holds its session ([open]), until [end] releases it. */
+        private var held = false
         private var room: DatabaseReference? = null
-        private var guests: Listening? = null
-        private var connection: Listening? = null
+        private val listening = mutableListOf<Listening>()
 
         /** Each guest linked, and its inbox's listener. */
         private val linked = LinkedHashMap<String, Listening>()
 
-        fun start() = open(
-            ready = { relay, uid ->
-                this.relay = relay
-                this.uid = uid
-                if (closed) release(relay) else tidyThenClaim(relay)
-            },
-            failed = { relay -> failed(relay) },
-        )
+        /** Each guest's presence, as last seen. */
+        private val present = HashMap<String, Boolean>()
 
-        /** No room: why, once known, and the session over. */
-        private fun failed(relay: RelayServices) {
-            if (!closed) failure.value = unreachable()
-            release(relay)
+        /** The guests linked when this host's connection dropped: not told apart as gone unless they're not back in time. */
+        private val waitedFor = mutableSetOf<String>()
+
+        private val timedOut = Runnable {
+            if (room != null) return@Runnable
+            Log.w(LOG_TAG, "No room after ${connectMillis}ms")
+            failed()
+        }
+
+        private val graceOver = Runnable {
+            for (guest in waitedFor.toList()) if (present[guest] != true) unlink(guest)
+            waitedFor.clear()
+        }
+
+        fun start() {
+            held = true
+            open(relay, ready = { uid ->
+                this.uid = uid
+                if (!closed) tidyThenClaim()
+            }, failed = ::failed)
+            main.postDelayed(timedOut, connectMillis)
+        }
+
+        /** No room: why, and the session over. */
+        private fun failed() {
+            if (closed) return
+            failure.value = unreachable()
+            end()
         }
 
         /** Takes away the room this host left open last time (an app killed mid-game), then claims a new one. */
-        private fun tidyThenClaim(relay: RelayServices) {
+        private fun tidyThenClaim() {
             relay.database.getReference("hosts/$uid").get().addOnCompleteListener { task ->
+                if (closed) return@addOnCompleteListener
                 val old = if (task.isSuccessful) task.result.value as? String else null
                 if (old == null || !JoinCode.isValid(old)) {
-                    claim(relay, attempt = 1)
+                    claim(attempt = 1)
                 } else {
-                    relay.database.getReference("rooms/$old").removeValue().addOnCompleteListener { claim(relay, attempt = 1) }
+                    relay.database.getReference("rooms/$old").removeValue().addOnCompleteListener { claim(attempt = 1) }
                 }
             }
         }
 
         /** Claims a code at random in a transaction, which a code already taken aborts; then another, up to [MAX_CLAIMS]. */
-        private fun claim(relay: RelayServices, attempt: Int) {
-            if (closed) return release(relay)
+        private fun claim(attempt: Int) {
+            if (closed) return
             val candidate = JoinCode.generate(random)
             val meta = mapOf("host" to uid, "name" to name.ifBlank { "?" }.take(MAX_NAME_LENGTH), "protocol" to PROTOCOL_VERSION, "created" to ServerValue.TIMESTAMP)
             relay.database.getReference("rooms/$candidate/meta").runTransaction(object : Transaction.Handler {
@@ -169,12 +239,14 @@ internal class RelayNetplay(
                 override fun onComplete(error: DatabaseError?, committed: Boolean, snapshot: DataSnapshot?) {
                     main.post {
                         when {
-                            committed -> opened(relay, candidate)
-                            closed -> release(relay)
-                            error == null && attempt < MAX_CLAIMS -> claim(relay, attempt + 1)
+                            // Claimed after this host gave up or closed: taken away again.
+                            committed && closed -> relay.database.getReference("rooms/$candidate").removeValue()
+                            committed -> opened(candidate)
+                            closed -> Unit
+                            error == null && attempt < MAX_CLAIMS -> claim(attempt + 1)
                             else -> {
                                 Log.w(LOG_TAG, "Couldn't claim a room: ${error?.message ?: "every code tried was taken"}")
-                                failed(relay)
+                                failed()
                             }
                         }
                     }
@@ -182,23 +254,22 @@ internal class RelayNetplay(
             })
         }
 
-        private fun opened(relay: RelayServices, code: String) {
+        private fun opened(code: String) {
+            main.removeCallbacks(timedOut)
             val room = relay.database.getReference("rooms/$code")
             this.room = room
-            if (closed) return close()
+            openRoom.code = code
             relay.database.getReference("hosts/$uid").setValue(code)
             markOnline(room)
-            var wasConnected = true
-            connection = relay.database.getReference(".info/connected").onValue { snapshot ->
-                val connected = snapshot.getValue(Boolean::class.java) == true
-                if (!connected && wasConnected) dropGuests()
-                if (connected && !wasConnected) {
-                    markOnline(room)
-                    listenToGuests(room)
-                }
-                wasConnected = connected
-            }
-            listenToGuests(room)
+            listening += relay.onConnectionChanged { up -> if (up) back(room) else dropped() }
+            val guests = room.child("guests")
+            listening += Listening(guests, guests.addChildEventListener(object : ChildEvents() {
+                override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) = seen(snapshot)
+
+                override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) = seen(snapshot)
+
+                override fun onChildRemoved(snapshot: DataSnapshot) = unlink(snapshot.key.orEmpty())
+            }))
             this.code.value = code
         }
 
@@ -209,23 +280,32 @@ internal class RelayNetplay(
             online.setValue(true)
         }
 
-        /** Each guest's presence: one coming online is linked, its inbox read; one going offline or away is unlinked. */
-        private fun listenToGuests(room: DatabaseReference) {
-            guests?.remove()
-            val query = room.child("guests")
-            guests = Listening(query, query.addChildEventListener(object : ChildEvents() {
-                override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) = seen(snapshot)
-
-                override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) = seen(snapshot)
-
-                override fun onChildRemoved(snapshot: DataSnapshot) = unlink(snapshot.key.orEmpty())
-            }))
+        /** This host's connection dropped: its guests are waited for, not told apart as gone. */
+        private fun dropped() {
+            main.removeCallbacks(graceOver)
+            connected.value = false
+            waitedFor += linked.keys
         }
 
+        /** This host's connection is back: the room open again, and each guest waited for given [graceMillis] to be back. */
+        private fun back(room: DatabaseReference) {
+            connected.value = true
+            markOnline(room)
+            main.postDelayed(graceOver, graceMillis)
+        }
+
+        /** A guest's presence: one coming online is linked, its inbox read; one going offline is unlinked, unless waited for. */
         private fun seen(snapshot: DataSnapshot) {
             val guest = snapshot.key ?: return
             val online = snapshot.child("online").getValue(Boolean::class.java) == true
-            if (online && guest !in linked) link(guest) else if (!online) unlink(guest)
+            present[guest] = online
+            when {
+                online -> {
+                    waitedFor -= guest
+                    if (guest !in linked) link(guest)
+                }
+                guest !in waitedFor -> unlink(guest)
+            }
         }
 
         private fun link(guest: String) {
@@ -237,16 +317,10 @@ internal class RelayNetplay(
         }
 
         private fun unlink(guest: String) {
+            waitedFor -= guest
             val inbox = linked.remove(guest) ?: return
             inbox.remove()
             events(LinkEvent.Disconnected(guest))
-        }
-
-        /** This host's connection dropped: every guest is unlinked, and linked again as it's seen once it's back. */
-        private fun dropGuests() {
-            guests?.remove()
-            guests = null
-            for (guest in linked.keys.toList()) unlink(guest)
         }
 
         override fun send(endpoint: String, bytes: ByteArray) {
@@ -255,59 +329,76 @@ internal class RelayNetplay(
             room.child("to/$endpoint").post(bytes)
         }
 
-        override fun close() {
-            if (closed && room == null) return
+        override fun close() = end()
+
+        /** Closed, or given up: every listener off, the room removed (and forgotten once it is), and the session released. */
+        private fun end() {
+            if (closed) return
             closed = true
+            main.removeCallbacks(timedOut)
+            main.removeCallbacks(graceOver)
             code.value = null
-            guests?.remove()
-            connection?.remove()
+            for (listener in listening) listener.remove()
+            listening.clear()
             for (inbox in linked.values) inbox.remove()
             linked.clear()
-            val relay = relay ?: return
-            val room = room ?: return
-            this.room = null
-            room.child("hostOnline").onDisconnect().cancel()
-            release(relay, listOf(room.removeValue(), relay.database.getReference("hosts/$uid").removeValue()))
+            val room = room
+            val writes = if (room == null) {
+                emptyList()
+            } else {
+                room.child("hostOnline").onDisconnect().cancel()
+                listOf(room.removeValue(), relay.database.getReference("hosts/$uid").removeValue()).also { writes ->
+                    Tasks.whenAll(writes).addOnSuccessListener { if (openRoom.code == room.key) openRoom.code = null }
+                }
+            }
+            if (held) {
+                held = false
+                release(relay, writes)
+            }
         }
     }
 
     private inner class RelayJoining(private val code: String, private val events: (LinkEvent) -> Unit) : Joining {
+        private val relay = services()
+
+        /** Closed, or over (refused, given up, or dropped): nothing more is told. */
         private var closed = false
-        private var relay: RelayServices? = null
+        private var held = false
         private var presence: DatabaseReference? = null
         private var host = ""
         private var linked = false
         private val listening = mutableListOf<Listening>()
+
+        private val timedOut = Runnable {
+            Log.w(LOG_TAG, "Couldn't join $code in ${connectMillis}ms")
+            refused(unreachable())
+        }
 
         fun start() {
             if (!JoinCode.isValid(code)) {
                 main.post { if (!closed) events(LinkEvent.Disconnected(code, LinkFailure.NO_ROOM)) }
                 return
             }
-            open(
-                ready = { relay, uid ->
-                    this.relay = relay
-                    if (closed) release(relay) else findRoom(relay, uid)
-                },
-                failed = { relay -> refused(relay, unreachable()) },
-            )
+            held = true
+            open(relay, ready = { uid -> if (!closed) findRoom(uid) }, failed = { refused(unreachable()) })
+            main.postDelayed(timedOut, connectMillis)
         }
 
         /** The room's host, if the room is there with its host online; then this guest's inbox emptied, and it online. */
-        private fun findRoom(relay: RelayServices, uid: String) {
+        private fun findRoom(uid: String) {
             val room = relay.database.getReference("rooms/$code")
             val meta = room.child("meta/host").get()
             val online = room.child("hostOnline").get()
             Tasks.whenAllComplete(meta, online).addOnCompleteListener {
+                if (closed) return@addOnCompleteListener
                 val host = if (meta.isSuccessful) meta.result.value as? String else null
-                val hostOnline = online.isSuccessful && online.result.getValue(Boolean::class.java) == true
                 when {
-                    closed -> release(relay)
-                    !meta.isSuccessful || !online.isSuccessful -> refused(relay, unreachable())
-                    host == null || !hostOnline -> refused(relay, LinkFailure.NO_ROOM)
+                    !meta.isSuccessful || !online.isSuccessful -> refused(unreachable())
+                    host == null -> refused(LinkFailure.NO_ROOM)
+                    online.result.getValue(Boolean::class.java) != true -> refused(LinkFailure.HOST_AWAY)
                     else -> {
                         this.host = host
-                        emptyInbox(room.child("to/$uid")) { goOnline(relay, room, uid) }
+                        emptyInbox(room.child("to/$uid")) { goOnline(room, uid) }
                     }
                 }
             }
@@ -321,26 +412,25 @@ internal class RelayNetplay(
             }
         }
 
-        private fun goOnline(relay: RelayServices, room: DatabaseReference, uid: String) {
-            if (closed) return release(relay)
+        private fun goOnline(room: DatabaseReference, uid: String) {
+            if (closed) return
             val presence = room.child("guests/$uid")
             this.presence = presence
             presence.onDisconnect().setValue(mapOf("online" to false))
             presence.setValue(mapOf("online" to true)).addOnCompleteListener { task ->
                 when {
-                    closed -> leave()
+                    closed -> Unit
                     !task.isSuccessful -> {
                         Log.w(LOG_TAG, "Couldn't join $code", task.exception)
-                        this.presence = null
-                        presence.onDisconnect().cancel()
-                        refused(relay, unreachable())
+                        refused(unreachable())
                     }
-                    else -> linked(relay, room, uid)
+                    else -> linked(room, uid)
                 }
             }
         }
 
-        private fun linked(relay: RelayServices, room: DatabaseReference, uid: String) {
+        private fun linked(room: DatabaseReference, uid: String) {
+            main.removeCallbacks(timedOut)
             linked = true
             events(LinkEvent.Connected(host))
             listening += room.child("to/$uid").orderByKey().onChildAdded { snapshot ->
@@ -348,49 +438,50 @@ internal class RelayNetplay(
             }
             listening += room.child("meta/host").onValue { snapshot -> if (snapshot.value == null) dropped() }
             listening += room.child("hostOnline").onValue { snapshot -> if (snapshot.getValue(Boolean::class.java) != true) dropped() }
-            var wasConnected = true
-            listening += relay.database.getReference(".info/connected").onValue { snapshot ->
-                val connected = snapshot.getValue(Boolean::class.java) == true
-                if (!connected && wasConnected) dropped()
-                wasConnected = connected
-            }
+            listening += relay.onConnectionChanged { up -> if (!up) dropped() }
         }
 
         /** No room to join, or no way through to it: told as a disconnect with no connect before it, saying why. */
-        private fun refused(relay: RelayServices, failure: LinkFailure) {
-            if (!closed) events(LinkEvent.Disconnected(code, failure))
-            release(relay)
+        private fun refused(failure: LinkFailure) {
+            if (closed) return
+            events(LinkEvent.Disconnected(code, failure))
+            end()
         }
 
         /** The link is gone - the host left or dropped, or this guest did: told once, and this joining is over. */
         private fun dropped() {
-            if (!linked) return
+            if (closed || !linked) return
             events(LinkEvent.Disconnected(host))
-            leave()
-        }
-
-        /** Off the room: offline in its eyes, and the session over. */
-        private fun leave() {
-            linked = false
-            for (listener in listening) listener.remove()
-            listening.clear()
-            val relay = relay ?: return
-            val presence = presence ?: return release(relay)
-            this.presence = null
-            presence.onDisconnect().cancel()
-            release(relay, listOf(presence.setValue(mapOf("online" to false))))
+            end()
         }
 
         override fun send(bytes: ByteArray) {
             val presence = presence ?: return
-            if (!linked) return
+            if (closed || !linked) return
             presence.parent?.parent?.child("from/${presence.key}")?.post(bytes)
         }
 
-        override fun close() {
+        override fun close() = end()
+
+        /** Off the room: every listener off, offline in its eyes, and the session released. */
+        private fun end() {
             if (closed) return
             closed = true
-            if (linked) leave()
+            linked = false
+            main.removeCallbacks(timedOut)
+            for (listener in listening) listener.remove()
+            listening.clear()
+            val presence = presence
+            val writes = if (presence == null) {
+                emptyList()
+            } else {
+                presence.onDisconnect().cancel()
+                listOf(presence.setValue(mapOf("online" to false)))
+            }
+            if (held) {
+                held = false
+                release(relay, writes)
+            }
         }
     }
 
@@ -409,8 +500,21 @@ internal class RelayNetplay(
         }
     }
 
+    /** Where the code of the room this phone has open is kept, so [tidy] can remove one left behind. */
+    interface OpenRoom {
+        var code: String?
+
+        /** Kept for the process alone: nothing left behind is found after a restart. */
+        class InMemory : OpenRoom {
+            override var code: String? = null
+        }
+    }
+
     companion object {
         const val LOG_TAG = "LudoPlusNetplay"
+
+        /** How long opening a room or joining one waits for the relay before failing: never a hang. */
+        const val CONNECT_MILLIS = 10_000L
 
         /** Codes tried before hosting gives up: a clash is about one in a million per open room. */
         const val MAX_CLAIMS = 5

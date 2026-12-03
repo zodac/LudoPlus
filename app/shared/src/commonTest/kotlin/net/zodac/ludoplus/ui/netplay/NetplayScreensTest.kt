@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.VerbatimTtsAnnotation
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,6 +28,7 @@ import net.zodac.ludoplus.netplay.LinkEvent
 import net.zodac.ludoplus.netplay.LinkFailure
 import net.zodac.ludoplus.netplay.LocalNetplay
 import net.zodac.ludoplus.netplay.Netplay
+import net.zodac.ludoplus.netplay.ScriptedHost
 import net.zodac.ludoplus.platform.LocalPlatformServices
 import net.zodac.ludoplus.platform.PlatformServices
 import net.zodac.ludoplus.ui.common.SilentPlatformServices
@@ -55,6 +57,7 @@ class NetplayScreensTest : UiTest() {
             return object : Hosting {
                 override val code: StateFlow<String?> = MutableStateFlow(null)
                 override val failure: StateFlow<LinkFailure?> = MutableStateFlow(this@FailingNetplay.failure)
+                override val connected: StateFlow<Boolean> = MutableStateFlow(true)
 
                 override fun send(endpoint: String, bytes: ByteArray) = Unit
 
@@ -132,7 +135,7 @@ class NetplayScreensTest : UiTest() {
     }
 
     @Test
-    fun `a code with no game behind it says so - and the code stays, to join again`() = uiTest {
+    fun `a code with no game behind it - a host away - and no internet, each said - and the code stays, to join again`() = uiTest {
         val relay = InMemoryRelay()
         showJoin(relay.phone("jo"))
         compose.onNode(hasSetTextAction()).performTextInput("abc-234")
@@ -141,6 +144,12 @@ class NetplayScreensTest : UiTest() {
         awaitText("No game is open under that code. Check it with the host, then try again.")
         compose.onNode(hasSetTextAction()).assert(hasText("ABC234"))
         compose.onNode(hasText("Join") and hasClickAction()).assertIsEnabled()
+
+        val host = ScriptedHost(relay, id = "sam")
+        relay.offline("sam")
+        compose.onNode(hasSetTextAction()).performTextReplacement(host.code)
+        compose.onNode(hasText("Join") and hasClickAction()).performClick()
+        awaitText("That game's host has lost its connection. Try again in a moment.")
 
         relay.offline("jo")
         compose.onNode(hasText("Join") and hasClickAction()).performClick()

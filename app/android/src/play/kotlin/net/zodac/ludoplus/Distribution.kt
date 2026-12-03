@@ -6,6 +6,10 @@ import net.zodac.ludoplus.ads.AdMobAds
 import net.zodac.ludoplus.ads.Ads
 import net.zodac.ludoplus.netplay.NoNetplay
 import net.zodac.ludoplus.netplay.Netplay
+import net.zodac.ludoplus.netplay.PreferencesOpenRoom
+import net.zodac.ludoplus.netplay.RelayFirebase
+import net.zodac.ludoplus.netplay.RelayNetplay
+import net.zodac.ludoplus.netplay.hasInternet
 import net.zodac.ludoplus.online.GameServices
 import net.zodac.ludoplus.online.PlayGamesServices
 import net.zodac.ludoplus.platform.ProgressFiles
@@ -18,8 +22,14 @@ import net.zodac.ludoplus.purchases.Store
  */
 internal object Distribution {
 
-    /** Only sets Play Games up: it starts once the player has signed in from Settings. */
-    fun initialize(application: Application) = PlayGamesServices.initialize(application)
+    /**
+     * Sets Play Games up (it starts once the player has signed in from Settings), and removes the online room an app
+     * killed mid-game left open, if there is one: the only time the relay connects at launch.
+     */
+    fun initialize(application: Application) {
+        PlayGamesServices.initialize(application)
+        relay(application)?.tidy()
+    }
 
     fun gameServices(activity: ComponentActivity): GameServices = PlayGamesServices.attach(activity)
 
@@ -27,11 +37,20 @@ internal object Distribution {
 
     fun ads(activity: ComponentActivity): Ads = AdMobAds.attach(activity)
 
-    /**
-     * None yet: the relay (netplay/RelayNetplay) is built, but stays out of the app until hosting and joining are on
-     * screen and every wait has its time limit (Phase 13, slices 5 and 6: .claude/NETPLAY.md).
-     */
-    fun netplay(activity: ComponentActivity): Netplay = NoNetplay
+    /** Online play over the relay (.claude/NETPLAY.md), where the build has the Firebase project's ids; none otherwise. */
+    fun netplay(activity: ComponentActivity): Netplay = relay(activity.application) ?: NoNetplay
+
+    private var relay: RelayNetplay? = null
+
+    /** The process's one relay, made on first use, or null in a build without the Firebase project's ids (every debug build). */
+    private fun relay(application: Application): RelayNetplay? {
+        if (!RelayFirebase.available) return null
+        return relay ?: RelayNetplay(
+            services = { checkNotNull(RelayFirebase.start(application)) },
+            online = { hasInternet(application) },
+            openRoom = PreferencesOpenRoom(application),
+        ).also { relay = it }
+    }
 
     /** None: a file's progress could otherwise reach Play Games' achievements and leaderboards. */
     fun progressFiles(activity: ComponentActivity): ProgressFiles? = null

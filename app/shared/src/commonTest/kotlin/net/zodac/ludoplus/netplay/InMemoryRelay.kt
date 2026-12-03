@@ -4,6 +4,7 @@ import kotlin.random.Random
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +26,10 @@ internal class InMemoryRelay(private val random: Random = Random(0), dispatcher:
     private class Room(val code: String, val host: String, val hostEvents: (LinkEvent) -> Unit) {
         val guests = LinkedHashMap<String, (LinkEvent) -> Unit>()
         var hostOnline = true
+        val connected = MutableStateFlow(true)
+
+        /** The guests whose link dropped while the host was offline: the host isn't told unless they're not back in time. */
+        val waitedFor = mutableSetOf<String>()
     }
 
     private val rooms = LinkedHashMap<String, Room>()
@@ -54,6 +59,8 @@ internal class InMemoryRelay(private val random: Random = Random(0), dispatcher:
 
                 override val failure: StateFlow<LinkFailure?> = MutableStateFlow(null)
 
+                override val connected: StateFlow<Boolean> = room.connected
+
                 override fun send(endpoint: String, bytes: ByteArray) {
                     val guest = room.guests[endpoint] ?: return
                     if (!room.hostOnline) return
@@ -75,7 +82,11 @@ internal class InMemoryRelay(private val random: Random = Random(0), dispatcher:
         override fun join(code: String, name: String, events: (LinkEvent) -> Unit): Joining {
             val room = rooms[code]?.takeIf { it.hostOnline && id !in offline }
             if (room == null) {
-                val failure = if (id in offline) LinkFailure.OFFLINE else LinkFailure.NO_ROOM
+                val failure = when {
+                    id in offline -> LinkFailure.OFFLINE
+                    code in rooms -> LinkFailure.HOST_AWAY
+                    else -> LinkFailure.NO_ROOM
+                }
                 post { events(LinkEvent.Disconnected(code, failure)) }
                 return object : Joining {
                     override fun send(bytes: ByteArray) = Unit
@@ -84,7 +95,8 @@ internal class InMemoryRelay(private val random: Random = Random(0), dispatcher:
                 }
             }
             room.guests[id] = events
-            post { room.hostEvents(LinkEvent.Connected(id)) }
+            // One the host waited for is still linked, as far as the host knows.
+            if (!room.waitedFor.remove(id)) post { room.hostEvents(LinkEvent.Connected(id)) }
             post { events(LinkEvent.Connected(room.host)) }
             return object : Joining {
                 private val linked get() = room.guests[id] === events
@@ -122,17 +134,42 @@ internal class InMemoryRelay(private val random: Random = Random(0), dispatcher:
         }
     }
 
-    /** The phone [id] goes offline ([drop]), and can't link again until it's [online]. A host's rooms take no guests meanwhile. */
+    /**
+     * The phone [id] goes offline, and can't link again until it's [online]. A guest's links are cut, each side told
+     * ([drop]). A host's rooms take no guests meanwhile, and its guests are cut off and told, but the host isn't: it's
+     * [Hosting.connected] false, waiting.
+     */
     fun offline(id: String) {
         offline += id
-        for (room in rooms.values) if (room.host == id) room.hostOnline = false
+        for (room in rooms.values) {
+            if (room.host != id) continue
+            room.hostOnline = false
+            room.connected.value = false
+            for ((guest, events) in room.guests) {
+                room.waitedFor += guest
+                post { events(LinkEvent.Disconnected(id)) }
+            }
+            room.guests.clear()
+        }
         drop(id)
     }
 
-    /** The phone [id] is back online. */
+    /**
+     * The phone [id] is back online. A host's rooms are open again, and each guest it waited for that isn't back within
+     * [HOST_RETURN_GRACE_MILLIS] is gone, the host told.
+     */
     fun online(id: String) {
         offline -= id
-        for (room in rooms.values) if (room.host == id) room.hostOnline = true
+        for (room in rooms.values) {
+            if (room.host != id) continue
+            room.hostOnline = true
+            room.connected.value = true
+            scope.launch {
+                delay(HOST_RETURN_GRACE_MILLIS)
+                for (guest in room.waitedFor) room.hostEvents(LinkEvent.Disconnected(guest))
+                room.waitedFor.clear()
+            }
+        }
     }
 }
 

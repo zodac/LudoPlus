@@ -6,10 +6,13 @@
        purchases from Play. An excluded file isn't restored either.
      - not Play Games' start-at-launch choice (PlayGamesServices' play_games preferences), which is this device's own -
        restored onto a new device, it would sign the player in there at launch before they'd asked.
+     - not the code of the online room this device has open (netplay/PreferencesOpenRoom's netplay preferences), which is
+       this device's own. Firebase's anonymous account is carried: the same player, on a new phone, joining as before.
      From Android 12 adb backup carries no app data (targetSdk 31+), and data_extraction_rules.xml keeps everything
      but that choice. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="play_games.xml" />
+    <exclude domain="sharedpref" path="netplay.xml" />
     <exclude domain="database" path="ludo.db" />
     <exclude domain="database" path="ludo.db-journal" />
     <exclude domain="database" path="ludo.db-shm" />

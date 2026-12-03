@@ -99,6 +99,7 @@ import net.zodac.ludoplus.resources.common_default_player_name
 import net.zodac.ludoplus.resources.game_die_first_cd
 import net.zodac.ludoplus.resources.netplay_ended
 import net.zodac.ludoplus.resources.netplay_lost
+import net.zodac.ludoplus.resources.netplay_host_offline
 import net.zodac.ludoplus.resources.netplay_reconnecting
 import net.zodac.ludoplus.resources.netplay_seat_away
 import net.zodac.ludoplus.resources.netplay_seats_away
@@ -250,6 +251,7 @@ fun GameScreen(viewModel: GameViewModel, onBackToMenu: () -> Unit, onNewGame: ()
     val settled by viewModel.settled.collectAsStateWithLifecycle()
     val actionShown by viewModel.actionShown.collectAsStateWithLifecycle()
     val awaySeats by viewModel.awaySeats.collectAsStateWithLifecycle()
+    val hostOffline by viewModel.hostOffline.collectAsStateWithLifecycle()
     SuperuserRollPicker(viewModel)
     // The player's picks on the Styles page, or the defaults until they've loaded.
     val picks by viewModel.savedStyles.collectAsStateWithLifecycle()
@@ -269,7 +271,7 @@ fun GameScreen(viewModel: GameViewModel, onBackToMenu: () -> Unit, onNewGame: ()
             playMillis = viewModel::playMillis,
             settled = settled,
             actionShown = actionShown,
-            notice = netplayNotice(guestState, awaySeats, started),
+            notice = netplayNotice(guestState, hostOffline, awaySeats, started),
             showLog = showLog,
             tutorial = if (isTutorial) {
                 TutorialView(
@@ -295,15 +297,17 @@ private class Kept<T>(var value: T)
 
 /**
  * How an online game's link stands, where it isn't as it should be: on a guest's phone, the host's phone lost (for now or
- * for good) or the game ended by the host; on the host's, the guests' phones that dropped out. Null otherwise.
+ * for good) or the game ended by the host; on the host's, its own connection lost, or the guests' phones that dropped
+ * out. Null otherwise.
  */
 @Composable
-private fun netplayNotice(guestState: GuestState?, awaySeats: Set<Int>, game: StartedGame): String? = when {
+private fun netplayNotice(guestState: GuestState?, hostOffline: Boolean, awaySeats: Set<Int>, game: StartedGame): String? = when {
     guestState is GuestState.Playing && guestState.turnEnding -> stringResource(Res.string.netplay_turn_ending)
     guestState is GuestState.Reconnecting -> stringResource(Res.string.netplay_reconnecting)
     guestState == GuestState.Lost -> stringResource(Res.string.netplay_lost)
     guestState == GuestState.Ended && !game.state.isFinished -> stringResource(Res.string.netplay_ended)
     game.state.isFinished -> null
+    hostOffline -> stringResource(Res.string.netplay_host_offline)
     awaySeats.size == 1 -> stringResource(Res.string.netplay_seat_away, game.players[awaySeats.single()].name)
     awaySeats.isNotEmpty() -> pluralStringResource(Res.plurals.netplay_seats_away, awaySeats.size, awaySeats.size)
     else -> null

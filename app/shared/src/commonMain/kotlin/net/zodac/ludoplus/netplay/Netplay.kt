@@ -42,10 +42,20 @@ sealed interface LinkEvent {
     data class Disconnected(override val endpoint: String, val failure: LinkFailure? = null) : LinkEvent
 }
 
+/**
+ * How long a host whose own connection has come back waits for each guest that dropped meanwhile to join again, before
+ * telling its session that guest is gone ([Hosting.connected]). A guest tries again every few seconds
+ * (`NetJoining.REJOIN_RETRY_MILLIS`), so one still there is back well within it.
+ */
+const val HOST_RETURN_GRACE_MILLIS = 10_000L
+
 /** Why a link was never made, or a room never opened. */
 enum class LinkFailure {
-    /** No room open under the code: never one, or closed, or its host offline. */
+    /** No room open under the code: never one, or closed. */
     NO_ROOM,
+
+    /** The room is there, but its host has lost its connection: it may be back in a moment. */
+    HOST_AWAY,
 
     /** This phone isn't on the internet. */
     OFFLINE,
@@ -61,6 +71,12 @@ interface Hosting {
 
     /** Why the room couldn't be opened, once that's known; null while it's opening or open. */
     val failure: StateFlow<LinkFailure?>
+
+    /**
+     * Whether the host's own connection is up. While it's down its guests aren't told apart as gone: they're waiting for
+     * it, and each one not back soon after it returns is a [LinkEvent.Disconnected] then.
+     */
+    val connected: StateFlow<Boolean>
 
     fun send(endpoint: String, bytes: ByteArray)
 
@@ -82,6 +98,8 @@ object NoNetplay : Netplay {
         override val code: StateFlow<String?> = MutableStateFlow(null)
 
         override val failure: StateFlow<LinkFailure?> = MutableStateFlow(null)
+
+        override val connected: StateFlow<Boolean> = MutableStateFlow(true)
 
         override fun send(endpoint: String, bytes: ByteArray) = Unit
 

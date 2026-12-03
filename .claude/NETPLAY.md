@@ -56,7 +56,8 @@ subject. Commits go under `[Netplay]`.
 - **A guest coming back** joins its room again by code (its uid unchanged) and says `Hello` with its seat's token; a
     failed link is tried again every `REJOIN_RETRY_MILLIS` (3 s) for `RECONNECT_MILLIS` (2 minutes on screen). A host
     that refuses it, or seats it afresh, has given its seat up: it's `Lost`. The host's resent last game, under the number
-    the guest already has, ends its reconnecting.
+    the guest already has, ends its reconnecting. A room gone ends the reconnecting at once; a host away (its own
+    connection dropped) is waited for (slice 6).
 
 ## The online plan (Phase 13)
 
@@ -87,7 +88,8 @@ from the maintainer; slice 2 needs the Firebase project.
 - **Presence.** `.info/connected` and on-disconnect writes: a guest's `online: false` is the seam's `Disconnected`, and
     `HostSession` marks the seat away as it does now. The host's `hostOnline: false` tells guests the host has dropped.
 - **Connections only in a game.** The database is offline (`goOffline`) except while hosting, joining, or playing
-    online, with no disk cache, so the app holds no connection otherwise and the 100-connection cap counts only games.
+    online (and the launch after an app killed mid-game, to remove its room), with no disk cache, so the app holds no
+    connection otherwise and the 100-connection cap counts only games.
 
 ### Slices
 
@@ -164,18 +166,32 @@ from the maintainer; slice 2 needs the Firebase project.
         `ACCESS_NETWORK_STATE`).
     - Tests: `NetplayScreensTest` (the spoken code, the share text, both lobby failures, a failed join kept for another
         try), `NetplayGameTest`, `NetplaySessionsTest`, and `RelayNetplayTest` (an unreachable relay, busy and offline).
-6. **Mobile networks.**
-    - Every connect and join has a time limit (10 s): at Spark's cap, or with no internet, it fails with a message,
-        never a hang.
-    - **The host drops and comes back** (new, closing Nearby's known gap): guests see "Waiting for the host..." for
-        `RECONNECT_MILLIS`, the game frozen; the host's link back resumes the room. Only the host's Leave, or the time
-        running out, ends it. Protocol version 4 if this needs a message.
-    - Rooms tidied away: the host removes its room when the game ends or it leaves, and as it hosts again (slice 4),
-        and on each launch removes the room `hosts/{uid}` names (an app killed mid-game). The rules' one-day limit
-        covers the rest; Spark has no Cloud Functions.
-    - Turn timeouts, the CPU stepping in, Play Again, and rejoining by token, checked over the relay.
-    - Backups and device transfers: whether they carry Firebase's anonymous account (slice 4).
-    - `Distribution.netplay` gives `RelayNetplay` where `RelayFirebase.available`: online play in the play release.
+6. **Done** (2026-12-03): **mobile networks, and online play in the play app.**
+    - **Time limits**: opening a room or joining one gives up after `RelayNetplay.CONNECT_MILLIS` (10 s), as busy or
+        no internet, never a hang (at Spark's cap too), the session released and the database offline. A room claimed
+        after its host gave up is taken away again. A session's last writes hold the database online for 10 s at most.
+    - **The host drops and comes back** (closing Nearby's known gap). The host's session isn't told its guests are gone:
+        `Hosting.connected` is false, the board says "You've lost your connection: the others are waiting for you to
+        come back.", and a guest's turn isn't timed (`NetHosting`). Guests see `hostOnline` false, drop, and show
+        "Reconnecting to the host..." as for any lost link, each try refused as `HOST_AWAY` until the host is back; a
+        new join sees "That game's host has lost its connection. Try again in a moment." Once back, each guest has
+        `HOST_RETURN_GRACE_MILLIS` (10 s) to rejoin by token, with no CPU meanwhile; one that isn't back is gone, the
+        CPU playing it. No new message: protocol version 3 still.
+    - A guest whose room has gone (`NO_ROOM` while reconnecting: the host left, or the game ended) stops at its next
+        try, not after `RECONNECT_MILLIS`.
+    - **Rooms tidied away**: the host removes its room when the game ends or it leaves, and as it hosts again. The room
+        open is kept on the device (`PreferencesOpenRoom`, `netplay.xml`, left out of backups and transfers): at launch
+        (`Distribution.initialize`) a room an app killed mid-game left is removed, the only launch that connects. The
+        rules' one-day limit covers the rest; Spark has no Cloud Functions.
+    - **Backups carry Firebase's anonymous account** (Claude's call in slice 6, 2026-12-03, the maintainer's to overturn): the same player
+        on a new phone, joining as before. Its file's name holds the app id, a build variable, so a rule couldn't name
+        it anyway. Two phones from one backup share a uid, which matters only were both in the same game.
+    - Over the relay (`RelayNetplayTest`, 18 tests): the time limits, the host dropping (guests waiting, back within
+        the grace or gone after it), tidying at launch, and a game whose guest drops and rejoins its seat by token. Turn
+        timeouts, the CPU stepping in, and Play Again are the host's own (`NetHosting`), the same over any transport
+        (`NetplayGameTest`).
+    - **Online play in the play release**: `Distribution.netplay` gives the process's one `RelayNetplay` where
+        `RelayFirebase.available` (`NoNetplay` in every debug build, which has no Firebase ids).
 7. **Privacy and the listing.** The privacy policy's section 4a rewritten (game data and player names pass through
     Google's servers under an anonymous id, deleted with the room), the data-safety draft (`PUBLISHING.md`),
     `CLAUDE.md`'s aims (the play app's network use), `README.md`, and `assets/full-description.txt`.

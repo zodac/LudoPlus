@@ -219,7 +219,7 @@ the play app only (the maintainer, 2026-12-01). The design and slices are in `NE
     uid, tested on the Firebase emulator (`.github/scripts/test_relay.sh`); not in the app until slices 5 and 6.
 - [x] Slice 5 (2026-12-03): hosting and joining on screen: the lobby's code (spoken character by character) and Share
     Code, and every failure said plainly, with the code kept to try again.
-- [ ] Slice 6: mobile networks: time limits (never a hang, at Spark's cap too), the host dropping and coming back,
-    and rooms tidied away; then the relay in the play app (`Distribution.netplay`).
+- [x] Slice 6 (2026-12-03): mobile networks: time limits (never a hang, at Spark's cap too), the host dropping and
+    coming back (its guests waiting, untimed), rooms tidied away at launch; and the relay in the play app.
 - [ ] Slice 7: privacy policy, data-safety form, `CLAUDE.md`'s aims, `README.md`, and the store description.
 - [ ] Slice 8: checked on phones on different networks (one on mobile data), from the internal testing track.

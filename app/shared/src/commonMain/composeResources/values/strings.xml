@@ -729,10 +729,14 @@
     <string name="netplay_failed_no_room">No game is open under that code. Check it with the host, then try again.</string>
     <string name="netplay_failed_offline">This phone isn't online. Connect to the internet, then try again.</string>
     <string name="netplay_failed_busy">Online play is busy just now. Try again in a few minutes.</string>
+    <!-- Joining a game whose host's phone has lost its connection for now: the game is still there. -->
+    <string name="netplay_failed_host_away">That game's host has lost its connection. Try again in a moment.</string>
     <!-- On a guest's board while its link to the host is down in a game: it's joining the game again to get its seat back. -->
     <string name="netplay_reconnecting">Reconnecting to the host...</string>
     <!-- On a guest's board when the host says its turn is nearly up: the CPU makes the roll or move soon unless the player does. -->
     <string name="netplay_turn_ending">Your turn is nearly up: play now, or the CPU will.</string>
+    <!-- On the host's board while its own phone has lost its connection: the other phones wait for it, frozen. -->
+    <string name="netplay_host_offline">You've lost your connection: the others are waiting for you to come back.</string>
     <!-- On the host's board while a guest's phone is out of the game, until it's back: %1$s is its player's name. -->
     <string name="netplay_seat_away">%1$s dropped out: the CPU plays for now</string>
     <!-- On the host's board while more than one guest's phone is out of the game: %1$d is how many. -->

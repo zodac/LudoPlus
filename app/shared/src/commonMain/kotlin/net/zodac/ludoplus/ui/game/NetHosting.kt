@@ -60,6 +60,14 @@ internal class NetHosting(private val table: GameTable) {
     /** Why the room couldn't be opened, while this phone is trying to host; null otherwise. */
     val failure: StateFlow<LinkFailure?> = _failure.asStateFlow()
 
+    private val _offline = MutableStateFlow(false)
+
+    /**
+     * Whether this phone, hosting, has lost its own connection: its guests wait for it, and their turns aren't timed
+     * until it's back.
+     */
+    val offline: StateFlow<Boolean> = _offline.asStateFlow()
+
     /** Whether this phone is hosting: from [open] until [close]. */
     val isOpen: Boolean get() = session != null
 
@@ -95,6 +103,7 @@ internal class NetHosting(private val table: GameTable) {
             launch { opened.away.collect { _awaySeats.value = it } }
             launch { hosting.code.collect { _code.value = it } }
             launch { hosting.failure.collect { _failure.value = it } }
+            launch { hosting.connected.collect(::connectionChanged) }
             opened.actions.collect(::onGuestAction)
         }
     }
@@ -148,7 +157,23 @@ internal class NetHosting(private val table: GameTable) {
         _lobby.value = null
         _code.value = null
         _failure.value = null
+        _offline.value = false
         _awaySeats.value = emptySet()
+    }
+
+    /**
+     * This phone's own connection is down ([connected] false) or back: a guest's turn isn't timed while it's down, as the
+     * guest can't play it, and is timed afresh once it's back.
+     */
+    private fun connectionChanged(connected: Boolean) {
+        _offline.value = !connected
+        if (!connected) {
+            guestTurn?.cancel()
+            guestTurn = null
+            guestTurnState = null
+        } else {
+            table.game?.let { if (started != null) timeGuestTurn(it) }
+        }
     }
 
     /**
@@ -156,7 +181,8 @@ internal class NetHosting(private val table: GameTable) {
      * [TURN_WARNING_MILLIS] before the end: one it doesn't make by then, the CPU makes, and the rest of the turn with it.
      */
     private fun timeGuestTurn(game: StartedGame) {
-        val waiting = !game.state.isFinished && game.players[game.state.current].type == PlayerType.ONLINE && !computerPlaysFor(game)
+        val waiting = !_offline.value && !game.state.isFinished && game.players[game.state.current].type == PlayerType.ONLINE &&
+            !computerPlaysFor(game)
         if (waiting && guestTurn?.isActive == true && guestTurnState == game.state) return
         guestTurn?.cancel()
         guestTurn = null
