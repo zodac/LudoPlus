@@ -1,2 +1,0 @@
-- Replaced Nearby Play with true online: host a game, share a code, and friends join from their own phones
-- A player whose phone drops out can rejoin their seat while the computer plays for them, and if the host drops out, everyone waits for them to come back
