@@ -1,2 +1,0 @@
-- Fixing some issues with online play
-- Better error handling for online play issues/Firebase integration
