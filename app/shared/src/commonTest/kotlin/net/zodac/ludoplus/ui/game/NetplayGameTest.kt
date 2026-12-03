@@ -465,6 +465,25 @@ class NetplayGameTest {
     }
 
     @Test
+    fun `a guest the relay won't let back in stops waiting at once`() = runTest(dispatcher) {
+        val start = StartedGame(GameMode.CLASSIC, players, GameState.new(GameMode.CLASSIC, 2, first = 0), first = 0, id = "a".repeat(32))
+        val guest = viewModel()
+        val host = joinedGuest(guest)
+        host.send("jo", NetMessage.Game(1, SavedGameJson.encode(start)))
+        runCurrent()
+        relay.offline("host")
+        advanceTimeBy(NetJoining.REJOIN_RETRY_MILLIS)
+        runCurrent()
+        assertIs<GuestState.Reconnecting>(guest.guestState.value)
+
+        relay.unverified("jo")
+        relay.online("host")
+        advanceTimeBy(NetJoining.REJOIN_RETRY_MILLIS)
+        runCurrent()
+        assertEquals(GuestState.Lost, guest.guestState.value)
+    }
+
+    @Test
     fun `a guest whose host won't have it back gives up`() = runTest(dispatcher) {
         val guest = viewModel()
         val host = joinedGuest(guest)

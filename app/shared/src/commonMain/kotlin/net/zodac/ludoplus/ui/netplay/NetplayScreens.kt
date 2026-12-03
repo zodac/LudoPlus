@@ -63,6 +63,7 @@ import net.zodac.ludoplus.resources.netplay_failed_busy
 import net.zodac.ludoplus.resources.netplay_failed_host_away
 import net.zodac.ludoplus.resources.netplay_failed_no_room
 import net.zodac.ludoplus.resources.netplay_failed_offline
+import net.zodac.ludoplus.resources.netplay_failed_unverified
 import net.zodac.ludoplus.resources.netplay_host_hint
 import net.zodac.ludoplus.resources.netplay_join_action
 import net.zodac.ludoplus.resources.netplay_join_title
@@ -257,6 +258,7 @@ private fun FailureText(failure: LinkFailure) {
         LinkFailure.HOST_AWAY -> stringResource(Res.string.netplay_failed_host_away)
         LinkFailure.OFFLINE -> stringResource(Res.string.netplay_failed_offline)
         LinkFailure.BUSY -> stringResource(Res.string.netplay_failed_busy)
+        LinkFailure.UNVERIFIED -> stringResource(Res.string.netplay_failed_unverified)
     }
     Text(
         message,

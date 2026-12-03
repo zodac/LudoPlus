@@ -157,11 +157,11 @@ from the maintainer; slice 2 needs the Firebase project.
     - The lobby shows the code large under "Game code", with Share Code (`PlatformServices.shareText`, Android's share
         sheet: "Join my game of LudoPlus! Open New Game, choose Join with a code, and enter K7QM3X."). TalkBack: one
         stop, "Game code" and the code's characters one by one (a `VerbatimTtsAnnotation`), a polite live region. A room
-        that can't be opened says why ("busy" or "no internet") with Try Again.
+        that can't be opened says why ("busy", "no internet", or Google Play couldn't check this phone) with Try Again.
     - "Join with a code": the field (`JoinCode.normalise`d as it's typed) and Join. Each failure said plainly, as a
         polite live region: no game under the code (`GuestState.Failed`), full, already started, update the app, no
-        internet, online play busy. A join that's over (failed, refused, lost, or ended) brings the field back with its
-        code, to try again (`GameViewModel.clearJoined`).
+        internet, online play busy, Google Play couldn't check this phone. A join that's over (failed, refused, lost,
+        or ended) brings the field back with its code, to try again (`GameViewModel.clearJoined`).
     - `RelayNetplay` tells offline from busy by Android's validated network (`hasInternet`, the play manifest's
         `ACCESS_NETWORK_STATE`).
     - **The project number** (2026-12-04): 1.4.0 could never host or join. App Check's Play Integrity provider asks
@@ -182,6 +182,12 @@ from the maintainer; slice 2 needs the Firebase project.
         ends) with that message alone. Sign-in now waits for App Check's answer first, and `RelayNetplay` keeps the
         first failure since a token; a report without a token says the latest, then `First failure:` with that one
         (`Error returned from API. code: <HTTP code> body: <Firebase's reason>`), both suppressed in it.
+    - **A phone App Check refuses** (2026-12-04): before signing in, every host and join asks App Check for a token.
+        A refusal (`RelayNetplay.appCheckRefusal`: Play Integrity failing on the phone, by its code, or Firebase's
+        exchange answering 400, 403, or 404) is `LinkFailure.UNVERIFIED`, not the crash page: "Google Play couldn't
+        check this phone, so it can't play online…", and a guest reconnecting gives up at once. Why is logged under
+        `LudoPlusNetplay` in plain words (`adb logcat -s LudoPlusNetplay`), with the first failure. App Check's load,
+        or a failure it can't tell, goes on to sign in as before.
     - Tests: `NetplayScreensTest` (the spoken code, the share text, both lobby failures, a failed join kept for another
         try), `NetplayGameTest`, `NetplaySessionsTest`, and `RelayNetplayTest` (an unreachable relay, busy and offline).
 6. **Done** (2026-12-03): **mobile networks, and online play in the play app.**

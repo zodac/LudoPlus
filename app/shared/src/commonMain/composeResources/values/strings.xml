@@ -729,6 +729,9 @@
     <string name="netplay_failed_no_room">No game is open under that code. Check it with the host, then try again.</string>
     <string name="netplay_failed_offline">This phone isn't online. Connect to the internet, then try again.</string>
     <string name="netplay_failed_busy">Online play is busy just now. Try again in a few minutes.</string>
+    <!-- Why a game couldn't be joined or hosted: Google Play wouldn't vouch for this phone or this copy of the app
+         (Play Integrity), so online play won't let it in. -->
+    <string name="netplay_failed_unverified">Google Play couldn't check this phone, so it can't play online. Install the app from Google Play, update Google Play, then try again.</string>
     <!-- Joining a game whose host's phone has lost its connection for now: the game is still there. -->
     <string name="netplay_failed_host_away">That game's host has lost its connection. Try again in a moment.</string>
     <!-- On a guest's board while its link to the host is down in a game: it's joining the game again to get its seat back. -->

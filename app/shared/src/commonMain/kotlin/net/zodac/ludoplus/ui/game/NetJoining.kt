@@ -105,9 +105,9 @@ internal class NetJoining(
                 is LinkEvent.Disconnected -> {
                     link = null
                     joined.lost(event.failure)
-                    // A room gone is a game over: no host to wait for. Otherwise a new link that failed is tried again,
-                    // after a wait (the host may be away for a moment, or this phone).
-                    if (event.failure == LinkFailure.NO_ROOM) joined.giveUp() else relink?.invoke()
+                    // A room gone is a game over: no host to wait for, as is a phone the relay won't let in. Otherwise
+                    // a new link that failed is tried again, after a wait (the host may be away for a moment, or this phone).
+                    if (event.failure in FINAL_FAILURES) joined.giveUp() else relink?.invoke()
                 }
             }
         }
@@ -151,5 +151,8 @@ internal class NetJoining(
 
         /** How long a guest reconnecting waits after a failed link before trying again. */
         const val REJOIN_RETRY_MILLIS = 3_000L
+
+        /** The failures a guest reconnecting doesn't try again after: no room left, or a phone the relay won't let in. */
+        private val FINAL_FAILURES = setOf(LinkFailure.NO_ROOM, LinkFailure.UNVERIFIED)
     }
 }

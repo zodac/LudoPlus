@@ -34,6 +34,7 @@ internal class InMemoryRelay(private val random: Random = Random(0), dispatcher:
 
     private val rooms = LinkedHashMap<String, Room>()
     private val offline = mutableSetOf<String>()
+    private val unverified = mutableSetOf<String>()
 
     /** The rooms open, by code. */
     val codes: Set<String> get() = rooms.keys
@@ -49,6 +50,17 @@ internal class InMemoryRelay(private val random: Random = Random(0), dispatcher:
         override val available = true
 
         override fun host(name: String, events: (LinkEvent) -> Unit): Hosting {
+            if (id in unverified) {
+                return object : Hosting {
+                    override val code: StateFlow<String?> = MutableStateFlow(null)
+                    override val failure: StateFlow<LinkFailure?> = MutableStateFlow(LinkFailure.UNVERIFIED)
+                    override val connected: StateFlow<Boolean> = MutableStateFlow(true)
+
+                    override fun send(endpoint: String, bytes: ByteArray) = Unit
+
+                    override fun close() = Unit
+                }
+            }
             var code = JoinCode.generate(random)
             while (code in rooms) code = JoinCode.generate(random)
             val room = Room(code, id, events)
@@ -80,9 +92,10 @@ internal class InMemoryRelay(private val random: Random = Random(0), dispatcher:
         }
 
         override fun join(code: String, name: String, events: (LinkEvent) -> Unit): Joining {
-            val room = rooms[code]?.takeIf { it.hostOnline && id !in offline }
+            val room = rooms[code]?.takeIf { it.hostOnline && id !in offline && id !in unverified }
             if (room == null) {
                 val failure = when {
+                    id in unverified -> LinkFailure.UNVERIFIED
                     id in offline -> LinkFailure.OFFLINE
                     code in rooms -> LinkFailure.HOST_AWAY
                     else -> LinkFailure.NO_ROOM
@@ -132,6 +145,11 @@ internal class InMemoryRelay(private val random: Random = Random(0), dispatcher:
                 post { events(LinkEvent.Disconnected(room.host)) }
             }
         }
+    }
+
+    /** The phone [id] is one the relay won't let in from now on (Google Play wouldn't vouch for it): it can't host or join. */
+    fun unverified(id: String) {
+        unverified += id
     }
 
     /**

@@ -62,6 +62,9 @@ enum class LinkFailure {
 
     /** The relay can't be reached, or won't take another phone just now, though this phone is online. */
     BUSY,
+
+    /** Google Play wouldn't vouch for this phone or this copy of the app, so the relay won't let it in. */
+    UNVERIFIED,
 }
 
 /** A phone hosting: its room's [code], once it has one, and its links to its guests until [close]. */

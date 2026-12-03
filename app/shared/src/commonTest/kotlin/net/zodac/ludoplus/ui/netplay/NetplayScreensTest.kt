@@ -124,6 +124,14 @@ class NetplayScreensTest : UiTest() {
         roomFails(LinkFailure.OFFLINE, "This phone isn't online. Connect to the internet, then try again.")
     }
 
+    @Test
+    fun `a room this phone isn't let in to open says Google Play couldn't check it - and Try Again opens another`() = uiTest {
+        roomFails(
+            LinkFailure.UNVERIFIED,
+            "Google Play couldn't check this phone, so it can't play online. Install the app from Google Play, update Google Play, then try again.",
+        )
+    }
+
     private fun roomFails(failure: LinkFailure, message: String) {
         val netplay = FailingNetplay(failure)
         showLobby(netplay)
@@ -155,5 +163,19 @@ class NetplayScreensTest : UiTest() {
         compose.onNode(hasText("Join") and hasClickAction()).performClick()
         awaitText("This phone isn't online. Connect to the internet, then try again.")
         assertTrue(compose.onAllNodes(hasText("No game is open", substring = true)).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun `a phone the relay won't let in - joining says Google Play couldn't check it, and the code stays`() = uiTest {
+        val relay = InMemoryRelay()
+        val host = ScriptedHost(relay, id = "sam")
+        relay.unverified("jo")
+        showJoin(relay.phone("jo"))
+        compose.onNode(hasSetTextAction()).performTextInput(host.code)
+        compose.onNode(hasText("Join") and hasClickAction()).performClick()
+
+        awaitText("Google Play couldn't check this phone, so it can't play online. Install the app from Google Play, update Google Play, then try again.")
+        compose.onNode(hasSetTextAction()).assert(hasText(host.code))
+        compose.onNode(hasText("Join") and hasClickAction()).assertIsEnabled()
     }
 }

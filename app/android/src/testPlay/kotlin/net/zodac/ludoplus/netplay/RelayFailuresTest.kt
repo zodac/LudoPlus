@@ -1,12 +1,15 @@
 package net.zodac.ludoplus.netplay
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.Status
 import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.database.DatabaseError
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,6 +52,37 @@ class RelayFailuresTest {
         assertEquals(DatabaseError.UNKNOWN_ERROR, RelayNetplay.readCode(offline))
         assertEquals("Client is offline", RelayNetplay.describe(offline))
         assertEquals(DatabaseError.UNKNOWN_ERROR, RelayNetplay.readCode(null))
+    }
+
+    @Test
+    fun `App Check - Play Integrity failing on the phone is a refusal said plainly, unless it's load`() {
+        assertEquals(
+            "There's no official Google Play Store on this phone. (Play Integrity error -2)",
+            RelayNetplay.appCheckRefusal(ApiException(Status(-2))),
+        )
+        assertEquals("Google Play services needs an update. (Play Integrity error -15)", RelayNetplay.appCheckRefusal(ApiException(Status(-15))))
+        assertEquals("Play Integrity failed on the phone. (Play Integrity error -13)", RelayNetplay.appCheckRefusal(ApiException(Status(-13))))
+        for (load in listOf(-3, -8, -12, -17, -100)) assertNull("code $load", RelayNetplay.appCheckRefusal(ApiException(Status(load))))
+    }
+
+    @Test
+    fun `App Check - Firebase refusing the verdict is a refusal with its reason, its load or a retry's refusal not`() {
+        val body = "{\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"App attestation failed.\",\n    \"status\": \"PERMISSION_DENIED\"\n  }\n}\n"
+        assertEquals(
+            "Firebase refused this phone's Play Integrity verdict (HTTP 403: App attestation failed.). What it asks for is under " +
+                "App Check > Apps > Play Integrity in the Firebase console.",
+            RelayNetplay.appCheckRefusal(FirebaseException("Error returned from API. code: 403 body: $body")),
+        )
+        assertEquals(
+            "Firebase refused this phone's Play Integrity verdict (HTTP 400: Bad request). What it asks for is under " +
+                "App Check > Apps > Play Integrity in the Firebase console.",
+            RelayNetplay.appCheckRefusal(FirebaseException("Error returned from API. code: 400 body: Bad request")),
+        )
+        assertNull(RelayNetplay.appCheckRefusal(FirebaseException("Error returned from API. code: 503 body: Service unavailable.")))
+        assertNull(RelayNetplay.appCheckRefusal(FirebaseException("Error returned from API. code: 429 body: Quota exceeded.")))
+        assertNull(RelayNetplay.appCheckRefusal(FirebaseException("Too many attempts.")))
+        assertNull(RelayNetplay.appCheckRefusal(java.io.IOException("Unable to resolve host")))
+        assertNull(RelayNetplay.appCheckRefusal(null))
     }
 
     @Test

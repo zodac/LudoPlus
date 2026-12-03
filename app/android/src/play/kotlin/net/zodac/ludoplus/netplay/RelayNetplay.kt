@@ -3,6 +3,7 @@ package net.zodac.ludoplus.netplay
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseNetworkException
@@ -36,7 +37,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * opened is [Hosting.failure]: [LinkFailure.NO_ROOM] or [LinkFailure.HOST_AWAY] for the room, otherwise
  * [LinkFailure.OFFLINE] or [LinkFailure.BUSY] as [online] says whether this phone is on the internet. Those last two
  * are for the relay out of reach or under load alone ([isLoad]): no answer in time, a network error, the service
- * unavailable, a transaction retried too often, sign-in's rate limit, or a database that was never connected. Any
+ * unavailable, a transaction retried too often, sign-in's rate limit, or a database that was never connected. A phone
+ * App Check refuses a token ([appCheckRefusal]) is [LinkFailure.UNVERIFIED], with why logged under [LOG_TAG]. Any
  * other failure (the relay refusing a request, App Check rejecting this install) is an error: the session ends without
  * a failure, and a [RelayException] saying what failed, with App Check's token status, goes to [report], which by
  * default throws it on the main thread for the crash page. So does a listener the relay cancels. A host whose own
@@ -92,6 +94,7 @@ internal class RelayNetplay(
                 }
             },
             failed = { release(relay) },
+            unverified = { release(relay) },
         )
     }
 
@@ -99,12 +102,13 @@ internal class RelayNetplay(
     private fun connected(relay: RelayServices): Boolean = connections[relay.database] == true
 
     /**
-     * Puts the database online for one more session and signs in, then [ready] with this phone's uid; or [failed], with
-     * sign-in's exception. Sign-in waits for App Check's answer first, so its failure is [appCheckFailure] (sign-in
-     * then goes ahead regardless). Each is paired with one [release]. Online every time, not only for the first session:
-     * one that's over holds its count until its last writes get through, which may need this.
+     * Puts the database online for one more session, asks App Check for a token, and signs in, then [ready] with this
+     * phone's uid; or [failed], with sign-in's exception; or [unverified] when App Check refuses this phone, why
+     * logged. A failure of App Check's that isn't a refusal (load, or one it can't tell) goes on to sign in all the
+     * same. Each is paired with one [release]. Online every time, not only for the first session: one that's over
+     * holds its count until its last writes get through, which may need this.
      */
-    private fun open(relay: RelayServices, ready: (String) -> Unit, failed: (Exception?) -> Unit) {
+    private fun open(relay: RelayServices, ready: (String) -> Unit, failed: (Exception?) -> Unit, unverified: () -> Unit) {
         sessions++
         if (relay.database !in connections) {
             connections[relay.database] = false
@@ -117,12 +121,12 @@ internal class RelayNetplay(
             })
         }
         relay.database.goOnline()
-        val user = relay.auth.currentUser
-        if (user != null) {
-            main.post { ready(user.uid) }
-            return
-        }
         fun signIn() {
+            val user = relay.auth.currentUser
+            if (user != null) {
+                ready(user.uid)
+                return
+            }
             relay.auth.signInAnonymously().addOnCompleteListener { task ->
                 val uid = if (task.isSuccessful) relay.auth.currentUser?.uid else null
                 if (uid != null) {
@@ -135,11 +139,20 @@ internal class RelayNetplay(
         }
         val appCheck = relay.appCheck
         if (appCheck == null) {
-            signIn()
-        } else {
-            appCheck.getAppCheckToken(false).addOnCompleteListener { token ->
-                heard(token)
+            main.post { signIn() }
+            return
+        }
+        appCheck.getAppCheckToken(false).addOnCompleteListener { token ->
+            heard(token)
+            val first = appCheckFailure
+            val why = if (token.isSuccessful) null else appCheckRefusal(first)
+            if (why == null) {
                 signIn()
+            } else {
+                val latest = token.exception?.takeIf { it.message != first?.message }
+                val then = latest?.let { "\nThen: ${it.message}" }.orEmpty()
+                Log.e(LOG_TAG, "This phone can't play online: App Check refused it a token. $why$then", first)
+                unverified()
             }
         }
     }
@@ -303,14 +316,14 @@ internal class RelayNetplay(
             open(relay, ready = { uid ->
                 this.uid = uid
                 if (!closed) tidyThenClaim()
-            }, failed = { error -> if (isLoad(error)) failed() else broke("Couldn't sign in", error) })
+            }, failed = { error -> if (isLoad(error)) failed() else broke("Couldn't sign in", error) }, unverified = { failed(LinkFailure.UNVERIFIED) })
             main.postDelayed(timedOut, connectMillis)
         }
 
-        /** No room: why, and the session over. */
-        private fun failed() {
+        /** No room: why ([why], or out of reach), and the session over. */
+        private fun failed(why: LinkFailure = unreachable()) {
             if (closed) return
-            failure.value = unreachable()
+            failure.value = why
             end()
         }
 
@@ -494,7 +507,7 @@ internal class RelayNetplay(
             held = true
             open(relay, ready = { uid -> if (!closed) findRoom(uid) }, failed = { error ->
                 if (isLoad(error)) refused(unreachable()) else broke("Couldn't sign in", error)
-            })
+            }, unverified = { refused(LinkFailure.UNVERIFIED) })
             main.postDelayed(timedOut, connectMillis)
         }
 
@@ -653,6 +666,53 @@ internal class RelayNetplay(
          */
         internal fun appCheckStatus(messages: List<String>): String =
             "no token: " + messages.first() + messages.drop(1).joinToString("") { "\nFirst failure: $it" }
+
+        /** Play Integrity's failures on the phone that are load, or passing: busy, not a refusal. */
+        private val INTEGRITY_LOAD = setOf(-3, -8, -12, -17, -100)
+
+        /** What Play Integrity's other failures on the phone mean, by code. */
+        private val INTEGRITY_REFUSALS = mapOf(
+            -1 to "Play Integrity isn't available on this phone: no Play Store, or one too old.",
+            -2 to "There's no official Google Play Store on this phone.",
+            -4 to "No Google account is signed in to the Play Store.",
+            -5 to "Google Play doesn't know this app is installed.",
+            -6 to "Google Play services is missing or turned off.",
+            -7 to "The app's identity didn't match Google Play's records.",
+            -9 to "The Play Store's integrity service couldn't be reached: the Play Store may need an update.",
+            -14 to "The Play Store needs an update.",
+            -15 to "Google Play services needs an update.",
+            -16 to "The app asked Play Integrity for the wrong Cloud project: a build problem, not the phone's.",
+        )
+
+        /** App Check's exchange failing on Firebase's side: its HTTP code, and the body. */
+        private val API_ERROR = Regex("""Error returned from API\. code: (\d+) body: (.*)""", RegexOption.DOT_MATCHES_ALL)
+
+        /** The message in an error body from Google's APIs. */
+        private val API_MESSAGE = Regex(""""message"\s*:\s*"([^"]*)"""")
+
+        /**
+         * Why App Check refused this phone a token, said plainly, from its first failure since a token ([error]); null
+         * when it's load (no internet, a service unavailable, a rate limit) or a failure it can't tell. A refusal is
+         * Play Integrity failing on the phone (`IntegrityServiceException`, an [ApiException] by Play Integrity's code)
+         * or Firebase refusing the verdict (400, 403, or 404 from App Check's exchange).
+         */
+        internal fun appCheckRefusal(error: Exception?): String? {
+            if (error is ApiException) {
+                val code = error.statusCode
+                if (code in INTEGRITY_LOAD) return null
+                val what = INTEGRITY_REFUSALS[code] ?: "Play Integrity failed on the phone."
+                return "$what (Play Integrity error $code)"
+            }
+            val api = API_ERROR.find(error?.message.orEmpty())?.groupValues ?: return null
+            val code = api[1].toInt()
+            if (code !in REFUSAL_HTTP_CODES) return null
+            val reason = API_MESSAGE.find(api[2])?.groupValues?.get(1) ?: api[2].trim()
+            return "Firebase refused this phone's Play Integrity verdict (HTTP $code: $reason). What it asks for is under " +
+                "App Check > Apps > Play Integrity in the Firebase console."
+        }
+
+        /** App Check's exchange's refusals, rather than load. */
+        private val REFUSAL_HTTP_CODES = setOf(400, 403, 404)
 
         /** Whether sign-in's failure ([error]) is for want of a way through, or its rate limit: load, not an error. */
         internal fun isSignInLoad(error: Exception?): Boolean = error is FirebaseNetworkException || error is FirebaseTooManyRequestsException

@@ -376,25 +376,40 @@ class RelayNetplayTest {
     }
 
     @Test
-    fun `App Check refusing - the report names its first failure, not only the retry's refusal that follows it`() {
+    fun `App Check refusing this phone - joining and opening a room fail as unverified, not errors, and nothing is told`() {
+        val host = Phone()
+        val code = checkNotNull(host.host().code.value)
+
+        val phone = Phone(appCheckFailures = listOf(REFUSED, "Too many attempts."))
+        val hosting = phone.netplay.host("Sam") {}
+        phone.join(code)
+
+        await("both failed") { hosting.failure.value != null && phone.events.isNotEmpty() }
+        assertEquals(LinkFailure.UNVERIFIED, hosting.failure.value)
+        assertEquals(listOf<LinkEvent>(LinkEvent.Disconnected(code, LinkFailure.UNVERIFIED)), phone.events)
+        assertNull(hosting.code.value)
+        assertEquals(emptyList<RelayException>(), phone.errors)
+        assertEquals("", phone.uid)
+    }
+
+    @Test
+    fun `App Check failing short of a refusal - sign-in goes ahead, and a report names its first failure, not only the retry's`() {
         val host = Phone()
         val code = checkNotNull(host.host().code.value)
         owner("PUT", ".settings/rules", LOCKED)
 
-        val guest = Phone(appCheckFailures = listOf("Error returned from API. code: 403 body: App attestation failed.", "Too many attempts."))
+        val unavailable = "Error returned from API. code: 503 body: Service unavailable."
+        val guest = Phone(appCheckFailures = listOf(unavailable, "Too many attempts."))
         guest.join(code)
 
         await("reported") { guest.errors.isNotEmpty() }
         val error = guest.errors.single()
         assertEquals(
             "Couldn't join a game: Couldn't find the room: Permission denied (-3)\nApp Check: no token: Too many attempts.\n" +
-                "First failure: Error returned from API. code: 403 body: App attestation failed.",
+                "First failure: $unavailable",
             error.message,
         )
-        assertEquals(
-            listOf("Too many attempts.", "Error returned from API. code: 403 body: App attestation failed."),
-            error.suppressed.map { it.message },
-        )
+        assertEquals(listOf("Too many attempts.", unavailable), error.suppressed.map { it.message })
     }
 
     @Test
@@ -605,6 +620,9 @@ class RelayNetplayTest {
     private companion object {
         const val PROJECT = "demo-ludoplus"
         const val NAMESPACE = "$PROJECT-default-rtdb"
+
+        /** App Check's exchange refusing a phone's verdict, as Firebase words it. */
+        const val REFUSED = "Error returned from API. code: 403 body: {\"error\": {\"code\": 403, \"message\": \"App attestation failed.\"}}"
 
         /** Rules that refuse every read and write, as a database still locked, or App Check refusing, would. */
         const val LOCKED = """{"rules": {".read": false, ".write": false}}"""
