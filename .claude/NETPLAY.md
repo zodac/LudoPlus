@@ -164,6 +164,14 @@ from the maintainer; slice 2 needs the Firebase project.
         code, to try again (`GameViewModel.clearJoined`).
     - `RelayNetplay` tells offline from busy by Android's validated network (`hasInternet`, the play manifest's
         `ACCESS_NETWORK_STATE`).
+    - **Busy is load alone** (2026-12-03, after 1.4.0's testers met "busy" with an idle relay): no answer in time, a
+        network error, `UNAVAILABLE`, `DISCONNECTED`, `MAX_RETRIES`, sign-in's network failure or rate limit, or a read
+        while the database was never connected. With no internet, any failure is "no internet". Anything else (the
+        rules refusing, App Check rejecting the install, a bad token, a listener cancelled mid-game) is an error: the
+        session ends with no failure shown, and a `RelayException` saying what failed, with whether App Check gives
+        the install a token (its failure suppressed in it), is thrown on the main thread for the crash page and its
+        Report on GitHub (`DESIGN.md`, "Errors"). Messages name no code or uid. `RelayFailuresTest` covers the
+        sorting; `RelayNetplayTest` locks the emulator's rules to provoke refusals.
     - Tests: `NetplayScreensTest` (the spoken code, the share text, both lobby failures, a failed join kept for another
         try), `NetplayGameTest`, `NetplaySessionsTest`, and `RelayNetplayTest` (an unreachable relay, busy and offline).
 6. **Done** (2026-12-03): **mobile networks, and online play in the play app.**

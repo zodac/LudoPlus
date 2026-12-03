@@ -12,6 +12,7 @@ import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
 import java.net.HttpURLConnection
+import java.io.File
 import java.net.URI
 import java.time.Duration
 import kotlin.random.Random
@@ -24,6 +25,7 @@ import net.zodac.ludoplus.model.PlayerType
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -51,10 +53,14 @@ class RelayNetplayTest {
         owner("DELETE", "")
     }
 
-    /** Each phone offline when its test is done. Not deleted: Firebase Auth keeps hold of the first app it was used with. */
+    /**
+     * Each phone offline when its test is done, and the rules as they ship again. Not deleted: Firebase Auth keeps hold of
+     * the first app it was used with.
+     */
     @After
     fun offline() {
         for (app in apps) FirebaseDatabase.getInstance(app).goOffline()
+        if (database != null) owner("PUT", ".settings/rules", rules())
     }
 
     /** A phone on the relay: its own Firebase app, signed in anonymously as it first hosts or joins. */
@@ -68,6 +74,9 @@ class RelayNetplayTest {
         val openRoom = RelayNetplay.OpenRoom.InMemory()
         var netplay: RelayNetplay
         val events = mutableListOf<LinkEvent>()
+
+        /** The errors its relay reported, in place of the crash page. */
+        val errors = mutableListOf<RelayException>()
 
         init {
             val options = FirebaseOptions.Builder()
@@ -90,7 +99,7 @@ class RelayNetplayTest {
         }
 
         /** This phone's relay, as the app makes it at launch: [restart] makes another, as after the app was killed. */
-        private fun relay() = RelayNetplay({ services }, random, { online }, openRoom, CONNECT_MILLIS, GRACE_MILLIS)
+        private fun relay() = RelayNetplay({ services }, random, { online }, openRoom, CONNECT_MILLIS, GRACE_MILLIS) { errors += it }
 
         fun restart() {
             netplay = relay()
@@ -184,17 +193,16 @@ class RelayNetplayTest {
     }
 
     @Test
-    fun `a relay out of reach - a join and a room fail as busy while the phone is online, as no internet while it isn't`() {
-        for ((online, failure) in listOf(true to LinkFailure.BUSY, false to LinkFailure.OFFLINE)) {
-            val phone = Phone(reachable = false, online = online)
-            val hosting = phone.netplay.host("Sam") {}
-            phone.join("ABC234")
+    fun `sign-in out of reach with the phone off the internet - a join and a room fail as no internet, not errors`() {
+        val phone = Phone(reachable = false, online = false)
+        val hosting = phone.netplay.host("Sam") {}
+        phone.join("ABC234")
 
-            await("both failed") { hosting.failure.value != null && phone.events.isNotEmpty() }
-            assertEquals(failure, hosting.failure.value)
-            assertEquals(null, hosting.code.value)
-            assertEquals(listOf(LinkEvent.Disconnected("ABC234", failure)), phone.events)
-        }
+        await("both failed") { hosting.failure.value != null && phone.events.isNotEmpty() }
+        assertEquals(LinkFailure.OFFLINE, hosting.failure.value)
+        assertEquals(null, hosting.code.value)
+        assertEquals(listOf(LinkEvent.Disconnected("ABC234", LinkFailure.OFFLINE)), phone.events)
+        assertEquals(emptyList<RelayException>(), phone.errors)
     }
 
     @Test
@@ -328,6 +336,53 @@ class RelayNetplayTest {
         assertEquals(LinkFailure.BUSY, hosting.failure.value)
         assertEquals(listOf(LinkEvent.Disconnected("ABC234", LinkFailure.BUSY)), phone.events)
         assertTrue(!connected())
+        assertEquals(emptyList<RelayException>(), phone.errors)
+    }
+
+    @Test
+    fun `a relay that refuses - opening a room and joining one are errors reported, not busy, and nothing is told`() {
+        val host = Phone()
+        val code = checkNotNull(host.host().code.value)
+        owner("PUT", ".settings/rules", LOCKED)
+
+        val phone = Phone()
+        val hosting = phone.netplay.host("Sam") {}
+        phone.join(code)
+
+        await("both reported") { phone.errors.size == 2 }
+        assertEquals(
+            setOf("Couldn't open a room: Permission denied (-3)", "Couldn't join a game: Couldn't find the room: Permission denied (-3)"),
+            phone.errors.map { it.message }.toSet(),
+        )
+        assertNull(hosting.failure.value)
+        assertNull(hosting.code.value)
+        assertEquals(emptyList<LinkEvent>(), phone.events)
+    }
+
+    @Test
+    fun `a room that refuses its guest - going online in it is an error reported`() {
+        val host = Phone()
+        val code = checkNotNull(host.host().code.value)
+        await("the host online") { owner("GET", "rooms/$code/hostOnline") == "true" }
+        // More than a day old: the rules take no more guests.
+        owner("PUT", "rooms/$code/meta/created", "0")
+
+        val guest = Phone()
+        guest.join(code)
+
+        await("reported") { guest.errors.isNotEmpty() }
+        assertEquals(listOf("Couldn't join a game: Couldn't go online in the room: Permission denied (-3)"), guest.errors.map { it.message })
+        assertEquals(emptyList<LinkEvent>(), guest.events)
+    }
+
+    @Test
+    fun `a listener the relay cancels mid-game - an error reported`() {
+        val host = Phone()
+        host.host()
+        owner("PUT", ".settings/rules", LOCKED)
+
+        await("reported") { host.errors.isNotEmpty() }
+        assertTrue(host.errors.first().message.orEmpty().startsWith("A listener was cancelled: "))
     }
 
     @Test
@@ -490,6 +545,12 @@ class RelayNetplayTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(POLL_MILLIS))
     }
 
+    /** The rules as they ship, read from the repository. */
+    private fun rules(): String {
+        val file = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "firebase/database.rules.json") }.first { it.exists() }
+        return file.readText()
+    }
+
     /** The emulator's database at [path] as its owner, past the rules: what [method] gives back, as JSON. */
     private fun owner(method: String, path: String, body: String? = null): String {
         val connection = URI("http://$database/$path.json?ns=$NAMESPACE").toURL().openConnection() as HttpURLConnection
@@ -506,6 +567,9 @@ class RelayNetplayTest {
     private companion object {
         const val PROJECT = "demo-ludoplus"
         const val NAMESPACE = "$PROJECT-default-rtdb"
+
+        /** Rules that refuse every read and write, as a database still locked, or App Check refusing, would. */
+        const val LOCKED = """{"rules": {".read": false, ".write": false}}"""
         const val TIMEOUT_MILLIS = 15_000L
         const val POLL_MILLIS = 10L
 

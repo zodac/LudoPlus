@@ -453,6 +453,8 @@ can't is a page saying so, with the stack trace to report. The app never just cl
         removed (`gameRemoved`).
     - `InProgressGameRepository` removes it at the app's next start, before anything reads the save, however the page was
         closed: Restart, Back, reported or not, or swiped away. No copy of it comes back from a merge (`FINISHED_KEY`).
+- **Online play's errors** (the play app): a relay failure that isn't load (`NETPLAY.md`, slice 5's "Busy is load
+    alone") is thrown on the main thread as a `RelayException`, so it reaches the crash page as any other error.
 - **Not caught**: native crashes and ANRs.
 - **Trying it**: a debug build's crash mode on Settings > About (see "Superuser modes"). The taps on the name are
     raw gestures, attached only in a debug build, so no other build has them and TalkBack is never handed a dead link.

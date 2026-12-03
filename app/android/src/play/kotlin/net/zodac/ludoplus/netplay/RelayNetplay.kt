@@ -5,10 +5,13 @@ import android.os.Looper
 import android.util.Log
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.database.ChildEventListener
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.MutableData
 import com.google.firebase.database.Query
 import com.google.firebase.database.ServerValue
@@ -30,7 +33,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *
  * A join that fails is a [LinkEvent.Disconnected] with no [LinkEvent.Connected] before it, and a room that can't be
  * opened is [Hosting.failure]: [LinkFailure.NO_ROOM] or [LinkFailure.HOST_AWAY] for the room, otherwise
- * [LinkFailure.OFFLINE] or [LinkFailure.BUSY] as [online] says whether this phone is on the internet. A host whose own
+ * [LinkFailure.OFFLINE] or [LinkFailure.BUSY] as [online] says whether this phone is on the internet. Those last two
+ * are for the relay out of reach or under load alone ([isLoad]): no answer in time, a network error, the service
+ * unavailable, a transaction retried too often, sign-in's rate limit, or a database that was never connected. Any
+ * other failure (the relay refusing a request, App Check rejecting this install) is an error: the session ends without
+ * a failure, and a [RelayException] saying what failed, with App Check's token status, goes to [report], which by
+ * default throws it on the main thread for the crash page. So does a listener the relay cancels. A host whose own
  * connection drops waits for its guests ([Hosting.connected]), each given [graceMillis] after it's back. The code of
  * the room open is kept in [openRoom], so [tidy] can remove one an app killed mid-game left behind.
  */
@@ -41,6 +49,7 @@ internal class RelayNetplay(
     private val openRoom: OpenRoom = OpenRoom.InMemory(),
     private val connectMillis: Long = CONNECT_MILLIS,
     private val graceMillis: Long = HOST_RETURN_GRACE_MILLIS,
+    private val report: (RelayException) -> Unit = { error -> Handler(Looper.getMainLooper()).post { throw error } },
 ) : Netplay {
 
     override val available: Boolean = true
@@ -49,6 +58,9 @@ internal class RelayNetplay(
 
     /** The rooms hosted or joined, and the tidying, for which the database stays online. */
     private var sessions = 0
+
+    /** Each database whose connection is watched, and whether it's connected, as last heard (`.info/connected`). */
+    private val connections = HashMap<FirebaseDatabase, Boolean>()
 
     override fun host(name: String, events: (LinkEvent) -> Unit): Hosting = RelayHosting(name, events).also { it.start() }
 
@@ -76,13 +88,26 @@ internal class RelayNetplay(
         )
     }
 
+    /** Whether [relay]'s database is connected, as last heard. */
+    private fun connected(relay: RelayServices): Boolean = connections[relay.database] == true
+
     /**
-     * Puts the database online for one more session and signs in, then [ready] with this phone's uid; or [failed]. Each is
-     * paired with one [release]. Online every time, not only for the first session: one that's over holds its count until
-     * its last writes get through, which may need this.
+     * Puts the database online for one more session and signs in, then [ready] with this phone's uid; or [failed], with
+     * sign-in's exception. Each is paired with one [release]. Online every time, not only for the first session: one
+     * that's over holds its count until its last writes get through, which may need this.
      */
-    private fun open(relay: RelayServices, ready: (String) -> Unit, failed: () -> Unit) {
+    private fun open(relay: RelayServices, ready: (String) -> Unit, failed: (Exception?) -> Unit) {
         sessions++
+        if (relay.database !in connections) {
+            connections[relay.database] = false
+            relay.database.getReference(".info/connected").addValueEventListener(object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    connections[relay.database] = snapshot.getValue(Boolean::class.java) == true
+                }
+
+                override fun onCancelled(error: DatabaseError) = Unit
+            })
+        }
         relay.database.goOnline()
         val user = relay.auth.currentUser
         if (user != null) {
@@ -95,7 +120,7 @@ internal class RelayNetplay(
                 ready(uid)
             } else {
                 Log.w(LOG_TAG, "Sign-in failed", task.exception)
-                failed()
+                failed(task.exception)
             }
         }
     }
@@ -119,6 +144,50 @@ internal class RelayNetplay(
     /** Why the relay failed a request, when it isn't for want of a room: this phone offline, or the relay busy. */
     private fun unreachable(): LinkFailure = if (online()) LinkFailure.BUSY else LinkFailure.OFFLINE
 
+    /** Whether sign-in's failure ([error]) is load, not an error: any, with this phone off the internet. */
+    private fun isLoad(error: Exception?): Boolean = !online() || isSignInLoad(error)
+
+    /** Whether the database's failure [code] is load, not an error: any, with this phone off the internet. */
+    private fun isLoad(code: Int): Boolean = !online() || isLoadCode(code)
+
+    /**
+     * Whether a read's failure ([error]) is load, not an error: any, with this phone off the internet; one the database
+     * has no code for, while [relay]'s database isn't connected (the client offline).
+     */
+    private fun isLoad(relay: RelayServices, error: Exception?): Boolean {
+        val code = readCode(error)
+        return isLoad(code) || (code == DatabaseError.UNKNOWN_ERROR && !connected(relay))
+    }
+
+    /**
+     * An error, not load: logged, then a [RelayException] saying [what] failed and why ([cause]) goes to [report], with
+     * whether App Check gives this install a token (its failure suppressed in it), or after [APP_CHECK_MILLIS] without.
+     */
+    private fun reportError(relay: RelayServices, what: String, cause: Throwable?) {
+        Log.e(LOG_TAG, what, cause)
+        val appCheck = relay.appCheck
+        if (appCheck == null) {
+            report(RelayException(what, cause))
+            return
+        }
+        var told = false
+        val tell = { status: String, failure: Exception? ->
+            if (!told) {
+                told = true
+                report(RelayException("$what\nApp Check: $status", cause).apply { failure?.let(::addSuppressed) })
+            }
+        }
+        appCheck.getAppCheckToken(false).addOnCompleteListener { token ->
+            if (token.isSuccessful) tell("a token", null) else tell("no token: ${token.exception?.message}", token.exception)
+        }
+        main.postDelayed({ tell("no answer in ${APP_CHECK_MILLIS}ms", null) }, APP_CHECK_MILLIS)
+    }
+
+    /** A listener the relay cancelled: an error. */
+    private fun cancelled(error: DatabaseError) {
+        reportError(services(), "A listener was cancelled: ${error.message} (${error.code})", error.toException())
+    }
+
     /** [listener] on [query], and the way to take it off again. */
     private class Listening(private val query: Query, private val listener: Any) {
         fun remove() = when (listener) {
@@ -135,9 +204,7 @@ internal class RelayNetplay(
     private fun Query.onValue(changed: (DataSnapshot) -> Unit): Listening = Listening(this, addValueEventListener(object : ValueEventListener {
         override fun onDataChange(snapshot: DataSnapshot) = changed(snapshot)
 
-        override fun onCancelled(error: DatabaseError) {
-            Log.w(LOG_TAG, "Listening to $this cancelled: ${error.message}")
-        }
+        override fun onCancelled(error: DatabaseError) = cancelled(error)
     }))
 
     /** Each change to `.info/connected`, this phone's own connection, after the first: [changed] with whether it's up. */
@@ -200,7 +267,7 @@ internal class RelayNetplay(
             open(relay, ready = { uid ->
                 this.uid = uid
                 if (!closed) tidyThenClaim()
-            }, failed = ::failed)
+            }, failed = { error -> if (isLoad(error)) failed() else broke("Couldn't sign in", error) })
             main.postDelayed(timedOut, connectMillis)
         }
 
@@ -209,6 +276,13 @@ internal class RelayNetplay(
             if (closed) return
             failure.value = unreachable()
             end()
+        }
+
+        /** No room, for an error: the session over, and the error reported. */
+        private fun broke(what: String, cause: Throwable?) {
+            if (closed) return
+            end()
+            reportError(relay, "Couldn't open a room: $what", cause)
         }
 
         /** Takes away the room this host left open last time (an app killed mid-game), then claims a new one. */
@@ -244,10 +318,12 @@ internal class RelayNetplay(
                             committed -> opened(candidate)
                             closed -> Unit
                             error == null && attempt < MAX_CLAIMS -> claim(attempt + 1)
-                            else -> {
-                                Log.w(LOG_TAG, "Couldn't claim a room: ${error?.message ?: "every code tried was taken"}")
+                            error == null -> broke("every code tried was taken", null)
+                            isLoad(error.code) -> {
+                                Log.w(LOG_TAG, "Couldn't claim a room: ${error.message}")
                                 failed()
                             }
+                            else -> broke("${error.message} (${error.code})", error.toException())
                         }
                     }
                 }
@@ -380,7 +456,9 @@ internal class RelayNetplay(
                 return
             }
             held = true
-            open(relay, ready = { uid -> if (!closed) findRoom(uid) }, failed = { refused(unreachable()) })
+            open(relay, ready = { uid -> if (!closed) findRoom(uid) }, failed = { error ->
+                if (isLoad(error)) refused(unreachable()) else broke("Couldn't sign in", error)
+            })
             main.postDelayed(timedOut, connectMillis)
         }
 
@@ -392,8 +470,13 @@ internal class RelayNetplay(
             Tasks.whenAllComplete(meta, online).addOnCompleteListener {
                 if (closed) return@addOnCompleteListener
                 val host = if (meta.isSuccessful) meta.result.value as? String else null
+                val error = meta.exception ?: online.exception
                 when {
-                    !meta.isSuccessful || !online.isSuccessful -> refused(unreachable())
+                    !meta.isSuccessful || !online.isSuccessful -> if (isLoad(relay, error)) {
+                        refused(unreachable())
+                    } else {
+                        broke("Couldn't find the room: ${describe(error)}", error)
+                    }
                     host == null -> refused(LinkFailure.NO_ROOM)
                     online.result.getValue(Boolean::class.java) != true -> refused(LinkFailure.HOST_AWAY)
                     else -> {
@@ -417,14 +500,15 @@ internal class RelayNetplay(
             val presence = room.child("guests/$uid")
             this.presence = presence
             presence.onDisconnect().setValue(mapOf("online" to false))
-            presence.setValue(mapOf("online" to true)).addOnCompleteListener { task ->
+            presence.setValue(mapOf("online" to true)) { error, _ ->
                 when {
                     closed -> Unit
-                    !task.isSuccessful -> {
-                        Log.w(LOG_TAG, "Couldn't join $code", task.exception)
+                    error == null -> linked(room, uid)
+                    isLoad(error.code) -> {
+                        Log.w(LOG_TAG, "Couldn't join $code: ${error.message}")
                         refused(unreachable())
                     }
-                    else -> linked(room, uid)
+                    else -> broke("Couldn't go online in the room: ${error.message} (${error.code})", error.toException())
                 }
             }
         }
@@ -446,6 +530,13 @@ internal class RelayNetplay(
             if (closed) return
             events(LinkEvent.Disconnected(code, failure))
             end()
+        }
+
+        /** No link, for an error: this joining over, and the error reported. */
+        private fun broke(what: String, cause: Throwable?) {
+            if (closed) return
+            end()
+            reportError(relay, "Couldn't join a game: $what", cause)
         }
 
         /** The link is gone - the host left or dropped, or this guest did: told once, and this joining is over. */
@@ -485,8 +576,8 @@ internal class RelayNetplay(
         }
     }
 
-    /** A [ChildEventListener] with nothing to do but what's overridden. */
-    private abstract class ChildEvents : ChildEventListener {
+    /** A [ChildEventListener] with nothing to do but what's overridden; its cancelling an error. */
+    private abstract inner class ChildEvents : ChildEventListener {
         override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) = Unit
 
         override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) = Unit
@@ -495,9 +586,7 @@ internal class RelayNetplay(
 
         override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) = Unit
 
-        override fun onCancelled(error: DatabaseError) {
-            Log.w(LOG_TAG, "Listening cancelled: ${error.message}")
-        }
+        override fun onCancelled(error: DatabaseError) = cancelled(error)
     }
 
     /** Where the code of the room this phone has open is kept, so [tidy] can remove one left behind. */
@@ -515,6 +604,44 @@ internal class RelayNetplay(
 
         /** How long opening a room or joining one waits for the relay before failing: never a hang. */
         const val CONNECT_MILLIS = 10_000L
+
+        /** How long an error's report waits for App Check's token status. */
+        const val APP_CHECK_MILLIS = 5_000L
+
+        /** The database's failures for want of a way through, or load: busy, not an error. */
+        private val LOAD_CODES = setOf(DatabaseError.DISCONNECTED, DatabaseError.MAX_RETRIES, DatabaseError.UNAVAILABLE, DatabaseError.NETWORK_ERROR)
+
+        /** Whether sign-in's failure ([error]) is for want of a way through, or its rate limit: load, not an error. */
+        internal fun isSignInLoad(error: Exception?): Boolean = error is FirebaseNetworkException || error is FirebaseTooManyRequestsException
+
+        /** Whether the database's failure [code] is for want of a way through, or load, not an error. */
+        internal fun isLoadCode(code: Int): Boolean = code in LOAD_CODES
+
+        /** The relay's statuses, as a read's failure words them (`Permission denied` is `permission_denied`), and their codes. */
+        private val STATUS_CODES = mapOf(
+            "datastale" to DatabaseError.DATA_STALE,
+            "failure" to DatabaseError.OPERATION_FAILED,
+            "permission_denied" to DatabaseError.PERMISSION_DENIED,
+            "disconnected" to DatabaseError.DISCONNECTED,
+            "expired_token" to DatabaseError.EXPIRED_TOKEN,
+            "invalid_token" to DatabaseError.INVALID_TOKEN,
+            "maxretries" to DatabaseError.MAX_RETRIES,
+            "overriddenbyset" to DatabaseError.OVERRIDDEN_BY_SET,
+            "unavailable" to DatabaseError.UNAVAILABLE,
+            "network_error" to DatabaseError.NETWORK_ERROR,
+            "write_canceled" to DatabaseError.WRITE_CANCELED,
+        )
+
+        /** A read's failure ([error], whose message words the relay's status) as its code; [DatabaseError.UNKNOWN_ERROR] for none. */
+        internal fun readCode(error: Exception?): Int =
+            STATUS_CODES[error?.message.orEmpty().trim().lowercase().replace(' ', '_')] ?: DatabaseError.UNKNOWN_ERROR
+
+        /** A read's failure ([error]) as the relay worded it, with its code when the database knows it. */
+        internal fun describe(error: Exception?): String {
+            val message = error?.message.orEmpty()
+            val code = readCode(error)
+            return if (code == DatabaseError.UNKNOWN_ERROR) message else "$message ($code)"
+        }
 
         /** Codes tried before hosting gives up: a clash is about one in a million per open room. */
         const val MAX_CLAIMS = 5

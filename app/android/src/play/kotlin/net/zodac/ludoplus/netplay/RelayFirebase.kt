@@ -58,7 +58,7 @@ internal object RelayFirebase {
                 FirebaseAppCheck.getInstance(app).installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance())
                 FirebaseDatabase.getInstance(app).goOffline()
             }
-        return RelayServices(FirebaseAuth.getInstance(app), FirebaseDatabase.getInstance(app))
+        return RelayServices(FirebaseAuth.getInstance(app), FirebaseDatabase.getInstance(app), FirebaseAppCheck.getInstance(app))
     }
 }
 
@@ -72,8 +72,8 @@ internal fun hasInternet(context: Context): Boolean {
     return network.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }
 
-/** The started project's sign-in and database, for the relay. */
-internal class RelayServices(val auth: FirebaseAuth, val database: FirebaseDatabase)
+/** The started project's sign-in and database, for the relay, and its App Check (none on the emulator) for its error reports. */
+internal class RelayServices(val auth: FirebaseAuth, val database: FirebaseDatabase, val appCheck: FirebaseAppCheck? = null)
 
 /**
  * Where [RelayNetplay] keeps the code of the room this phone has open: this device's own preferences
