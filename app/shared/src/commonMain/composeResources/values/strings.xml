@@ -72,6 +72,8 @@
     <string name="common_dropdown_selected">Selected</string>
     <!-- What TalkBack says for a picker field after its title: the current choice, then its description. -->
     <string name="common_picker_state_spoken">%1$s. %2$s</string>
+    <!-- A picker's headline with its title before it, standing for a heading over the field: %1$s is the title ("Game Mode"), %2$s the pick ("Classic", "1 enabled"). -->
+    <string name="common_picker_titled_headline">%1$s: %2$s</string>
     <!-- The modifiers field when no modifier is on. -->
     <string name="common_modifiers_none">None</string>
     <!-- The modifiers field when some are on: how many. -->
@@ -598,10 +600,9 @@
     <!-- A house rule that makes no difference in the game mode picked (%1$s), so can't be switched on there. -->
     <string name="setup_house_rule_idle">Changes nothing in %1$s</string>
     <string name="setup_game_mode">Game Mode</string>
-    <!-- The setup form's Teams card (model/TeamMode.kt): how the players make teams, with 4, 6, or 8 players. -->
-    <string name="setup_teams">Teams</string>
-    <string name="team_mode_off">Off</string>
-    <string name="team_mode_two_teams">Two Teams</string>
+    <!-- The setup form's teams choice (model/TeamMode.kt): how the players make teams, with 4, 6, or 8 players. It has no heading, so each choice says what it is: everyone for themselves, teams of two, or two teams. -->
+    <string name="team_mode_off">Solo</string>
+    <string name="team_mode_two_teams">2 teams</string>
     <string name="team_mode_pairs">Pairs</string>
     <!-- Under the choice, saying what it makes of this game. %1$d is the players on each team. -->
     <plurals name="setup_teams_two_teams_description">
@@ -618,15 +619,15 @@
     <!-- Two switches under the choice while teams are on. -->
     <string name="setup_partner_captures">Partners can capture each other</string>
     <string name="setup_roll_for_partners">Roll for a partner once your pawns are home</string>
-    <!-- The setup form's House Rules card (model/HouseRule.kt): a picker of switches, the modifiers. Closed, it shows how many are on (common_modifiers_*) over the description, or the note while any is on. -->
+    <!-- The setup form's House Rules picker (model/HouseRule.kt): a picker of switches, the modifiers. Closed, it shows "House Rules:" and how many are on (common_modifiers_*) over the description, or the note while any is on. -->
     <string name="setup_house_rules">House Rules</string>
-    <string name="setup_house_rules_description">Common changes to the classic rules, in any mix</string>
+    <string name="setup_house_rules_description">Common changes to the classic rules</string>
     <string name="setup_house_rules_active_note">Scores and most achievements won't count</string>
     <!-- In place of the picker until a first game is finished. -->
     <string name="setup_house_rules_locked">Finish a game to unlock house rules</string>
     <!-- In place of the picker while a custom mode is picked: %1$s is its name, %2$s its house rules' names as a list. -->
-    <string name="setup_house_rules_custom">Set by %1$s: %2$s.</string>
-    <!-- Custom modes (model/CustomMode.kt), on the Game Mode card once house rules are unlocked. A custom mode's line in the picker: %1$s is its base mode, %2$s its house rules' names as a list. -->
+    <string name="setup_house_rules_custom">House rules set by %1$s: %2$s.</string>
+    <!-- Custom modes (model/CustomMode.kt), in the Game Mode picker once house rules are unlocked. A custom mode's line in the picker: %1$s is its base mode, %2$s its house rules' names as a list. -->
     <string name="setup_custom_mode_description">%1$s, with %2$s</string>
     <string name="setup_custom_edit">Edit</string>
     <string name="setup_custom_delete">Delete</string>

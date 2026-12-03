@@ -1,5 +1,8 @@
 package net.zodac.ludoplus.ui.setup
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -65,7 +68,7 @@ class SetupTextTest : UiTest() {
     fun `the form's words - its title and section - a seat's default as a hint - a clash with it - and the seat chips and difficulties`() = uiTest(SCREEN) {
         val viewModel = gameViewModel()
         show(viewModel)
-        listOf("New Game", "Game Mode", "Start Game").forEach { compose.onAllNodesWithText(it).assertCountEquals(1) }
+        listOf("New Game", "Game Mode: Classic", "Start Game").forEach { compose.onAllNodesWithText(it).assertCountEquals(1) }
 
         // An empty name field shows its seat's default as a hint - and a name typed over it replaces it.
         compose.onNodeWithText("Player 1").assertExists()
@@ -160,27 +163,42 @@ class SetupTextTest : UiTest() {
     }
 
     @Test
-    fun `under the players - the Game Mode card - then House Rules - then Teams`() = uiTest(SCREEN) {
-        show(gameViewModel(records = GameRecordRepository(InMemoryGameResultDao(finishedGame = true))))
+    fun `under the players - the Game Mode picker - then House Rules - then Teams`() = uiTest(SCREEN) {
+        val viewModel = gameViewModel(records = GameRecordRepository(InMemoryGameResultDao(finishedGame = true)))
+        viewModel.setupForm.setPlayerCount(4)
+        show(viewModel)
         fun top(title: String) = compose.onNode(hasText(title)).fetchSemanticsNode().boundsInRoot.top
-        val mode = top("Game Mode")
-        val houseRules = top("House Rules")
-        val teams = top("Teams")
+        val mode = top("Game Mode: Classic")
+        val houseRules = top("House Rules: None")
+        val teams = top("Solo")
         assertTrue(mode < houseRules, "Game Mode at $mode, House Rules at $houseRules")
         assertTrue(houseRules < teams, "House Rules at $houseRules, Teams at $teams")
     }
 
     @Test
-    fun `the Teams card - three choices with 4, 6, or 8 players - what each makes said - and its two switches`() = uiTest(SCREEN) {
+    fun `the pickers - each headline led by its title - each said as a button named by its title - its state the bare pick`() = uiTest(SCREEN) {
+        show(gameViewModel(records = GameRecordRepository(InMemoryGameResultDao(finishedGame = true))))
+        compose.onNode(hasContentDescription("Game Mode") and hasClickAction())
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Classic. The official rules"))
+        compose.onNode(hasContentDescription("House Rules") and hasClickAction())
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "None. Common changes to the classic rules"))
+        // No heading over them any more.
+        listOf("Game Mode", "House Rules", "Teams").forEach { compose.onAllNodesWithText(it).assertCountEquals(0) }
+    }
+
+    @Test
+    fun `the teams - three choices with 4, 6, or 8 players - Solo, Pairs, and 2 teams - what each makes said - and its two switches`() = uiTest(SCREEN) {
         val viewModel = gameViewModel()
         viewModel.setupForm.setPlayerCount(5)
         show(viewModel)
         compose.onNodeWithText("Teams need 4, 6, or 8 players").assertExists()
         viewModel.setupForm.setPlayerCount(6)
         compose.waitForIdle()
-        listOf("Off", "Two Teams", "Pairs").forEach { compose.onNodeWithText(it).assertExists() }
+        // In the order offered.
+        val lefts = listOf("Solo", "Pairs", "2 teams").map { compose.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.left }
+        assertEquals(lefts.sorted(), lefts)
         compose.onAllNodesWithText("Partners can capture each other").assertCountEquals(0)
-        compose.onNodeWithText("Two Teams").performScrollTo().performClick()
+        compose.onNodeWithText("2 teams").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Two teams of 3, seats alternating").assertExists()
         viewModel.setupForm.setTeamMode(TeamMode.PAIRS)
@@ -195,18 +213,17 @@ class SetupTextTest : UiTest() {
     }
 
     @Test
-    fun `the House Rules card - locked until a game is finished - then none on - a switch each - and what a game with any on doesn't count towards`() = uiTest(SCREEN) {
-        // Locked: the card is one note, said as one.
+    fun `the House Rules picker - locked until a game is finished - then none on - a switch each - and what a game with any on doesn't count towards`() = uiTest(SCREEN) {
+        // Locked: one note in place of the picker.
         show(gameViewModel())
-        compose.onNode(hasText("House Rules") and hasText("Finish a game to unlock house rules")).assertExists()
-        compose.onAllNodesWithText("None").assertCountEquals(0)
+        compose.onNodeWithText("Finish a game to unlock house rules").assertExists()
+        compose.onAllNodesWithText("House Rules: None").assertCountEquals(0)
 
         val viewModel = gameViewModel(records = GameRecordRepository(InMemoryGameResultDao(finishedGame = true)))
         show(viewModel)
         compose.onAllNodesWithText("Finish a game to unlock house rules").assertCountEquals(0)
-        compose.onNodeWithText("House Rules").assertExists()
-        compose.onNodeWithText("None").assertExists()
-        compose.onNodeWithText("Common changes to the classic rules, in any mix").assertExists().performClick()
+        compose.onNodeWithText("House Rules: None").assertExists()
+        compose.onNodeWithText("Common changes to the classic rules").assertExists().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Blockades").assertExists()
         compose.onNodeWithText("Two of your pawns on one tile make a blockade: no other player's pawn can pass it or land on it.").assertExists()
@@ -215,7 +232,7 @@ class SetupTextTest : UiTest() {
         assertEquals(setOf(HouseRule.MUST_CAPTURE), viewModel.setupForm.setup.value.houseRules)
         compose.onNodeWithText("Done").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("1 enabled").assertExists()
+        compose.onNodeWithText("House Rules: 1 enabled").assertExists()
         compose.onNodeWithText("Scores and most achievements won't count").assertExists()
     }
 
@@ -223,7 +240,7 @@ class SetupTextTest : UiTest() {
     fun `the Pawns house rule - off by default - then one to six each but the mode's own number - kept for another mode`() = uiTest(SCREEN) {
         val viewModel = gameViewModel(records = GameRecordRepository(InMemoryGameResultDao(finishedGame = true)))
         show(viewModel)
-        compose.onNodeWithText("House Rules").performScrollTo()
+        compose.onNode(hasContentDescription("House Rules") and hasClickAction()).performScrollTo()
         compose.onNode(hasContentDescription("House Rules") and hasClickAction()).performClick()
         compose.waitForIdle()
         compose.onNode(hasText("Pawns") and hasText("Each player has this many pawns.") and isToggleable()).assertIsOff().performClick()
@@ -237,7 +254,7 @@ class SetupTextTest : UiTest() {
         assertEquals(6, viewModel.setupForm.setup.value.playedPawns)
         compose.onNodeWithText("Done").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("1 enabled").assertExists()
+        compose.onNodeWithText("House Rules: 1 enabled").assertExists()
         compose.onNodeWithText("Scores and most achievements won't count").assertExists()
         // Survival's own number: nothing to change there.
         viewModel.setupForm.setGameMode(GameMode.SURVIVAL)
@@ -259,8 +276,8 @@ class SetupTextTest : UiTest() {
         assertEquals(setOf(HouseRule.BLOCKADES), viewModel.setupForm.setup.value.playedHouseRules)
         show(viewModel)
         // The one locked isn't counted.
-        compose.onNodeWithText("1 enabled").assertExists()
-        compose.onNodeWithText("House Rules").performScrollTo()
+        compose.onNodeWithText("House Rules: 1 enabled").assertExists()
+        compose.onNode(hasContentDescription("House Rules") and hasClickAction()).performScrollTo()
         compose.onNode(hasContentDescription("House Rules") and hasClickAction()).performClick()
         compose.waitForIdle()
         compose.onNode(hasText("Free Start") and hasText("Changes nothing in Survival") and isToggleable()).assertIsOff().assertIsNotEnabled()
@@ -270,7 +287,7 @@ class SetupTextTest : UiTest() {
     }
 
     @Test
-    fun `no custom mode can be made - one made before is picked - edited with a name and a house rule - its rules said on the House Rules card - and deleted after asking`() = uiTest(SCREEN) {
+    fun `no custom mode can be made - one made before is picked - edited with a name and a house rule - its rules said in place of the House Rules picker - and deleted after asking`() = uiTest(SCREEN) {
         val viewModel = gameViewModel(records = GameRecordRepository(InMemoryGameResultDao(finishedGame = true)))
         show(viewModel)
         compose.onAllNodesWithText("New Custom Mode").assertCountEquals(0)
@@ -295,9 +312,9 @@ class SetupTextTest : UiTest() {
         compose.onNode(hasText("Save") and hasClickAction()).assertIsEnabled().performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("Cut-Throat").assertExists()
+        compose.onNodeWithText("Game Mode: Cut-Throat").assertExists()
         compose.onNodeWithText("Classic, with Blockades and Must Capture").assertExists()
-        compose.onNodeWithText("Set by Cut-Throat: Blockades and Must Capture.").assertExists()
+        compose.onNodeWithText("House rules set by Cut-Throat: Blockades and Must Capture.").assertExists()
         compose.onNodeWithText("Delete").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Delete Cut-Throat?").assertExists()

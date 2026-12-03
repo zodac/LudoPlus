@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -17,7 +18,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -94,7 +94,6 @@ import net.zodac.ludoplus.resources.setup_players
 import net.zodac.ludoplus.resources.setup_roll_for_partners
 import net.zodac.ludoplus.resources.setup_start
 import net.zodac.ludoplus.resources.setup_start_short
-import net.zodac.ludoplus.resources.setup_teams
 import net.zodac.ludoplus.resources.setup_teams_pairs_description
 import net.zodac.ludoplus.resources.setup_teams_two_teams_description
 import net.zodac.ludoplus.resources.setup_teams_unavailable
@@ -171,10 +170,7 @@ fun GameSetupScreen(
         if (!setupRestored) return@ScreenScaffold HoldPageCover()
 
         val playerCards = @Composable {
-            SetupCard(title = stringResource(Res.string.setup_players)) {
-                PlayerCountSelector(selected = setup.playerCount, onSelect = viewModel.setupForm::setPlayerCount)
-            }
-            PlayerCards(activeSlots = activeSlots, duplicateNameSlots = duplicateNameSlots, namesMustBeUnique = namesMustBeUnique, defaultName = defaultName, form = viewModel.setupForm)
+            PlayerCards(playerCount = setup.playerCount, activeSlots = activeSlots, duplicateNameSlots = duplicateNameSlots, namesMustBeUnique = namesMustBeUnique, defaultName = defaultName, form = viewModel.setupForm)
         }
         val actions = @Composable {
             // Until a first game is finished: the way to the guided tutorial.
@@ -253,9 +249,10 @@ fun GameSetupScreen(
     }
 }
 
-/** The form's first half: each player's colour, name and type. */
+/** The form's first half, one card: how many play, then each player's colour, name and type. */
 @Composable
 private fun PlayerCards(
+    playerCount: Int,
     activeSlots: List<PlayerSetupSlot>,
     duplicateNameSlots: Set<Int>,
     namesMustBeUnique: String,
@@ -263,11 +260,13 @@ private fun PlayerCards(
     form: GameSetupForm,
 ) {
     // Every active seat gets a row, including player 1 (always Human, at this device) - one card
-    // holding all of them rather than a card per player: stacked cards, each with its own title,
-    // padding and controls, is what pushed the form off the screen. No card title here - every
-    // row already names its own player.
+    // holding the count and all of them rather than a card per player: stacked cards, each with its own title,
+    // padding and controls, is what pushed the form off the screen. The Players title heads the count; every
+    // row names its own player.
     val colourHolders = activeSlots.associate { it.colour to it.slot }
-    SetupCard(rowSpacing = 2.dp) {
+    SetupCard(title = stringResource(Res.string.setup_players), rowSpacing = 2.dp) {
+        PlayerCountSelector(selected = playerCount, onSelect = form::setPlayerCount)
+        Spacer(modifier = Modifier.height(4.dp))
         activeSlots.forEachIndexed { index, slot ->
             if (index > 0) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -288,42 +287,44 @@ private fun PlayerCards(
     }
 }
 
-/** The form's second half: the game mode, the house rules, and teams. */
+/**
+ * The form's second half: the game mode, the house rules, and teams. No cards round them: each picker's headline carries
+ * its title ("Game Mode: Classic"), and the teams' choices say what they are.
+ */
 @Composable
 private fun GameCards(setup: GameSetupState, viewModel: GameViewModel) {
-    SetupCard(title = stringResource(Res.string.setup_game_mode)) { GameModeChoice(setup, viewModel) }
-    HouseRulesCard(setup, viewModel.setupForm)
-    SetupCard(title = stringResource(Res.string.setup_teams)) { TeamsChoice(setup, viewModel.setupForm) }
+    GameModeChoice(setup, viewModel)
+    HouseRules(setup, viewModel.setupForm)
+    TeamsChoice(setup, viewModel.setupForm)
 }
 
-/** The House Rules card: the custom mode's rules, the note while they're locked, or the picker. */
+/** The house rules: the custom mode's rules, the note while they're locked, or the picker. */
 @Composable
-private fun HouseRulesCard(setup: GameSetupState, form: GameSetupForm) {
-    // A custom mode sets the house rules itself: the card says which, in place of the switches.
+private fun HouseRules(setup: GameSetupState, form: GameSetupForm) {
+    // A custom mode sets the house rules itself: a line says which, in place of the switches.
     val custom = setup.customMode
     if (custom != null) {
-        SetupCard(title = stringResource(Res.string.setup_house_rules), modifier = Modifier.semantics(mergeDescendants = true) {}) {
-            Text(
-                text = stringResource(Res.string.setup_house_rules_custom, custom.name, houseRuleList(custom.houseRules)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        FormNote(stringResource(Res.string.setup_house_rules_custom, custom.name, houseRuleList(custom.houseRules)))
         return
     }
     // Until a first game is finished, a note in place of the picker; the picks are kept, but not played.
     if (!setup.houseRulesUnlocked) {
-        SetupCard(title = stringResource(Res.string.setup_house_rules), enabled = false, modifier = Modifier.semantics(mergeDescendants = true) {}) {
-            Text(
-                text = stringResource(Res.string.setup_house_rules_locked),
-                style = MaterialTheme.typography.bodyMedium,
-                fontStyle = FontStyle.Italic,
-                color = disabledContentColour(),
-            )
-        }
+        FormNote(stringResource(Res.string.setup_house_rules_locked), locked = true)
         return
     }
-    SetupCard(title = stringResource(Res.string.setup_house_rules)) { HouseRulesPicker(setup, form) }
+    HouseRulesPicker(setup, form)
+}
+
+/** A line of the form standing in for a control: quieter than a pick, set in from the edge as a picker's own text is. */
+@Composable
+private fun FormNote(text: String, locked: Boolean = false) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        fontStyle = if (locked) FontStyle.Italic else FontStyle.Normal,
+        color = if (locked) disabledContentColour() else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    )
 }
 
 /**
@@ -336,6 +337,7 @@ private fun HouseRulesPicker(setup: GameSetupState, form: GameSetupForm) {
         title = stringResource(Res.string.setup_house_rules),
         description = stringResource(Res.string.setup_house_rules_description),
         activeNote = stringResource(Res.string.setup_house_rules_active_note),
+        titled = true,
         // Pawns first: its numbers open under its switch, which at the list's foot would be out of sight.
         modifiers = listOf(pawnsModifier(setup, form)) + HouseRule.entries.map { rule ->
             val applies = rule.appliesTo(setup.playedMode.rules)
@@ -381,7 +383,6 @@ private val LANDSCAPE_ROW_SPACING = 2.dp
  * [title] is optional: a section whose contents already label themselves (the player rows) doesn't
  * need a heading repeating it. [rowSpacing] is tightened further still for the player list, where
  * four rows (plus their dividers) need to fit on screen at once alongside every other card.
- * With [enabled] false the card is darker and its title takes Material's disabled text colour.
  * Tighter on a landscape page, where the form has height to spare for nothing.
  */
 @Composable
@@ -389,16 +390,9 @@ private fun SetupCard(
     modifier: Modifier = Modifier,
     title: String? = null,
     rowSpacing: Dp = 6.dp,
-    enabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colours = CardDefaults.cardColors()
-    Card(
-        // Disabled, the card sits back: a darker surface than the others, rather than Material's disabled fill, which is
-        // lighter than this theme's cards and so read as raised.
-        colors = if (enabled) colours else colours.copy(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = modifier.fillMaxWidth(),
-    ) {
+    Card(modifier = modifier.fillMaxWidth()) {
         val landscape = LocalLandscapePage.current
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (landscape) 4.dp else 8.dp),
@@ -408,7 +402,7 @@ private fun SetupCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else disabledContentColour(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             content()
@@ -647,13 +641,11 @@ private fun Difficulty.label(): String = stringResource(
     },
 )
 
+/** The teams' choices, in the order they're offered. */
+private val TEAM_MODE_ORDER = listOf(TeamMode.OFF, TeamMode.PAIRS, TeamMode.TWO_TEAMS)
+
 /**
- * The mode picker: one field showing the current mode and its one-line description, opening a
- * scrollable list of every [GameMode] - the list is long enough to outgrow the form, so it isn't
- * laid out inline. See [ChoicePicker].
- */
-/**
- * How the players make teams, with an even count of four or more: Off, Two Teams, or Pairs, a line saying what that
+ * How the players make teams, with an even count of four or more: Solo, Pairs, or 2 teams, a line saying what that
  * makes of this game, and while teams are on, the switches for partners capturing each other and rolling for a partner.
  * Any other count says why there are none; the choice is kept for when the count changes back.
  */
@@ -661,15 +653,11 @@ private fun Difficulty.label(): String = stringResource(
 private fun TeamsChoice(setup: GameSetupState, form: GameSetupForm) {
     val count = setup.playerCount
     if (!TeamMode.allowsTeams(count)) {
-        Text(
-            text = stringResource(Res.string.setup_teams_unavailable),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        FormNote(stringResource(Res.string.setup_teams_unavailable))
         return
     }
     FittedSegmentedChoiceRow(
-        options = TeamMode.entries,
+        options = TEAM_MODE_ORDER,
         selected = setup.teamMode,
         onSelect = form::setTeamMode,
         label = { stringResource(it.label) },
@@ -681,7 +669,7 @@ private fun TeamsChoice(setup: GameSetupState, form: GameSetupForm) {
         TeamMode.PAIRS -> pluralStringResource(Res.plurals.setup_teams_pairs_description, count / 2, count / 2)
     }
     if (description == null) return
-    Text(text = description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    FormNote(description)
     SetupSwitch(stringResource(Res.string.setup_partner_captures), setup.partnerCaptures, form::setPartnerCaptures)
     SetupSwitch(stringResource(Res.string.setup_roll_for_partners), setup.rollForPartners, form::setRollForPartners)
 }
@@ -693,11 +681,14 @@ private fun SetupSwitch(label: String, checked: Boolean, onCheckedChange: (Boole
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            // In line with the notes above it.
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        // Set, not taken from a card round it: there is none.
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = null)
     }
 }
@@ -734,6 +725,7 @@ private fun GameModeChoice(setup: GameSetupState, viewModel: GameViewModel) {
     val options = GameMode.entries.map(ModeOption::BuiltIn) + if (setup.houseRulesUnlocked) setup.customModes.map(ModeOption::Custom) else emptyList()
     ChoicePicker(
         title = stringResource(Res.string.setup_game_mode),
+        titled = true,
         options = options,
         selected = custom?.let(ModeOption::Custom) ?: ModeOption.BuiltIn(setup.gameMode),
         onSelect = { option ->

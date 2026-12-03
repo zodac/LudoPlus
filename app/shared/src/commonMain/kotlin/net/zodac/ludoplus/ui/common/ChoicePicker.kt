@@ -86,6 +86,7 @@ import net.zodac.ludoplus.resources.common_modifiers_enabled
 import net.zodac.ludoplus.resources.common_modifiers_none
 import net.zodac.ludoplus.resources.common_picker_choose_action
 import net.zodac.ludoplus.resources.common_picker_state_spoken
+import net.zodac.ludoplus.resources.common_picker_titled_headline
 import net.zodac.ludoplus.resources.common_stepper_value_spoken
 import net.zodac.ludoplus.ui.icons.Symbols
 
@@ -103,7 +104,8 @@ private val PICKER_SCROLLBAR_CLEARANCE = 12.dp
  * The closed state of every picker: an outlined field with a [headline], a [supporting] line under
  * it and an arrow to the page it opens. One merged node for a screen reader - a button named [title] whose
  * state is the headline and supporting line. The supporting line is in [parseInlineMarkup]'s markup, which is drawn
- * and not spoken.
+ * and not spoken. With [titled], the headline is drawn after the title ("Game Mode: Classic"), standing for a heading
+ * above the field; it is still spoken bare, since the title is already the button's name.
  */
 @Composable
 private fun PickerField(
@@ -113,6 +115,7 @@ private fun PickerField(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    titled: Boolean = false,
 ) {
     val styledSupporting = remember(supporting) { parseInlineMarkup(supporting) }
     val state = stringResource(Res.string.common_picker_state_spoken, headline, styledSupporting.text)
@@ -137,7 +140,7 @@ private fun PickerField(
             Column(modifier = Modifier.weight(1f)) {
                 // The pick in the brand face, as the picker's own rows have it.
                 Text(
-                    text = headline,
+                    text = if (titled) stringResource(Res.string.common_picker_titled_headline, title, headline) else headline,
                     style = MaterialTheme.typography.titleMedium,
                     fontFamily = SoraFontFamily,
                     fontWeight = FontWeight.Bold,
@@ -220,7 +223,7 @@ private fun PickerRowText(label: String, description: String, modifier: Modifier
  * options or fifty cost the screen the same. Choosing an option closes the modal at once; backing
  * out or "Cancel" leaves the pick alone.
  *
- * [title] is both the modal's heading and what a screen reader calls the field.
+ * [title] is both the modal's heading and what a screen reader calls the field; [titled] draws it before the pick too.
  */
 @Composable
 fun <T> ChoicePicker(
@@ -232,6 +235,7 @@ fun <T> ChoicePicker(
     description: @Composable (T) -> String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    titled: Boolean = false,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     PickerField(
@@ -241,6 +245,7 @@ fun <T> ChoicePicker(
         onClick = { open = true },
         modifier = modifier,
         enabled = enabled,
+        titled = titled,
     )
     if (open) {
         // Opens with the current pick in view, so a long list doesn't hide what's chosen below the fold.
@@ -360,7 +365,7 @@ class ModifierNumberField(
  * ("None" when nothing is) over [description], or [activeNote] in its place while any is on; open, each
  * modifier is a card of its own (no heading - its switch row names it) holding a switch row with its
  * value beneath, which opens out only while it is on. Changes apply as they are made, so the modal
- * just closes ("Done").
+ * just closes ("Done"). [titled] draws [title] before the count, as [ChoicePicker]'s does.
  */
 @Composable
 fun ModifierPicker(
@@ -369,6 +374,7 @@ fun ModifierPicker(
     modifiers: List<ModifierSetting>,
     modifier: Modifier = Modifier,
     activeNote: String? = null,
+    titled: Boolean = false,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     // A modifier locked by the game mode isn't the player's choice, so isn't counted.
@@ -383,6 +389,7 @@ fun ModifierPicker(
         supporting = if (enabledCount == 0) description else activeNote ?: description,
         onClick = { open = true },
         modifier = modifier,
+        titled = titled,
     )
     if (open) {
         // The modifiers whose typed value is not one it can take: the picker stays open (Done, the back arrow, the back

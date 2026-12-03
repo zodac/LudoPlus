@@ -151,6 +151,8 @@ palette per M3's mapping. That's what makes `primary`/`onPrimary` and the other 
 - **Pickers** (`ChoicePicker`, `ModifierPicker`) are for long options or ones needing descriptions.
     - Closed, a picker is one outlined field: headline, supporting line and a gold arrow pointing onward (mirrored right
         to left), as it opens a page, not a menu.
+    - `titled = true` draws the title before the headline ("Game Mode: Classic") in place of a heading over the field, as
+        New Game's do; TalkBack still hears the headline bare as the state.
     - Tapped, it opens a full-screen page: a `Dialog` around `ScreenScaffold`, with `LazyListScrollbar`.
     - `ChoicePicker` (game mode) uses radio rows; picking one closes it, and its Cancel is tonal, as a dialog's is.
     - In `ModifierPicker`, each modifier is a card with a switch row, plus a segmented row, a `ModifierStepper` or a
@@ -448,7 +450,7 @@ never changes.** Every die and background follows it. Examples:
 - **`TwoPanes`** lays two groups side by side in landscape and stacks them in portrait, in the same reading order.
 - What each page does in landscape:
     - Menu: the logo beside the buttons, Play then the rest two to a row.
-    - New Game: players on the left, mode, modifiers and Start on the right, each side scrolling; its cards are tighter.
+    - New Game: players on the left, mode, modifiers, teams, and Start on the right, each side scrolling; its cards are tighter.
     - Settings: two panes; Graphics: its titled choices beside the Advanced graphics settings. The
         version is the last thing on the page in either orientation, at its foot (not pinned).
     - Achievements: two cards to a row (a tooltip row's card sized by the `Box` around it), the count after the back arrow

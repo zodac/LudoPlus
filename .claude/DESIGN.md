@@ -42,7 +42,8 @@ The routes are `Screen` (`navigation/`); the pages are in `LudoPlusNavHost`.
     flags it, and `startGame` refuses it.
 - **Colours.** Each player picks a distinct colour (`PlayerColour`).
 - **Mode**, **house rules**, **custom modes**, and **teams** (4, 6, or 8 players), in that order under the players:
-    "Game modes" and "Modifiers".
+    "Game modes" and "Modifiers". No cards round them (the maintainer, 2026-12-04): the pickers' headlines carry their
+    titles ("Game Mode: Classic", "House Rules: 1 enabled"), and teams are a segmented row, Solo, Pairs, or 2 teams.
 - **Remembered.** Everything on the form is saved for next time in `SettingsRepository`.
 - **First game.** "New to the game? Play the tutorial" shows until a person has finished a game, and house rules and
     custom modes are locked until then ("Modifiers"). The modes aren't.
@@ -262,14 +263,14 @@ the one picked as `custom_mode`. New Game's mode picker lists them after the bui
 house rules as its line; under it, while one is picked, Edit and Delete (Delete asks first). **No new ones can be made**
 (the maintainer, 2026-11-24): those a player made before, in 1.0.1, still play, and can be changed or deleted. The
 editor is a page of its own: the name, Based On (the same picker as New Game's), and a switch a house rule, with Save offered once it
-can be. While one is picked, the House Rules card says "Set by Cut-Throat: Blockades and Must Capture." in place of the
-switches, which keep their own picks for the built-in modes. A game plays its base with its house rules, titled by its
+can be. While one is picked, a line says "House rules set by Cut-Throat: Blockades and Must Capture." in place of the
+House Rules picker, which keep their own picks for the built-in modes. A game plays its base with its house rules, titled by its
 name (`StartedGame.customName`, saved with the game), and counts towards nothing, as any game with house rules. They're
 locked with the house rules until a first game is finished: hidden, and the base played plain.
 
 ## Modifiers
 
-**House rules** (Phase 9, 2026-11-18): `model/HouseRule.kt`, each one a switch on New Game's House Rules card (the
+**House rules** (Phase 9, 2026-11-18): `model/HouseRule.kt`, each one a switch in New Game's House Rules picker (the
 `ModifierPicker` from `ui/common/ChoicePicker.kt`), any mix on, all off by default. Each changes one
 `GameRules` field through `HouseRule.applyTo` (`GameRules.withHouseRules`), and the engine, the CPU, and the board
 read only the rules, never which house rules are on. The rules keep the set (`GameRules.houseRules`) for the save and
@@ -306,7 +307,7 @@ the records.
 - **Off the record.** A game with any house rule on (`GameRules.hasHouseRules`) stays off the Leaderboard
     (`playedUnmodified` false) and out of Statistics (`GameResult.houseRules`, database version 2), and earns
     only the house rules' own achievements, moving no counter (`GameFeats.earnableIn`; the maintainer, 2026-11-24). Its rows are still written, so
-    New Game's tutorial link knows a game was finished. The card's note says so while any is on.
+    New Game's tutorial link knows a game was finished. The picker's note says so while any is on.
 - **Remembered** as the `house_rules` preference (a set of ids; one no longer known is dropped), and saved with the
     game by id (`SavedGameJson` version 2; an unknown id fails the read).
 - **The CPU** plays every house rule through the legal moves it's offered. Medium and Hard count a pawn in a blockade
@@ -314,8 +315,8 @@ the records.
 - **The Rules screen** has a House Rules group: an About page, then the rules by what they change (Rolling, The Yard,
     Captures), each as its name in italics before its description (`RulesHouseRule`).
 - **Locked until a first game is finished** (the maintainer, 2026-11-18): until a game is recorded
-    (`GameRecordRepository.hasFinishedGame`, read as the form is restored, so nothing changes once it shows), the card
-    is a dimmed note, "Finish a game to unlock house rules", one TalkBack stop. The saved picks are kept and saved, but
+    (`GameRecordRepository.hasFinishedGame`, read as the form is restored, so nothing changes once it shows), the picker
+    is replaced by a dimmed note, "Finish a game to unlock house rules", one TalkBack stop. The saved picks are kept and saved, but
     a game started then plays none (`GameSetupState.playedHouseRules`). Teams and the mode aren't locked.
 
 ## The CPU
