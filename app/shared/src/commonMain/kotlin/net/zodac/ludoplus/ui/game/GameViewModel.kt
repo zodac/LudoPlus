@@ -48,6 +48,9 @@ import net.zodac.ludoplus.model.CustomMode
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
+import net.zodac.ludoplus.model.duplicateHumanNameSlots
+import net.zodac.ludoplus.model.resolvePlayerName
+import net.zodac.ludoplus.model.sanitizePlayerName
 import net.zodac.ludoplus.model.withHouseRules
 import net.zodac.ludoplus.netplay.GuestState
 import net.zodac.ludoplus.netplay.LinkFailure
@@ -275,7 +278,11 @@ class GameViewModel(
 
     init {
         // The house rules unlock with a first finished game; records that can't be read leave them locked.
-        viewModelScope.launch { setupForm.restore(settingsRepository.snapshot(), houseRulesUnlocked = orNullOnFailure { records.hasFinishedGame() } ?: false) }
+        viewModelScope.launch {
+            val saved = settingsRepository.snapshot()
+            savedOnlineName = saved.onlineName
+            setupForm.restore(saved, houseRulesUnlocked = orNullOnFailure { records.hasFinishedGame() } ?: false)
+        }
     }
 
     /**
@@ -307,6 +314,8 @@ class GameViewModel(
             val left = previous?.players?.getOrNull(seat)?.takeIf { taken != null && it.type == PlayerType.AI }
             when {
                 left != null -> left
+                // This phone's own seat, in a game it hosts: named as the lobby showed it.
+                seat == 0 && lobby != null -> player.copy(name = hostedName ?: player.name)
                 taken == null -> player
                 else -> player.copy(name = taken.name ?: player.name, colour = taken.colour)
             }
@@ -658,13 +667,23 @@ class GameViewModel(
     val setupHasOnlineSeats: Boolean get() = setupForm.setup.value.playerSlots.any { it.type == PlayerType.ONLINE }
 
     /**
-     * Opens a room over [netplay] for [hostName]'s game, with the form's seats at the table: each Online seat open until a
-     * guest takes it ([lobby]), by the room's [roomCode]. Until [closeLobby].
+     * Opens a room over [netplay] for the form's game, with its seats at the table: each Online seat open until a guest
+     * takes it ([lobby]), by the room's [roomCode]. Until [closeLobby]. This phone's own seat, the first, is under the
+     * player's name online ([onlineName]), in the lobby and the games it starts; New Game's first name instead if
+     * another of this phone's players has that name.
      */
-    fun openLobby(netplay: Netplay, hostName: String, defaultName: (slot: Int) -> String) {
+    fun openLobby(netplay: Netplay, defaultName: (slot: Int) -> String) {
         if (hosting.isOpen) return
-        hosting.open(netplay, hostName, setupForm.playerConfigs(defaultName))
+        val players = setupForm.playerConfigs(defaultName)
+        val online = resolvePlayerName(onlineName(), defaultName(1))
+        val clashes = duplicateHumanNameSlots(players.mapIndexed { seat, player -> if (seat == 0) player.copy(name = online) else player }).isNotEmpty()
+        val name = if (clashes) players.first().name else online
+        hostedName = name
+        hosting.open(netplay, name, players.mapIndexed { seat, player -> if (seat == 0) player.copy(name = name) else player })
     }
+
+    /** This phone's own name in the lobby it last opened ([openLobby]). */
+    private var hostedName: String? = null
 
     /** Starts the lobby's game, once every Online seat is taken: false otherwise. Guests see it as it starts. */
     fun startHostedGame(defaultName: (slot: Int) -> String): Boolean {
@@ -677,6 +696,29 @@ class GameViewModel(
 
     /** Joins the room under [code] over [netplay] as [name] in [colour] (the host may give another): see [guestState]. */
     fun join(netplay: Netplay, code: String, name: String, colour: PlayerColour?) = joining.join(netplay, code, name, colour)
+
+    /**
+     * The player's name online, as typed (blank for the default): the one last joined under ([joinOnline]), or New Game's
+     * first seat's until a game is joined. Kept apart from New Game's names, so a player can be one name at home and
+     * another with strangers. Read once [GameSetupForm.setupRestored].
+     */
+    fun onlineName(): String = savedOnlineName ?: setupForm.setup.value.allSlots.first().name
+
+    /** The name last joined under, read with the setup form's choices: null until a game is joined. */
+    private var savedOnlineName: String? = null
+
+    /**
+     * [join]s the room under [code] as [typedName] ([defaultName] when it's blank), in New Game's first seat's colour, and
+     * keeps [typedName] for the join page's next time ([onlineName]).
+     */
+    fun joinOnline(netplay: Netplay, code: String, typedName: String, defaultName: String) {
+        val kept = sanitizePlayerName(typedName).trim()
+        savedOnlineName = kept
+        // Written even if the page is left at once; one that fails costs the name, not the join.
+        viewModelScope.launch { withContext(NonCancellable) { orNullOnFailure { settingsRepository.setOnlineName(kept) } } }
+        clearJoined()
+        join(netplay, code, resolvePlayerName(kept, defaultName), setupForm.setup.value.allSlots.first().colour)
+    }
 
     /** Leaves the game joined, telling its host. */
     fun leaveJoined() = joining.leave()

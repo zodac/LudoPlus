@@ -255,9 +255,9 @@ class GameSetupForm {
         _setup.update { state -> state.copy(allSlots = state.allSlots.map { if (it.slot == slot) transform(it) else it }) }
     }
 
-    private companion object {
+    companion object {
         /** Every name is held to the most players' cap, so changing the count never cuts one. */
-        val NAME_CAP = maxPlayerNameLength(BoardGeometry.MAX_PLAYERS)
+        internal val NAME_CAP = maxPlayerNameLength(BoardGeometry.MAX_PLAYERS)
     }
 }
 

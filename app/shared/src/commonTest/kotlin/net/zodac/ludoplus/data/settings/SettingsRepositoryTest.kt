@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import net.zodac.ludoplus.data.InMemoryPreferences
+import net.zodac.ludoplus.data.Stamped
 import net.zodac.ludoplus.data.achievements.AchievementsRepository
 import net.zodac.ludoplus.data.game.InProgressGameRepository
 import net.zodac.ludoplus.model.Achievement
@@ -79,6 +80,19 @@ class SettingsRepositoryTest {
         assertEquals(Difficulty.HARD, saved.playerDifficultyFor(2))
         assertEquals(PlayerColour.entries.last(), saved.playerColourFor(2))
         assertEquals(GameMode.PORTALS, saved.gameMode)
+    }
+
+    @Test
+    fun `the online name is kept apart from New Game's names - and goes in the cloud save`() = runTest {
+        val repository = SettingsRepository(InMemoryPreferences(), now = { 1_000L })
+        assertEquals(null, repository.snapshot().onlineName)
+
+        repository.batch { setPlayerName(1, "Ann") }
+        repository.setOnlineName("Zed")
+        val saved = repository.snapshot()
+        assertEquals("Zed", saved.onlineName)
+        assertEquals("Ann", saved.playerNameFor(1))
+        assertEquals(Stamped<SettingValue?>(SettingValue.Text("Zed"), 1_000L), repository.cloudSettings()["online_name"])
     }
 
     @Test

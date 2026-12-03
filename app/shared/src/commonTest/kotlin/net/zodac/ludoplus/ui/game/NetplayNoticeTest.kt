@@ -70,7 +70,7 @@ class NetplayNoticeTest : UiTest() {
         compose.waitForIdle()
         host.setupForm.setPlayerCount(2)
         host.setupForm.setPlayerType(2, PlayerType.ONLINE)
-        host.openLobby(relay.phone("sam"), "Sam") { "Player $it" }
+        host.openLobby(relay.phone("sam")) { "Player $it" }
         val code = checkNotNull(host.roomCode.value)
         val jo = ScriptedGuest(relay, "jo", code)
         compose.waitForIdle()
@@ -97,7 +97,7 @@ class NetplayNoticeTest : UiTest() {
         compose.waitForIdle()
         host.setupForm.setPlayerCount(2)
         host.setupForm.setPlayerType(2, PlayerType.ONLINE)
-        host.openLobby(relay.phone("sam"), "Sam") { "Player $it" }
+        host.openLobby(relay.phone("sam")) { "Player $it" }
         val jo = ScriptedGuest(relay, "jo", checkNotNull(host.roomCode.value))
         compose.waitForIdle()
         jo.send(NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))

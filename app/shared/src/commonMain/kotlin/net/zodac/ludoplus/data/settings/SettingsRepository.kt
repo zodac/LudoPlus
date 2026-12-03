@@ -204,7 +204,13 @@ class SettingsRepository(
 
         /** The custom mode New Game last picked, by id: null for a built-in mode. */
         val customModeId: String? get() = prefs[CUSTOM_MODE_KEY]
+
+        /** The name last typed on the join page ([setOnlineName]), blank for the default one: null until a game is joined. */
+        val onlineName: String? get() = prefs[ONLINE_NAME_KEY]
     }
+
+    /** Keeps [name] as the one the join page offers next time: apart from New Game's names, which are local games'. */
+    suspend fun setOnlineName(name: String) = set(ONLINE_NAME_KEY, name)
 
     /** Keeps [modes] as the player's custom modes, replacing those kept before. */
     suspend fun setCustomModes(modes: List<CustomMode>) = set(CUSTOM_MODES_KEY, CustomModesJson.encode(modes))
@@ -337,6 +343,7 @@ class SettingsRepository(
         val PAWNS_KEY = intPreferencesKey("pawns")
         val CUSTOM_MODES_KEY = stringPreferencesKey("custom_modes")
         val CUSTOM_MODE_KEY = stringPreferencesKey("custom_mode")
+        val ONLINE_NAME_KEY = stringPreferencesKey("online_name")
 
         /** Where the seconds played were kept until they moved to the achievements' counters: retired. */
         val PLAY_SECONDS_KEY = intPreferencesKey("play_seconds")
@@ -368,7 +375,7 @@ class SettingsRepository(
          */
         private val SYNCED: List<SyncedKey<*>> = buildList {
             listOf(
-                GAME_MODE_KEY, TEAM_MODE_KEY, CUSTOM_MODES_KEY, CUSTOM_MODE_KEY, LEADERBOARD_CHOICE_KEY, STATISTICS_CHOICE_KEY,
+                GAME_MODE_KEY, TEAM_MODE_KEY, CUSTOM_MODES_KEY, CUSTOM_MODE_KEY, ONLINE_NAME_KEY, LEADERBOARD_CHOICE_KEY, STATISTICS_CHOICE_KEY,
                 BOARD_STYLE_ID_KEY, PAWN_STYLE_ID_KEY, DICE_STYLE_ID_KEY, TABLE_BACKGROUND_ID_KEY,
             ).mapTo(this) { SyncedKey.Text(it) }
             for (slot in 1..BoardGeometry.MAX_PLAYERS) {

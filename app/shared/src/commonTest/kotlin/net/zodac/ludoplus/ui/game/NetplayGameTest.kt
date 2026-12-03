@@ -56,9 +56,13 @@ class NetplayGameTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.viewModel(records: GameRecordRepository = GameRecordRepository(InMemoryGameResultDao()), seed: Int = 1): GameViewModel =
+    private fun TestScope.viewModel(
+        records: GameRecordRepository = GameRecordRepository(InMemoryGameResultDao()),
+        seed: Int = 1,
+        settings: SettingsRepository = SettingsRepository(InMemoryPreferences()),
+    ): GameViewModel =
         GameViewModel(
-            SettingsRepository(InMemoryPreferences()),
+            settings,
             InProgressGameRepository(InMemoryPreferences(), backgroundScope),
             records,
             Random(seed),
@@ -83,7 +87,7 @@ class NetplayGameTest {
         host.setupForm.setPlayerCount(2)
         host.setupForm.setPlayerType(2, PlayerType.ONLINE)
         assertTrue(host.setupHasOnlineSeats)
-        host.openLobby(relay.phone("sam"), "Sam") { "Player $it" }
+        host.openLobby(relay.phone("sam")) { "Player $it" }
         runCurrent()
         assertEquals(SeatKind.ONLINE, host.lobby.value?.get(1)?.kind)
         assertFalse(host.startHostedGame { "Player $it" })
@@ -109,6 +113,42 @@ class NetplayGameTest {
     }
 
     private val players = listOf(PlayerConfig(1, PlayerType.HUMAN, "Sam"), PlayerConfig(2, PlayerType.ONLINE, "Jo"))
+
+    @Test
+    fun `the host's own seat is under its name online - in the lobby and the game - not New Game's`() = runTest(dispatcher) {
+        val settings = SettingsRepository(InMemoryPreferences())
+        settings.batch { setPlayerName(1, "Ann") }
+        settings.setOnlineName("Zed")
+        val host = viewModel(settings = settings)
+        host.setupForm.setPlayerCount(2)
+        host.setupForm.setPlayerType(2, PlayerType.ONLINE)
+        host.openLobby(relay.phone("sam")) { "Player $it" }
+        runCurrent()
+        assertEquals("Zed", host.lobby.value?.get(0)?.name)
+
+        jo = ScriptedGuest(relay, "jo", checkNotNull(host.roomCode.value))
+        runCurrent()
+        jo.send(NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
+        runCurrent()
+        assertTrue(host.startHostedGame { "Player $it" })
+        assertEquals(listOf("Zed", "Jo"), host.game.value?.players?.map { it.name })
+        assertEquals("Ann", host.setupForm.setup.value.allSlots.first().name)
+    }
+
+    @Test
+    fun `a host whose name online another of its players has - keeps New Game's first name instead`() = runTest(dispatcher) {
+        val settings = SettingsRepository(InMemoryPreferences())
+        settings.batch { setPlayerName(1, "Ann") }
+        settings.setOnlineName("Bea")
+        val host = viewModel(settings = settings)
+        host.setupForm.setPlayerCount(3)
+        host.setupForm.setPlayerType(2, PlayerType.HUMAN)
+        host.setupForm.setPlayerName(2, "Bea")
+        host.setupForm.setPlayerType(3, PlayerType.ONLINE)
+        host.openLobby(relay.phone("sam")) { "Player $it" }
+        runCurrent()
+        assertEquals(listOf("Ann", "Bea", null), host.lobby.value?.map { it.name })
+    }
 
     @Test
     fun `the host starts with the guest in its seat - sends it the game - and takes its roll only on its turn`() = runTest(dispatcher) {
@@ -345,7 +385,7 @@ class NetplayGameTest {
         host.setupForm.setPlayerType(2, PlayerType.ONLINE)
         val before = running(host)
         repeat(3) {
-            host.openLobby(relay.phone("sam"), "Sam") { "Player $it" }
+            host.openLobby(relay.phone("sam")) { "Player $it" }
             runCurrent()
             host.closeLobby()
             runCurrent()
@@ -353,7 +393,7 @@ class NetplayGameTest {
         assertEquals(before, running(host))
         assertNull(host.roomCode.value)
 
-        host.openLobby(relay.phone("sam"), "Sam") { "Player $it" }
+        host.openLobby(relay.phone("sam")) { "Player $it" }
         runCurrent()
         assertEquals(relay.codes.single(), host.roomCode.value)
     }

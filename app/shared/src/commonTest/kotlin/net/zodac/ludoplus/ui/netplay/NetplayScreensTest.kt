@@ -18,20 +18,26 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import net.zodac.ludoplus.UiTest
+import net.zodac.ludoplus.data.InMemoryPreferences
+import net.zodac.ludoplus.data.settings.SettingsRepository
 import net.zodac.ludoplus.gameViewModel
 import net.zodac.ludoplus.model.PlayerType
+import net.zodac.ludoplus.model.takeNameWidth
 import net.zodac.ludoplus.netplay.Hosting
 import net.zodac.ludoplus.netplay.InMemoryRelay
 import net.zodac.ludoplus.netplay.Joining
 import net.zodac.ludoplus.netplay.LinkEvent
 import net.zodac.ludoplus.netplay.LinkFailure
 import net.zodac.ludoplus.netplay.LocalNetplay
+import net.zodac.ludoplus.netplay.NetMessage
 import net.zodac.ludoplus.netplay.Netplay
 import net.zodac.ludoplus.netplay.ScriptedHost
 import net.zodac.ludoplus.platform.LocalPlatformServices
 import net.zodac.ludoplus.platform.PlatformServices
 import net.zodac.ludoplus.ui.common.SilentPlatformServices
+import net.zodac.ludoplus.ui.game.GameSetupForm
 import net.zodac.ludoplus.ui.game.GameViewModel
 import net.zodac.ludoplus.ui.theme.LudoPlusTheme
 
@@ -81,13 +87,16 @@ class NetplayScreensTest : UiTest() {
         }
     }
 
-    private fun showJoin(netplay: Netplay) {
+    private fun showJoin(netplay: Netplay, viewModel: GameViewModel = gameViewModel()) {
         compose.setContent {
             CompositionLocalProvider(LocalNetplay provides netplay, LocalPlatformServices provides SilentPlatformServices) {
-                LudoPlusTheme { JoinScreen(gameViewModel(), onPlaying = {}, onBack = {}) }
+                LudoPlusTheme { JoinScreen(viewModel, onPlaying = {}, onBack = {}) }
             }
         }
     }
+
+    private val codeField = hasSetTextAction() and hasText("Game code")
+    private val nameField = hasSetTextAction() and hasText("Your name online")
 
     private fun awaitText(text: String) = compose.waitUntil(timeoutMillis = 5_000) {
         compose.onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -150,16 +159,16 @@ class NetplayScreensTest : UiTest() {
         val relay = InMemoryRelay()
         showJoin(relay.phone("jo"))
         awaitText("Please enter the code for the game you wish to join.")
-        compose.onNode(hasSetTextAction()).performTextInput("abc-234")
+        compose.onNode(codeField).performTextInput("abc-234")
         compose.onNode(hasText("Join") and hasClickAction()).performClick()
 
         awaitText("There is no existing game code, please confirm it with the host.")
-        compose.onNode(hasSetTextAction()).assert(hasText("ABC234"))
+        compose.onNode(codeField).assert(hasText("ABC234"))
         compose.onNode(hasText("Join") and hasClickAction()).assertIsEnabled()
 
         val host = ScriptedHost(relay, id = "sam")
         relay.offline("sam")
-        compose.onNode(hasSetTextAction()).performTextReplacement(host.code)
+        compose.onNode(codeField).performTextReplacement(host.code)
         compose.onNode(hasText("Join") and hasClickAction()).performClick()
         awaitText("That game's host has lost its connection. Try again in a moment.")
 
@@ -175,11 +184,60 @@ class NetplayScreensTest : UiTest() {
         val host = ScriptedHost(relay, id = "sam")
         relay.unverified("jo")
         showJoin(relay.phone("jo"))
-        compose.onNode(hasSetTextAction()).performTextInput(host.code)
+        compose.onNode(codeField).performTextInput(host.code)
         compose.onNode(hasText("Join") and hasClickAction()).performClick()
 
         awaitText("Google Play couldn't check this phone, so it can't play online. Install the app from Google Play, update Google Play, then try again.")
-        compose.onNode(hasSetTextAction()).assert(hasText(host.code))
+        compose.onNode(codeField).assert(hasText(host.code))
         compose.onNode(hasText("Join") and hasClickAction()).assertIsEnabled()
+    }
+
+    @Test
+    fun `the join page offers New Game's first name until a game is joined - then the name joined under, kept apart from it`() = uiTest {
+        val settings = SettingsRepository(InMemoryPreferences())
+        settings.batch { setPlayerName(1, "Ann") }
+        val relay = InMemoryRelay()
+        val host = ScriptedHost(relay, id = "sam")
+        showJoin(relay.phone("jo"), gameViewModel(settings))
+        compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodes(nameField and hasText("Ann")).fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNode(nameField).performTextReplacement(" Zed ")
+        compose.onNode(codeField).performTextInput(host.code)
+        compose.onNode(hasText("Join") and hasClickAction()).performClick()
+
+        compose.awaitIdle()
+        assertEquals("Zed", (relay.sent.single().message as NetMessage.Hello).name)
+        assertEquals("Zed", settings.snapshot().onlineName)
+        assertEquals("Ann", settings.snapshot().playerNameFor(1))
+        assertEquals("Zed", gameViewModel(settings).also { it.setupForm.setupRestored.first { restored -> restored } }.onlineName())
+    }
+
+    @Test
+    fun `a blank online name joins as Player 1 - and stays blank for next time, not New Game's name`() = uiTest {
+        val settings = SettingsRepository(InMemoryPreferences())
+        settings.batch { setPlayerName(1, "Ann") }
+        val relay = InMemoryRelay()
+        val host = ScriptedHost(relay, id = "sam")
+        showJoin(relay.phone("jo"), gameViewModel(settings))
+        compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodes(nameField and hasText("Ann")).fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNode(nameField).performTextReplacement("")
+        compose.onNode(nameField).assert(hasText("Player 1"))
+        compose.onNode(codeField).performTextInput(host.code)
+        compose.onNode(hasText("Join") and hasClickAction()).performClick()
+
+        compose.awaitIdle()
+        assertEquals("Player 1", (relay.sent.single().message as NetMessage.Hello).name)
+        assertEquals("", settings.snapshot().onlineName)
+        assertEquals("", gameViewModel(settings).also { it.setupForm.setupRestored.first { restored -> restored } }.onlineName())
+    }
+
+    @Test
+    fun `an online name is held to a name's characters and a full table's width`() = uiTest {
+        showJoin(InMemoryRelay().phone("jo"))
+        compose.waitUntil(timeoutMillis = 5_000) { compose.onNode(nameField).fetchSemanticsNode().config.contains(SemanticsProperties.Disabled).not() }
+        compose.onNode(nameField).performTextReplacement("Bartholomew")
+        compose.onNode(nameField).assert(hasText("Bartholomew".takeNameWidth(GameSetupForm.NAME_CAP)))
+        assertTrue("Bartholomew".takeNameWidth(GameSetupForm.NAME_CAP).length < "Bartholomew".length)
     }
 }

@@ -160,7 +160,12 @@ from the maintainer; slice 2 needs the Firebase project.
         one stop, the code's characters one by one (a `VerbatimTtsAnnotation`), a polite live region. A room
         that can't be opened says why ("busy", "no internet", or Google Play couldn't check this phone) with Try Again.
     - "Join with a code": "Please enter the code for the game you wish to join.", then the field
-        (`JoinCode.normalise`d as it's typed) and Join. Each failure said plainly, as a
+        (`JoinCode.normalise`d as it's typed), "Your name online", and Join. The name (2026-12-04) is kept apart from
+        New Game's, so a player can be one name at home and another with strangers: the setting `online_name` (in the
+        cloud save), saved as typed on Join, blank for "Player 1"; until a first join it offers New Game's first name
+        (`GameViewModel.onlineName`, `joinOnline`). The colour is still New Game's first seat's. A host's own seat is
+        under the same name, in the lobby and the games it starts (`openLobby`), unless another of its players has it,
+        when New Game's first name stands. Each failure said plainly, as a
         polite live region: no game under the code (`GuestState.Failed`), full, already started, update the app, no
         internet, online play busy, Google Play couldn't check this phone. A join that's over (failed, refused, lost,
         or ended) brings the field back with its code, to try again (`GameViewModel.clearJoined`).

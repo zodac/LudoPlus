@@ -719,6 +719,8 @@
     <string name="netplay_join_hint">Please enter the code for the game you wish to join.</string>
     <!-- The join page's field for the host's code, and its button. -->
     <string name="netplay_code_field">Game code</string>
+    <!-- The join page's field for the name the other phones see, kept apart from New Game's player names. -->
+    <string name="netplay_name_field">Your name online</string>
     <string name="netplay_join_action">Join</string>
     <string name="netplay_joining">Joining...</string>
     <string name="netplay_seated">You're in! Waiting for the host to start the game.</string>

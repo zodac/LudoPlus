@@ -17,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -40,11 +41,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withAnnotation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.first
 import net.zodac.ludoplus.model.BoardGeometry
+import net.zodac.ludoplus.model.sanitizePlayerName
+import net.zodac.ludoplus.model.takeNameWidth
 import net.zodac.ludoplus.netplay.GuestState
 import net.zodac.ludoplus.netplay.JoinCode
 import net.zodac.ludoplus.netplay.LinkFailure
@@ -71,6 +76,7 @@ import net.zodac.ludoplus.resources.netplay_join_title
 import net.zodac.ludoplus.resources.netplay_joining
 import net.zodac.ludoplus.resources.netplay_lobby_title
 import net.zodac.ludoplus.resources.netplay_lost
+import net.zodac.ludoplus.resources.netplay_name_field
 import net.zodac.ludoplus.resources.netplay_open_seat
 import net.zodac.ludoplus.resources.netplay_opening
 import net.zodac.ludoplus.resources.netplay_refused_full
@@ -84,6 +90,7 @@ import net.zodac.ludoplus.resources.netplay_start
 import net.zodac.ludoplus.resources.netplay_try_again
 import net.zodac.ludoplus.ui.common.ScreenScaffold
 import net.zodac.ludoplus.ui.common.stringResource
+import net.zodac.ludoplus.ui.game.GameSetupForm
 import net.zodac.ludoplus.ui.game.GameViewModel
 import net.zodac.ludoplus.ui.icons.Symbols
 import net.zodac.ludoplus.ui.theme.color
@@ -91,7 +98,8 @@ import net.zodac.ludoplus.ui.theme.color
 /**
  * The host's lobby, from New Game's Start with an Online seat: a room opened for this phone's game, its join code shown
  * large with Share Code (the platform's share sheet), and the table filling as other phones take its Online seats by
- * that code. Start is enabled once every one is taken; leaving the page closes the lobby. A room that can't be opened
+ * that code, this phone's own seat under the player's name online ([GameViewModel.openLobby]). Start is enabled once
+ * every one is taken; leaving the page closes the lobby. A room that can't be opened
  * says why, with Try Again. TalkBack hears the code as its characters one by one, each seat as one line
  * ("Jo"), and each change (the code arriving, a failure, the table) as it happens (polite live regions).
  */
@@ -101,10 +109,7 @@ fun HostLobbyScreen(viewModel: GameViewModel, onStart: () -> Unit, onBack: () ->
     val platform = LocalPlatformServices.current
     val defaultNames = (1..BoardGeometry.MAX_PLAYERS).map { stringResource(Res.string.common_default_player_name, it) }
     val defaultName: (Int) -> String = { defaultNames[it - 1] }
-    val open = {
-        val hostName = viewModel.setupForm.playerConfigs(defaultName).first().name
-        viewModel.openLobby(netplay, hostName, defaultName)
-    }
+    val open = { viewModel.openLobby(netplay, defaultName) }
     LaunchedEffect(netplay) { open() }
     val seats by viewModel.lobby.collectAsStateWithLifecycle()
     val code by viewModel.roomCode.collectAsStateWithLifecycle()
@@ -163,18 +168,25 @@ fun HostLobbyScreen(viewModel: GameViewModel, onStart: () -> Unit, onBack: () ->
 }
 
 /**
- * Joining a game another phone hosts, from New Game: a field for its code ([JoinCode.normalise]d as it's typed) and
- * Join, enabled once the code is whole, under words asking for it; then where joining has got to (seated and waiting for its host to start,
- * refused, never linked, or the host gone), until the game starts, when [onPlaying] takes this phone to the board. A
- * join that's over brings the field back, its code kept, to try again. The player joins under [name] in [colour]: New
- * Game's first seat's. Leaving the page leaves the game. TalkBack hears the field by its label ("Game code"), Join as a
- * button, and each change of state as it happens.
+ * Joining a game another phone hosts, from New Game: a field for its code ([JoinCode.normalise]d as it's typed), one for
+ * the player's name online, and Join, enabled once the code is whole, under words asking for it; then where joining has
+ * got to (seated and waiting for its host to start, refused, never linked, or the host gone), until the game starts, when
+ * [onPlaying] takes this phone to the board. A join that's over brings the fields back, as they were, to try again. The
+ * name is the one last joined under ([GameViewModel.onlineName]), kept apart from New Game's; blank, it's "Player 1".
+ * The colour is New Game's first seat's. Leaving the page leaves the game. TalkBack hears each field by its label ("Game
+ * code", "Your name online"), Join as a button, and each change of state as it happens.
  */
 @Composable
 fun JoinScreen(viewModel: GameViewModel, onPlaying: () -> Unit, onBack: () -> Unit) {
     val netplay = LocalNetplay.current
     val defaultName = stringResource(Res.string.common_default_player_name, 1)
     var code by rememberSaveable { mutableStateOf("") }
+    // Null until the saved name is read, so a name typed before then isn't overwritten by it.
+    var name by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        viewModel.setupForm.setupRestored.first { it }
+        if (name == null) name = viewModel.onlineName()
+    }
     val state by viewModel.guestState.collectAsStateWithLifecycle()
     LaunchedEffect(state) { if (state is GuestState.Playing) onPlaying() }
     ScreenScaffold(title = stringResource(Res.string.netplay_join_title), onBack = {
@@ -214,14 +226,23 @@ fun JoinScreen(viewModel: GameViewModel, onPlaying: () -> Unit, onBack: () -> Un
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
             modifier = Modifier.fillMaxWidth(),
         )
+        val typedName = name
+        OutlinedTextField(
+            value = typedName.orEmpty(),
+            // Held to a name's characters and the most a name takes at a full table, as New Game's are.
+            onValueChange = { name = sanitizePlayerName(it).takeNameWidth(GameSetupForm.NAME_CAP) },
+            label = { Text(stringResource(Res.string.netplay_name_field)) },
+            placeholder = { Text(defaultName) },
+            enabled = typedName != null,
+            singleLine = true,
+            // Content: a name typed in a right-to-left script runs and aligns that way, whatever the app's own language.
+            textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            modifier = Modifier.fillMaxWidth(),
+        )
         Button(
-            onClick = {
-                val first = viewModel.setupForm.setup.value.playerSlots.firstOrNull()
-                val name = first?.name?.trim().orEmpty().ifEmpty { defaultName }
-                viewModel.clearJoined()
-                viewModel.join(netplay, code, name, first?.colour)
-            },
-            enabled = JoinCode.isValid(code),
+            onClick = { viewModel.joinOnline(netplay, code, typedName.orEmpty(), defaultName) },
+            enabled = JoinCode.isValid(code) && typedName != null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         ) {
             Text(stringResource(Res.string.netplay_join_action), style = MaterialTheme.typography.titleMedium)
