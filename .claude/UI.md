@@ -573,9 +573,9 @@ Nothing shows it yet; anything that marks a mode by colour uses it.
         than the players' (theirs looked dull there), clear in the middle and fading towards the brand navy at the
         edges (`ic_launcher_background.xml`), and four Classic pawns in the players' colours
         (`ic_launcher_foreground.xml`): red in focus at the front, edged in ivory so it doesn't sink into the board's
-        red, and green, yellow, and blue smaller behind, dimmed towards navy. The board is drawn in its own 15 squares in
-        nested groups (turned, then flattened), big enough that even a near-square mask shows board to its corners
-        (`LauncherIconTest`).
+        red, and green, yellow, and blue smaller behind, dimmed (green and blue towards navy; yellow towards a deep
+        gold, as navy turns it olive). The board is drawn in its own 15 squares in nested groups (turned, then
+        flattened), big enough that even a near-square mask shows board to its corners (`LauncherIconTest`).
     - **A path never has both a gradient fill and a stroke**: some Androids draw the stroke in the gradient. Fill and
         ink are two paths.
 

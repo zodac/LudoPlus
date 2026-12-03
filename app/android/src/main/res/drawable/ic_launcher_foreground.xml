@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The launcher icon's art: four pawns drawn as the Classic pawns are (ClassicPawnStyle in the shared module's
      ui/style/PawnStyles.kt), in the players' colours (ui/theme/Color.kt). Red in focus at the front, edged in ivory;
-     green, yellow, and blue smaller behind it, dimmed towards the brand navy. All inside the 72 units a launcher
-     shows. ic_launcher_monochrome.xml is the same pawns' outlines. -->
+     green, yellow, and blue smaller behind it, dimmed: green and blue towards the brand navy, yellow towards a deep
+     gold, since navy (its complement) turns it olive. All inside the 72 units a launcher shows. ic_launcher_monochrome.xml is the same pawns' outlines. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- The yellow pawn, behind, dimmed towards navy. -->
+    <!-- The yellow pawn, behind, dimmed towards a deep gold. -->
     <path
         android:fillColor="#000000"
         android:pathData="M44.83,53.77a9.17,2.06 0,1 0,18.33,0a9.17,2.06 0,1 0,-18.33,0z"
@@ -22,9 +22,9 @@
                 android:endX="62.02"
                 android:endY="0"
                 android:type="linear">
-                <item android:offset="0" android:color="#B6AC8B" />
-                <item android:offset="0.5" android:color="#8E804C" />
-                <item android:offset="1" android:color="#665C37" />
+                <item android:offset="0" android:color="#EBD58F" />
+                <item android:offset="0.5" android:color="#D4AF3A" />
+                <item android:offset="1" android:color="#957A28" />
             </gradient>
         </aapt:attr>
     </path>
@@ -41,9 +41,9 @@
                 android:endX="62.02"
                 android:endY="0"
                 android:type="linear">
-                <item android:offset="0" android:color="#B6AC8B" />
-                <item android:offset="0.5" android:color="#8E804C" />
-                <item android:offset="1" android:color="#665C37" />
+                <item android:offset="0" android:color="#EBD58F" />
+                <item android:offset="0.5" android:color="#D4AF3A" />
+                <item android:offset="1" android:color="#957A28" />
             </gradient>
         </aapt:attr>
     </path>
@@ -60,9 +60,9 @@
                 android:endX="62.02"
                 android:endY="0"
                 android:type="linear">
-                <item android:offset="0" android:color="#B6AC8B" />
-                <item android:offset="0.5" android:color="#8E804C" />
-                <item android:offset="1" android:color="#665C37" />
+                <item android:offset="0" android:color="#EBD58F" />
+                <item android:offset="0.5" android:color="#D4AF3A" />
+                <item android:offset="1" android:color="#957A28" />
             </gradient>
         </aapt:attr>
     </path>
@@ -79,9 +79,9 @@
                 android:endX="62.02"
                 android:endY="0"
                 android:type="linear">
-                <item android:offset="0" android:color="#B6AC8B" />
-                <item android:offset="0.5" android:color="#8E804C" />
-                <item android:offset="1" android:color="#665C37" />
+                <item android:offset="0" android:color="#EBD58F" />
+                <item android:offset="0.5" android:color="#D4AF3A" />
+                <item android:offset="1" android:color="#957A28" />
             </gradient>
         </aapt:attr>
     </path>
