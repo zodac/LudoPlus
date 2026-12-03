@@ -33,6 +33,15 @@
             android:authorities="${applicationId}.playgamesinitprovider"
             android:enabled="false"
             android:exported="false" />
+
+        <!-- Firebase starts itself at every launch through this provider, from the google-services plugin's resources,
+             which the app doesn't have. It's started by netplay/RelayFirebase instead, only for online play. Disabled
+             rather than removed, as above. -->
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            android:enabled="false"
+            android:exported="false" />
     </application>
 
 </manifest>

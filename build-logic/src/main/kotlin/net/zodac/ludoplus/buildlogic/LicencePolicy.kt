@@ -27,14 +27,15 @@ object LicencePolicy {
         // app's own licence, provided those guidelines are followed.
         "LicenseRef-Google-Play-Games-Branding" to listOf("google-play-games-branding-icons"),
         // Google's own terms for the Play SDKs (Play Games Services, the Play Billing Library, Google Mobile Ads and its
-        // consent form, and what they pull in): proprietary, free to ship in an app, with no condition on the app's own
-        // licence.
+        // consent form, Firebase Authentication, and what they pull in): proprietary, free to ship in an app, with no
+        // condition on the app's own licence.
         "ASDKL" to listOf(
             "com.android.billingclient:billing",
             "com.android.billingclient:billing-ktx",
             "com.google.android.gms:play-services-ads-api",
             "com.google.android.gms:play-services-ads-identifier",
             "com.google.android.gms:play-services-appset",
+            "com.google.android.gms:play-services-auth-api-phone",
             "com.google.android.gms:play-services-base",
             "com.google.android.gms:play-services-basement",
             "com.google.android.gms:play-services-games-v2",
@@ -44,7 +45,17 @@ object LicencePolicy {
             "com.google.android.gms:play-services-places-placereport",
             "com.google.android.gms:play-services-tasks",
             "com.google.android.play:hsdp",
+            "com.google.android.recaptcha:recaptcha",
             "com.google.android.ump:user-messaging-platform",
+            "com.google.firebase:firebase-auth",
+            "com.google.firebase:firebase-auth-interop",
         ),
+        // The Play Integrity API's terms (App Check's provider, through Firebase) and the Play Core SDK's (what it pulls
+        // in): Google's code, shipped only as part of the app, unmodified, with no condition on the app's own licence and
+        // no credit asked for. Play Integrity may not be used to fingerprint or track players. Play Integrity's terms have
+        // no SPDX id, so they're named here by their name, and their text is under the plugin's hash for them
+        // (app/licensing/licenses/7546fd760989f8b6ad8de53f6c981adb.json).
+        "Play Integrity API Terms of Service" to listOf("com.google.android.play:integrity"),
+        "PCSDKToS" to listOf("com.google.android.play:core-common"),
     )
 }

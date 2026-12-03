@@ -10,7 +10,9 @@ nothing here lists dependencies. This folder only holds what the plugin can't di
     [SPDX](https://github.com/spdx/license-list-data/tree/main/json/details) (`licenseText`), with any
     `Copyright (c) <year> <owner>` template line removed - the per-library copyright goes in the
     library entry instead. The build runs offline, so without this file a license would ship as a name
-    with no text; `verifyLicenseReport<Variant>` fails the build if one is missing.
+    with no text; `verifyLicenseReport<Variant>` fails the build if one is missing. A license with no SPDX id
+    (Google's own terms) has its text from the terms page, and a license a library's POM names without an id is
+    filed under the plugin's hash for it, which that failure names (`7546fd….json`, the Play Integrity API's terms).
 - `libraries/<name>.json` - an entry for something that isn't a Gradle dependency (a bundled font,
     sound or image - it gets a new `uniqueId`), or an override merged into a generated one (same
     `uniqueId`). A library under a license that requires its copyright notice to be reproduced (BSD,

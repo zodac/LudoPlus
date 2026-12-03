@@ -210,9 +210,9 @@ the play app only (the maintainer, 2026-12-01). The design and slices are in `NE
 
 - [x] Slice 1 (2026-12-01): a transport-neutral seam (`Netplay`), Nearby removed, the sessions tested over an in-memory
     relay.
-- [ ] Slice 2: the Firebase project (`NETPLAY.md`, "The maintainer's steps", part A: Spark, the play app, anonymous
-    sign-in, the database, App Check, and the config values), and the play flavour's Firebase libraries, configured
-    from repository variables; the APK's growth measured and the licence guard passed.
+- [x] Slice 2 (2026-12-03): the Firebase project (`NETPLAY.md`, "The maintainer's steps", parts A and B), and the
+    play flavour's Firebase libraries (`RelayFirebase`), configured from repository variables; the APK +1.12 MB, the
+    licence guard passed.
 - [x] Slice 3 (2026-12-01): the security rules in the repo, tested on the Firebase emulator; the join code and its
     claiming.
 - [ ] Slice 4: the relay transport (`RelayNetplay`): rooms, inboxes, presence, and rejoining by token.

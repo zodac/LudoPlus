@@ -13,6 +13,10 @@ subject. Commits go under `[Netplay]`.
     and location), and `play-services-nearby` go. The stored id `NEARBY` stays (`PlayerType`), as stored ids do.
 - **The relay: Firebase Realtime Database on the free Spark plan** (the maintainer, 2026-12-01). Nothing runs on a
     server of ours, and Spark never bills: at a limit it stops serving. Anonymous sign-in, out of sight, and App Check.
+    - **Not Play Games sign-in** (weighed and declined, the maintainer, 2026-12-03): a Play Games-linked Firebase
+        account would bring Play's account-deletion rule (in-app and on the web), a linked user id in the data-safety
+        form, and no online play from debug builds, for no gain while rooms are private under a code. Firebase can link
+        Play Games to an anonymous account later, keeping its uid, if nuisance players appear.
 - **The play app only**: the github app stays off the network (`CLAUDE.md`, "Aims").
 - Carried over from Nearby (2026-11-18), unchanged:
     - **Seats: the host sets them**, on its New Game form, with the seat type **Online player** (was Nearby player):
@@ -90,16 +94,27 @@ from the maintainer; slice 2 needs the Firebase project.
     `NetplaySessionsTest` and `NetplayGameTest`, the join code (`JoinCodeTest`), and "Online player" / "Join with a
     code" in place of Nearby's words. The privacy policy, `README.md`, and the store description still describe Nearby
     until slice 7.
-2. **The Firebase project and the build.**
-    - The maintainer's steps: a Firebase project on Spark, linked to the Play Console's Google Cloud project; the play
-        app registered (`net.zodac.ludoplus`); anonymous sign-in on; the Realtime Database in one region
-        (`europe-west1`); App Check with Play Integrity, and the debug provider's token for debug builds. Check Spark's
-        current limits first (2026-11-18: 100 connections at once, 1 GB stored, 10 GB downloaded a month).
+2. **Done** (2026-12-03): **the Firebase project and the build.**
+    - The maintainer's steps (part A, below): the project `ardent-cycle-515619-q1` on Spark, on the Play Games Cloud
+        project; the play app registered (`net.zodac.ludoplus`); anonymous sign-in; the Realtime Database in
+        Singapore (`asia-southeast1`), its rules published (part B); App Check with Play Integrity, enforced.
     - The code: the Firebase BoM, `firebase-database`, `firebase-auth`, and `firebase-appcheck-playintegrity` in the
-        play flavour only. `FirebaseOptions` built from `BuildConfig` fields fed by repository variables (as
-        `PLAY_LICENCE_KEY` is), not the google-services plugin, so the github flavour stays untouched. Empty values: no
-        online play, its buttons hidden.
-    - The APK's growth measured (play app), and the licence guard passed.
+        play flavour only (`netplay/RelayFirebase`, the only code that starts Firebase). `FirebaseOptions` built from
+        `BuildConfig` fields fed by the `FIREBASE_*` repository variables (as `PLAY_LICENCE_KEY` is), not the
+        google-services plugin, so the github flavour stays untouched; the release refuses to build the bundle
+        without all four. Empty values: no online play (`RelayFirebase.available`), its buttons hidden. **The real
+        values are in CI's play release only** (the maintainer, 2026-12-03): the sandbox's debug builds have none, so
+        the relay is tried locally only against the Firebase emulator (`demo-ludoplus`), and against the real
+        database only from the internal testing track.
+    - Firebase never starts at launch: its `FirebaseInitProvider` is disabled (`RelayFirebaseTest`), and
+        `RelayFirebase.start` puts the database offline at once.
+    - **Cost: the play release APK 6.28 MB to 7.40 MB (+1.12 MB, unsigned, R8)**, measured with the relay's calls
+        reachable. Database and App Check are 182 KB of it; Firebase Auth the rest, mostly reCAPTCHA (563 classes),
+        which `FirebaseAuth` refers to directly, so it can't be left out. Google sign-in's libraries are (83 KB, and
+        an exported sign-in activity). Kept by the maintainer (2026-12-03) over a hand-written sign-in through the
+        Auth REST API (about +0.2 MB, but on Firebase's non-public auth interop, which a monthly update could break).
+    - Licences: the Play Integrity API's terms and the Play Core SDK's, allowed for those libraries alone
+        (`LicencePolicy`).
 3. **Done** (2026-12-01): **rooms and their rules, tested.** `firebase/database.rules.json`, and its tests
     (`firebase/tests/rules.test.js`, node's test runner and `@firebase/rules-unit-testing`) on the Firebase emulator
     under the `demo-ludoplus` project id: `.github/scripts/test_database_rules.sh`, in docker, and CI's `lint.yml` on a
@@ -110,6 +125,8 @@ from the maintainer; slice 2 needs the Firebase project.
 4. **The relay transport** (`netplay/RelayNetplay.kt`, play flavour): the seam over the database, presence as link
     events, inboxes read and removed, `goOffline` when the session closes. The anonymous uid survives a restart, so a
     dropped guest rejoins its room by code and token as it did over Nearby.
+    Firebase keeps that account in its own shared preferences: decide whether backups and device transfers carry it
+    (`backup_rules.xml`, `data_extraction_rules.xml`, and `PlayFlavourTest`, which pins their lists).
 5. **Hosting and joining on screen** (`render` first, then the APK).
     - New Game's type chip cycles Player, CPU, Online. The lobby shows the code large, with a Share button (the system
         share sheet, through `PlatformServices`); TalkBack reads the code character by character.
@@ -177,16 +194,19 @@ slice lands.
     - On the same page's **App signing** tab, copy the **SHA-256** of the **App signing key certificate**.
 7. **The Realtime Database**: Databases & Storage >
     [Realtime Database](https://console.firebase.google.com/project/_/database) > **Create database**.
-    - **Location**: **Belgium (`europe-west1`)** for players in the UK and Europe. The others are the US
-        (`us-central1`) and Singapore (`asia-southeast1`). It can't be moved later.
+    - **Location**: **Singapore (`asia-southeast1`)**, nearest the maintainer in New Zealand and the first players
+        (the maintainer, 2026-12-03). The others are the US (`us-central1`) and Belgium (`europe-west1`). It can't be
+        moved later.
     - **Start in locked mode**: no phone reads or writes anything until slice 3's rules are published.
     - **Enable** (or **Done**). The URL at the top of the Data tab is the database URL:
-        `https://<project-id>-default-rtdb.europe-west1.firebasedatabase.app`.
+        `https://<project-id>-default-rtdb.asia-southeast1.firebasedatabase.app`.
 8. **App Check**: Security > [App Check](https://console.firebase.google.com/project/_/appcheck) > **Get started** if
     asked > **Apps** tab > the Android app > **Play Integrity**.
     - **SHA-256 certificate fingerprint**: step 6's app signing key. Add Google's key that the alpha track's installs
         are signed with too, if its SHA-256 differs (`PLAY_GAMES.md`, "Play Console", has its SHA-1;
-        `apksigner verify --print-certs` on an alpha-track install gives the SHA-256). Not the upload key or the debug
+        `apksigner verify --print-certs` on an alpha-track install gives the SHA-256; 2026-12-03:
+        `72:E6:09:4D:C2:69:4C:0F:CD:6C:2F:5E:26:CC:0D:31:40:45:FF:82:E6:A2:3D:D1:F9:19:10:26:79:57:C3:B5`, SHA-1
+        `27:48:…:BF:CD`, `CN=Android, O=Google Inc.`, v3 signature only). Not the upload key or the debug
         key: Play Integrity vouches only for installs from Play.
     - Token time to live: leave at 1 hour.
     - Advanced settings, if shown: **Exclusively on Google Play**: `PLAY_RECOGNIZED` required, `LICENSED` required,
@@ -209,19 +229,17 @@ slice lands.
 12. **GitHub**: [the repo's Actions variables](https://github.com/zodac/LudoPlus/settings/variables/actions) >
     **New repository variable**, once for each of the four, beside `PLAY_LICENCE_KEY` and `ADMOB_BANNER_ID`.
     Variables, not secrets: they ship inside the APK, and the rules and App Check guard the database.
-13. **Local builds**: the sandbox's debug builds read the same four from the environment. In the **host's** shell
-    profile (an environment variable overrides `sandbox.conf` each launch; `sandbox.conf` itself is committed):
-    `export SANDBOX_ENV="FIREBASE_APP_ID=… FIREBASE_API_KEY=… FIREBASE_PROJECT_ID=… FIREBASE_DATABASE_URL=…"`.
-    Restart the sandbox to pick it up.
+13. **Not in local builds** (the maintainer, 2026-12-03): the four stay out of the sandbox and `SANDBOX_ENV`, so a
+    debug build has no online play against the real database (slice 2, "Empty values").
 
 **B. When slice 3 lands: the rules.** Paste `firebase/database.rules.json` into Databases & Storage > Realtime Database >
 **Rules** and **Publish**, and again whenever the file changes (the slice's commit says so). Until then the database stays locked.
 
-**C. When slice 4 first runs on a phone or the emulator: App Check's debug token.** A debug build uses App Check's
-debug provider, and logs `Enter this debug secret into the allow list in the Firebase Console…` with a token once
-per install. Add it under Security > App Check > **Apps** > the app's overflow menu (⋮) >
-**Manage debug tokens**. Clearing the app's data makes a
-new one. A debug token gets past App Check, so it never goes in the repo, a commit, or an issue.
+**C. App Check's debug token: not needed while debug builds have no config** (step 13). Should a debug build ever
+point at the real database, it uses App Check's debug provider and logs `Enter this debug secret into the allow list
+in the Firebase Console…` with a token once per install, added under Security > App Check > **Apps** > the app's
+overflow menu (⋮) > **Manage debug tokens**. A debug token gets past App Check, so it never goes in the repo, a
+commit, or an issue.
 
 **D. When slice 7 lands: the store.** Publish the updated privacy policy (`docs/privacy-policy.md`), then update
 Play Console's data-safety form from `PUBLISHING.md`'s draft. Nearby's permissions are gone from the manifest, so

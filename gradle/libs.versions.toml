@@ -36,6 +36,8 @@ playGames = "22.1.0"
 playBilling = "9.1.0"
 playServicesAds = "25.5.0"
 userMessagingPlatform = "4.0.0"
+# Online play's relay (Realtime Database, anonymous Auth, App Check): the play flavour's alone (.claude/NETPLAY.md).
+firebaseBom = "35.2.0"
 # Not used by the app: Play Games' play-services-base still asks for fragment 1.1.0, which Play Console reports as
 # outdated, so the Android module raises it to this through a constraint.
 fragment = "1.9.1"
@@ -67,6 +69,10 @@ androidx-fragment = { group = "androidx.fragment", name = "fragment", version.re
 play-services-games-v2 = { group = "com.google.android.gms", name = "play-services-games-v2", version.ref = "playGames" }
 play-billing-ktx = { group = "com.android.billingclient", name = "billing-ktx", version.ref = "playBilling" }
 play-services-ads-api = { group = "com.google.android.gms", name = "play-services-ads-api", version.ref = "playServicesAds" }
+firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
+firebase-database = { group = "com.google.firebase", name = "firebase-database" }
+firebase-auth = { group = "com.google.firebase", name = "firebase-auth" }
+firebase-appcheck-playintegrity = { group = "com.google.firebase", name = "firebase-appcheck-playintegrity" }
 user-messaging-platform = { group = "com.google.android.ump", name = "user-messaging-platform", version.ref = "userMessagingPlatform" }
 aboutlibraries-core = { group = "com.mikepenz", name = "aboutlibraries-core", version.ref = "aboutLibraries" }
 

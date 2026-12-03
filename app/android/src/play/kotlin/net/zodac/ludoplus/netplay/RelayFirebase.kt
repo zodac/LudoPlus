@@ -1,0 +1,63 @@
+package net.zodac.ludoplus.netplay
+
+import android.content.Context
+import androidx.annotation.VisibleForTesting
+import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.database.FirebaseDatabase
+import net.zodac.ludoplus.BuildConfig
+
+/**
+ * Online play's Firebase project: the only code that starts Firebase. Its ids come from the build (CI's `FIREBASE_*`
+ * repository variables, the play release's alone); a build without all four has no online play.
+ *
+ * Firebase never starts at launch (its `FirebaseInitProvider` is disabled in the manifest), only on [start], and its
+ * database is offline until a session puts it online: the app holds no connection outside an online game. App Check
+ * vouches for each request with Play Integrity, so only installs from Google Play reach the database. See
+ * `.claude/NETPLAY.md`.
+ */
+internal object RelayFirebase {
+
+    /** The build's Firebase project, or null without all four of its ids. */
+    val options: FirebaseOptions? = options(
+        appId = BuildConfig.FIREBASE_APP_ID,
+        apiKey = BuildConfig.FIREBASE_API_KEY,
+        projectId = BuildConfig.FIREBASE_PROJECT_ID,
+        databaseUrl = BuildConfig.FIREBASE_DATABASE_URL,
+    )
+
+    /** Whether this build can play online. */
+    val available: Boolean get() = options != null
+
+    @VisibleForTesting
+    internal fun options(appId: String, apiKey: String, projectId: String, databaseUrl: String): FirebaseOptions? {
+        if (listOf(appId, apiKey, projectId, databaseUrl).any { it.isBlank() }) return null
+        return FirebaseOptions.Builder()
+            .setApplicationId(appId)
+            .setApiKey(apiKey)
+            .setProjectId(projectId)
+            .setDatabaseUrl(databaseUrl)
+            .build()
+    }
+
+    /**
+     * Firebase, started on the first call (App Check's provider installed before anything else asks for a token), with
+     * its database offline; null in a build without the project's ids. Later calls give the same services.
+     */
+    @Synchronized
+    fun start(context: Context): RelayServices? {
+        val options = options ?: return null
+        val app = FirebaseApp.getApps(context).firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
+            ?: FirebaseApp.initializeApp(context.applicationContext, options).also { app ->
+                FirebaseAppCheck.getInstance(app).installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance())
+                FirebaseDatabase.getInstance(app).goOffline()
+            }
+        return RelayServices(FirebaseAuth.getInstance(app), FirebaseDatabase.getInstance(app))
+    }
+}
+
+/** The started project's sign-in and database, for the relay. */
+internal class RelayServices(val auth: FirebaseAuth, val database: FirebaseDatabase)

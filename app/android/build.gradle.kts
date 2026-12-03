@@ -89,6 +89,13 @@ android {
             // the release workflow refuses to build without them. A debug build always shows test ads (AdMobAds).
             manifestPlaceholders["admobAppId"] = System.getenv("ADMOB_APP_ID")?.trim()?.takeIf { it.isNotEmpty() } ?: ADMOB_TEST_APP_ID
             buildConfigField("String", "ADMOB_BANNER_ID", "\"${System.getenv("ADMOB_BANNER_ID")?.trim()?.takeIf { it.isNotEmpty() } ?: ADMOB_TEST_BANNER_ID}\"")
+            // Online play's Firebase project (netplay/RelayFirebase): CI's FIREBASE_* repository variables, public ids that
+            // ship in the app (the database's rules and App Check guard it), set for the play release alone. Without them
+            // (every local and debug build) there is no online play. Not the google-services plugin, which would need its
+            // JSON in every build, the github flavour's included.
+            for (name in listOf("FIREBASE_APP_ID", "FIREBASE_API_KEY", "FIREBASE_PROJECT_ID", "FIREBASE_DATABASE_URL")) {
+                buildConfigField("String", name, "\"${System.getenv(name)?.trim().orEmpty()}\"")
+            }
         }
         create("github") {
             dimension = "distribution"
@@ -438,6 +445,20 @@ dependencies {
     // test ads need nothing more. See .claude/ADS.md, "Code".
     "playImplementation"(libs.play.services.ads.api)
     "playImplementation"(libs.user.messaging.platform)
+    // Firebase, for online play's relay (netplay/RelayFirebase): the Realtime Database, anonymous sign-in, and App Check
+    // with Play Integrity. The play flavour's alone: the github APK has no network.
+    "playImplementation"(platform(libs.firebase.bom))
+    "playImplementation"(libs.firebase.database)
+    // Anonymous sign-in alone: Google sign-in's libraries (Credential Manager, Google ID, FIDO, and the old Google Sign-In)
+    // are left out. No Firebase code refers to them - R8 would fail if it did - only their manifest entries, which
+    // kept 83 KB of them and an exported sign-in activity. reCAPTCHA can't be: FirebaseAuth refers to it directly.
+    "playImplementation"(libs.firebase.auth) {
+        exclude(group = "androidx.credentials")
+        exclude(group = "com.google.android.libraries.identity.googleid")
+        exclude(group = "com.google.android.gms", module = "play-services-auth")
+        exclude(group = "com.google.android.gms", module = "play-services-fido")
+    }
+    "playImplementation"(libs.firebase.appcheck.playintegrity)
     constraints {
         // play-services-base asks for androidx.fragment 1.1.0, which Play Console flags as an outdated SDK.
         "playImplementation"(libs.androidx.fragment)

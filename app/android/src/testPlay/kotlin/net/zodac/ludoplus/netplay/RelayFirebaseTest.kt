@@ -1,0 +1,57 @@
+package net.zodac.ludoplus.netplay
+
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import net.zodac.ludoplus.BuildConfig
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Which builds have online play's Firebase project, and that Firebase never starts by itself. */
+@RunWith(AndroidJUnit4::class)
+class RelayFirebaseTest {
+
+    @Test
+    fun `the project is built from its four ids`() {
+        val options = RelayFirebase.options(APP_ID, API_KEY, PROJECT_ID, DATABASE_URL)!!
+        assertEquals(APP_ID, options.applicationId)
+        assertEquals(API_KEY, options.apiKey)
+        assertEquals(PROJECT_ID, options.projectId)
+        assertEquals(DATABASE_URL, options.databaseUrl)
+    }
+
+    @Test
+    fun `any id missing - no project, so no online play`() {
+        assertNull(RelayFirebase.options("", API_KEY, PROJECT_ID, DATABASE_URL))
+        assertNull(RelayFirebase.options(APP_ID, " ", PROJECT_ID, DATABASE_URL))
+        assertNull(RelayFirebase.options(APP_ID, API_KEY, "", DATABASE_URL))
+        assertNull(RelayFirebase.options(APP_ID, API_KEY, PROJECT_ID, ""))
+    }
+
+    @Test
+    fun `a debug build has no project - the real ids are the play release's alone`() {
+        if (!BuildConfig.DEBUG) return
+        assertFalse(RelayFirebase.available)
+        assertNull(RelayFirebase.start(ApplicationProvider.getApplicationContext()))
+    }
+
+    @Test
+    fun `Firebase can't start itself at launch - only for online play`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val flags = PackageManager.GET_PROVIDERS or PackageManager.MATCH_DISABLED_COMPONENTS
+        val providers = context.packageManager.getPackageInfo(context.packageName, flags).providers.orEmpty()
+        val init = providers.single { it.name == "com.google.firebase.provider.FirebaseInitProvider" }
+        assertFalse("FirebaseInitProvider is enabled", init.enabled)
+    }
+
+    private companion object {
+        const val APP_ID = "1:123456789012:android:0123456789abcdef"
+        const val API_KEY = "AIzaSyTestTestTestTestTestTestTestTestT"
+        const val PROJECT_ID = "demo-ludoplus"
+        const val DATABASE_URL = "https://demo-ludoplus-default-rtdb.asia-southeast1.firebasedatabase.app"
+    }
+}
