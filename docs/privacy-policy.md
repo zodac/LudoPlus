@@ -84,8 +84,8 @@ the App's data from Google Play Games in your Play Games profile or your Google 
 
 ## 4a. Playing Online (the Google Play version)
 
-You can play one game across several phones, wherever they are. The phones reach each other through Google Firebase (its
-Realtime Database), a service of Google LLC. The App connects to it only while you host, join, or play an online game,
+You can play one game across several phones, wherever they are. The phones reach each other through Google Firebase, a 
+service of Google LLC. The App connects to it only while you host, join, or play an online game,
 and once more if the App was closed while hosting one, the next time it starts, to remove that game.
 
 - **An anonymous identifier.** The first time you host or join, Firebase Authentication gives your copy of the App a
