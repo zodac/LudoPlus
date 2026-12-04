@@ -278,7 +278,9 @@ class RelayNetplayTest {
         val uid = guest.uid
 
         guest.services.database.goOffline()
-        await("both told") { LinkEvent.Disconnected(uid) in host.events && LinkEvent.Disconnected(host.uid) in guest.events }
+        await("both told", seen = {
+            "Host's events: ${host.events}\nGuest's events: ${guest.events}\nThe guest's presence: ${owner("GET", "rooms/$code/guests/$uid")}"
+        }) { LinkEvent.Disconnected(uid) in host.events && LinkEvent.Disconnected(host.uid) in guest.events }
         owner("PUT", "rooms/$code/to/$uid/stale", "\"sent while it was away\"")
         host.events.clear()
         guest.events.clear()
@@ -576,14 +578,14 @@ class RelayNetplayTest {
 
     /**
      * Runs the main looper until [condition] holds, failing after [TIMEOUT_MILLIS]. Its clock is moved on as real time
-     * passes, so the relay's own time limits run as they would.
+     * passes, so the relay's own time limits run as they would. A timeout's message ends with [seen], what the test saw.
      */
-    private fun await(what: String, condition: () -> Boolean) {
+    private fun await(what: String, seen: () -> String = { "" }, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + TIMEOUT_MILLIS
         while (true) {
             tick()
             if (condition()) return
-            check(System.currentTimeMillis() < deadline) { "Timed out waiting for $what" }
+            check(System.currentTimeMillis() < deadline) { "Timed out waiting for $what${seen().let { if (it.isEmpty()) "" else "\n$it" }}" }
         }
     }
 
