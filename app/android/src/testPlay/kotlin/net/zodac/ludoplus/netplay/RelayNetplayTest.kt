@@ -241,7 +241,7 @@ class RelayNetplayTest {
         val hosting = host.host()
         val guest = Phone()
         val joining = guest.join(checkNotNull(hosting.code.value))
-        await("linked") { LinkEvent.Connected(guest.uid) in host.events }
+        await("linked") { LinkEvent.Connected(guest.uid) in host.events && LinkEvent.Connected(host.uid) in guest.events }
 
         joining.close()
         joining.send("late".encodeToByteArray())
@@ -258,7 +258,7 @@ class RelayNetplayTest {
         val code = checkNotNull(hosting.code.value)
         val guest = Phone()
         guest.join(code)
-        await("linked") { LinkEvent.Connected(host.uid) in guest.events }
+        await("linked") { LinkEvent.Connected(guest.uid) in host.events && LinkEvent.Connected(host.uid) in guest.events }
 
         hosting.close()
 
@@ -274,7 +274,7 @@ class RelayNetplayTest {
         val code = checkNotNull(hosting.code.value)
         val guest = Phone()
         guest.join(code)
-        await("linked") { LinkEvent.Connected(guest.uid) in host.events }
+        await("linked") { LinkEvent.Connected(guest.uid) in host.events && LinkEvent.Connected(host.uid) in guest.events }
         val uid = guest.uid
 
         guest.services.database.goOffline()
@@ -300,7 +300,7 @@ class RelayNetplayTest {
         val code = checkNotNull(hosting.code.value)
         val guest = Phone()
         guest.join(code)
-        await("linked") { LinkEvent.Connected(guest.uid) in host.events }
+        await("linked") { LinkEvent.Connected(guest.uid) in host.events && LinkEvent.Connected(host.uid) in guest.events }
 
         host.services.database.goOffline()
         await("the guest told") { LinkEvent.Disconnected(host.uid) in guest.events }
@@ -330,7 +330,7 @@ class RelayNetplayTest {
         val hosting = host.host()
         val guest = Phone()
         guest.join(checkNotNull(hosting.code.value))
-        await("linked") { LinkEvent.Connected(guest.uid) in host.events }
+        await("linked") { LinkEvent.Connected(guest.uid) in host.events && LinkEvent.Connected(host.uid) in guest.events }
 
         host.services.database.goOffline()
         await("the guest told") { guest.events.any { it is LinkEvent.Disconnected } }
@@ -484,7 +484,7 @@ class RelayNetplayTest {
         val hosting = host.host()
         val guest = Phone()
         val joining = guest.join(checkNotNull(hosting.code.value))
-        await("linked") { LinkEvent.Connected(guest.uid) in host.events }
+        await("linked") { LinkEvent.Connected(guest.uid) in host.events && LinkEvent.Connected(host.uid) in guest.events }
         val hostConnected = host.connected()
         val guestConnected = guest.connected()
         await("both connected") { hostConnected() && guestConnected() }
