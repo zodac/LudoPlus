@@ -1,5 +1,0 @@
-- Allows players to set a different username for local vs online games
-- Simpler New Game UI elements, taking up less space
-- Clearer wording when hosting and joining an online game
-- Better error reports for online play problems
-- The yellow pawn behind the app icon now actually looks yellow!
