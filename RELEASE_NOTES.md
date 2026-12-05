@@ -1,4 +1,0 @@
-- A player who has finished has their yard faded and a visual indicating their finished position
-- New animation option for a captured pawn - it can 'bounce' back to the yard (default), or can 'rewind' through the board
-- Fixed a couple of achievements that didn't trigger if a game was paused and then resumed
-- Fixed a couple of animation/text issues with dice rolls
