@@ -27,6 +27,7 @@ import net.zodac.ludoplus.data.orNullOnFailure
 import net.zodac.ludoplus.data.records.GameRecordRepository
 import net.zodac.ludoplus.data.settings.SettingsRepository
 import net.zodac.ludoplus.game.AchievementEngine
+import net.zodac.ludoplus.game.AchievementMemory
 import net.zodac.ludoplus.game.AchievementTracker
 import net.zodac.ludoplus.game.AchievementUpdate
 import net.zodac.ludoplus.game.CpuStrategy
@@ -188,7 +189,8 @@ class GameViewModel(
             return
         }
         if (!timed.state.isFinished) {
-            savedGame.save(timed)
+            // With what the tracker has kept, for the game continued from it to earn as this one would.
+            savedGame.save(timed.copy(achievements = tracker?.memory()))
             return
         }
         savedGame.clear(finished = timed)
@@ -377,13 +379,14 @@ class GameViewModel(
      */
     suspend fun resumeGame(): Boolean {
         // An online game's guests aren't here to continue it: the CPU plays their seats.
-        val game = savedGame.load()?.let { saved -> saved.copy(players = saved.players.map { if (it.type == PlayerType.ONLINE) it.copy(type = PlayerType.AI) else it }) }
-            ?: return false
+        val saved = savedGame.load() ?: return false
         if (_game.value != null) return true
+        val game = saved.copy(players = saved.players.map { if (it.type == PlayerType.ONLINE) it.copy(type = PlayerType.AI) else it }, achievements = null)
         playMark = elapsedMillis().takeIf { foreground.value }
         _game.value = game
         GameBreadcrumbs.resumed(game)
-        tracker = AchievementTracker(game.players)
+        // Carrying on from what it had kept, where the save has it.
+        tracker = AchievementTracker(game.players, memory = saved.achievements ?: AchievementMemory())
         record(AchievementEngine.atGameResume().earnableIn(game.state))
         playCpuTurn()
         return true

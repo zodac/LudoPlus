@@ -221,14 +221,18 @@ class GameViewModelTest {
 
     @Test
     fun `a game is saved as it starts and after every roll and move - and Continue brings it back as it was`() = runTest(dispatcher) {
-        val saved = InProgressGameRepository(InMemoryPreferences(), backgroundScope)
-        val viewModel = started(0, humans = true, saved = saved)
+        val inSave = InProgressGameRepository(InMemoryPreferences(), backgroundScope)
+        val saved = object {
+            // What the achievement tracker kept is saved with the game, but the game played has none.
+            suspend fun load() = inSave.load()?.copy(achievements = null)
+        }
+        val viewModel = started(0, humans = true, saved = inSave)
         assertEquals(viewModel.game.value, saved.load())
         repeat(200) { if (viewModel.state.phase == TurnPhase.AwaitingRoll) viewModel.roll() }
         assertIs<TurnPhase.AwaitingMove>(viewModel.state.phase)
         assertEquals(viewModel.game.value, saved.load())
 
-        val resumed = GameViewModel(SettingsRepository(InMemoryPreferences()), saved, GameRecordRepository(InMemoryGameResultDao()), Random(0), elapsedMillis = { 0L })
+        val resumed = GameViewModel(SettingsRepository(InMemoryPreferences()), inSave, GameRecordRepository(InMemoryGameResultDao()), Random(0), elapsedMillis = { 0L })
         runCurrent()
         assertTrue(resumed.resumeGame())
         assertEquals(viewModel.game.value, resumed.game.value)

@@ -40,8 +40,8 @@ private fun game(mode: GameMode, vararg pawns: List<Int>, current: Int = RED, ho
 private fun GameState.red(change: (PlayerState) -> PlayerState) = copy(players = players.mapIndexed { i, side -> if (i == RED) change(side) else side })
 
 /** Plays a game step by step, each step shown to one [AchievementTracker]. */
-private class Steps(var state: GameState) {
-    val tracker = AchievementTracker(table)
+private class Steps(var state: GameState, memory: AchievementMemory = AchievementMemory()) {
+    val tracker = AchievementTracker(table, memory = memory)
     val earned = mutableSetOf<Achievement>()
     val counts = mutableMapOf<AchievementCounter, Int>()
 
@@ -218,6 +218,19 @@ class ModeAchievementsTest {
         assertTrue(ONE_BY_ONE in game(others = HOME - 1))
         assertFalse(ONE_BY_ONE in game(others = HOME, seen = false))
         assertTrue(ONE_BY_ONE in game(others = HOME, mode = GameMode.CHAOS))
+    }
+
+    @Test
+    fun `One By One is earned in a game continued from its save - as it would have been had it never stopped`() {
+        /** From the first roll, one pawn home with [others] on the board as another comes out, then saved: continued, the last brought home. */
+        fun continued(others: Int): Set<Achievement> {
+            val before = Steps(game(GameMode.CLASSIC)).roll(1)
+            before.skip { red { it.copy(pawns = listOf(HOME, others, Y, Y), turns = 20) }.copy(current = RED, rollingAgain = false) }.play(6, pawn = 2)
+            val after = Steps(before.state, memory = before.tracker.memory())
+            return after.skip { red { it.copy(pawns = listOf(HOME, HOME, HOME, HOME - 2), turns = 60) }.copy(current = RED, rollingAgain = false, rollAgainRun = 0) }.play(2, pawn = 3).earned
+        }
+        assertTrue(ONE_BY_ONE in continued(others = COLUMN))
+        assertFalse(ONE_BY_ONE in continued(others = 30))
     }
 
     @Test

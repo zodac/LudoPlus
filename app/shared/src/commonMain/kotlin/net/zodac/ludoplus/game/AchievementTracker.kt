@@ -16,8 +16,9 @@ import net.zodac.ludoplus.model.portalAt
  * the feats done, the counters to move, and a won or lost game for the streaks. What a single [GameState] can't show (a
  * pawn's lap, the captures of a turn, who last captured player 1, a run of rolls) it keeps itself, for this game only.
  *
- * Made afresh for every game, and for a game continued from its save: what it kept is gone then, which only ever
- * makes an achievement harder, never easier. Each step is observed once, so nothing is counted twice.
+ * Made afresh for every game. A game continued from its save is watched from what it kept before ([memory], saved with
+ * the game), as if it had never stopped; one saved without it (by an older app) from nothing, which only ever makes an
+ * achievement harder, never easier. Each step is observed once, so nothing is counted twice.
  *
  * Player 1's rolls, 6s, and squares moved wait to be counted with the next step that earns anything else,
  * or until [flush], so a roll alone doesn't write the store.
@@ -26,6 +27,8 @@ class AchievementTracker(
     private val players: List<PlayerConfig>,
     /** The seat this device's player is in: seat 0, but for a guest's in an online game (`.claude/NETPLAY.md`). */
     private val mySeat: Int = 0,
+    /** What was kept of this game before it was saved, for one continued from its save: none for a game from its start. */
+    memory: AchievementMemory = AchievementMemory(),
 ) {
 
     private val active = players.getOrNull(mySeat)?.type.let { it == PlayerType.HUMAN || it == PlayerType.ONLINE }
@@ -34,92 +37,119 @@ class AchievementTracker(
     private val pending = mutableMapOf<AchievementCounter, Int>()
 
     /** Opponents' pawns player 1 has captured in the turn they're playing. */
-    private var turnCaptures = 0
+    private var turnCaptures = memory.turnCaptures
 
     /** Player 1's pawns brought home in the turn they're playing. */
-    private var turnHomes = 0
+    private var turnHomes = memory.turnHomes
 
     /** Player 1's pawns captured in the opponent's turn being played. */
-    private var theirTurnCaptures = 0
+    private var theirTurnCaptures = memory.theirTurnCaptures
 
     /** How many of player 1's captures this game were of each opponent's pawns. */
-    private val capturesOf = mutableMapOf<Int, Int>()
+    private val capturesOf = memory.capturesOf.toMutableMap()
 
     /** The opponents' pawns player 1 has captured this game. */
-    private val capturedPawns = mutableSetOf<PawnRef>()
+    private val capturedPawns = memory.capturedPawns.toMutableSet()
 
     /** How many times each of player 1's pawns has been captured this game. */
-    private val timesEachCaptured = mutableMapOf<Int, Int>()
+    private val timesEachCaptured = memory.timesEachCaptured.toMutableMap()
 
     /** Who last captured one of player 1's pawns, and the number of player 1's turn after it: for [Achievement.PAYBACK]. */
-    private var payback: Pair<Int, Int>? = null
+    private var payback: Pair<Int, Int>? = memory.payback
 
     /** The pawn on a lap from its yard with no other pawn of player 1's moved since it left: for [Achievement.LAP_OF_HONOUR]. */
-    private var lapPawn: Int? = null
+    private var lapPawn: Int? = memory.lapPawn
 
     /** The turn each of player 1's pawns left its yard on, while it's out. */
-    private val leftYardOnTurn = mutableMapOf<Int, Int>()
+    private val leftYardOnTurn = memory.leftYardOnTurn.toMutableMap()
 
     /** Player 1's turns in a row missed with only their last pawn left, a square from home. */
-    private var nearMisses = 0
-
-    /** Player 1's 6s this game. */
-    private var gameSixes = 0
+    private var nearMisses = memory.nearMisses
 
     /** Player 1's rolls in a row without a 6. */
-    private var rollsWithoutSix = 0
+    private var rollsWithoutSix = memory.rollsWithoutSix
 
     /** Player 1's 1s in a row. */
-    private var onesInARow = 0
+    private var onesInARow = memory.onesInARow
 
     /** Player 1's last roll, and how many times in a row they've rolled it. */
-    private var lastRoll = 0
-    private var sameInARow = 0
+    private var lastRoll = memory.lastRoll
+    private var sameInARow = memory.sameInARow
 
     /** Player 1's last few rolls, in order, one turn after another. */
-    private val recentRolls = ArrayDeque<Int>()
+    private val recentRolls = ArrayDeque(memory.recentRolls)
 
     /** Whether this tracker has seen the game from player 1's first roll: [Achievement.WIRE_TO_WIRE] needs all of it. */
-    private var seenFromStart = false
+    private var seenFromStart = memory.seenFromStart
 
     /** Whether an opponent has had more pawns home than player 1. */
-    private var everBehind = false
+    private var everBehind = memory.everBehind
 
     /** Whether an opponent has had all but one pawn home while player 1 had none. */
-    private var trailedBadly = false
+    private var trailedBadly = memory.trailedBadly
 
     /** Whether player 1 has had all but one pawn home while no opponent had any. */
-    private var ledBadly = false
+    private var ledBadly = memory.ledBadly
 
     /** Who brought the game's first pawn home, if this tracker saw it. */
-    private var firstHome: Int? = null
+    private var firstHome: Int? = memory.firstHome
 
     /** Whether player 1 was the last to bring a pawn out of their yard. */
-    private var lastOut = false
+    private var lastOut = memory.lastOut
 
     /** The players who have captured a pawn of player 1's this game: for [Achievement.STOP_PICKING_ON_ME]. */
-    private val capturedBy = mutableSetOf<Int>()
+    private val capturedBy = memory.capturedBy.toMutableSet()
 
     /** Whether player 1 has never brought a pawn out with another on the track: for [Achievement.ONE_BY_ONE]. */
-    private var oneByOne = true
+    private var oneByOne = memory.oneByOne
 
-    /** Player 1's moves by the dice of one roll that captured: for [Achievement.TWO_BIRDS_TWO_STONES]. */
-    private val rollCaptures = mutableListOf<Move>()
+    /** How many of player 1's moves by the dice of one roll captured: for [Achievement.TWO_BIRDS_TWO_STONES]. */
+    private var rollCaptures = memory.rollCaptures
 
     /**
-     * The pairs of portals each of player 1's pawns has gone through since it left its yard, each by its name (its seat, and
-     * whether it's long) and the way it went: true for onwards.
+     * The pairs of portals each of player 1's pawns has gone through since it left its yard, and the way it went through each.
      */
-    private val portalsTaken = mutableMapOf<Int, MutableSet<Triple<Int, Boolean, Boolean>>>()
+    private val portalsTaken = memory.portalsTaken.mapValuesTo(mutableMapOf()) { it.value.toMutableSet() }
 
     /** The power-ups player 1 has taken this game. */
-    private val powerUpsTaken = mutableSetOf<PowerUp>()
+    private val powerUpsTaken = memory.powerUpsTaken.toMutableSet()
 
     /** Whether player 1 has had every pawn on the board at once: for [Achievement.FULL_RETREAT]. */
-    private var hadAllOnBoard = false
+    private var hadAllOnBoard = memory.hadAllOnBoard
 
     /** What's been earned already, so it isn't earned again. */
     private val earned = mutableSetOf<Achievement>()
+
+    /** What this tracker has kept so far, to be saved with the game and given to the tracker of the game continued from it. */
+    fun memory(): AchievementMemory = AchievementMemory(
+        turnCaptures = turnCaptures,
+        turnHomes = turnHomes,
+        theirTurnCaptures = theirTurnCaptures,
+        capturesOf = capturesOf.toMap(),
+        capturedPawns = capturedPawns.toSet(),
+        timesEachCaptured = timesEachCaptured.toMap(),
+        payback = payback,
+        lapPawn = lapPawn,
+        leftYardOnTurn = leftYardOnTurn.toMap(),
+        nearMisses = nearMisses,
+        rollsWithoutSix = rollsWithoutSix,
+        onesInARow = onesInARow,
+        lastRoll = lastRoll,
+        sameInARow = sameInARow,
+        recentRolls = recentRolls.toList(),
+        seenFromStart = seenFromStart,
+        everBehind = everBehind,
+        trailedBadly = trailedBadly,
+        ledBadly = ledBadly,
+        firstHome = firstHome,
+        lastOut = lastOut,
+        capturedBy = capturedBy.toSet(),
+        oneByOne = oneByOne,
+        rollCaptures = rollCaptures,
+        portalsTaken = portalsTaken.mapValues { it.value.toSet() },
+        powerUpsTaken = powerUpsTaken.toSet(),
+        hadAllOnBoard = hadAllOnBoard,
+    )
 
     /** What the step from [before] to [after] (one roll or one move, by [LudoEngine]) earned player 1. */
     fun observe(before: GameState, after: GameState): GameFeats {
@@ -138,8 +168,8 @@ class AchievementTracker(
                     turnCaptures = 0
                     turnHomes = 0
                 }
-                playerOneRolled(diceOf(event), before, startsTurn, feats)
-                rollCaptures.clear()
+                playerOneRolled(diceOf(event), before, after, startsTurn, feats)
+                rollCaptures = 0
             }
             when (event) {
                 // Three doubles, with two dice, aren't three 6s.
@@ -260,7 +290,7 @@ class AchievementTracker(
         if (me.pawns.withIndex().any { (other, progress) -> other != pawn && progress in 0..<after.board.trackSteps }) oneByOne = false
     }
 
-    private fun playerOneRolled(dice: List<Int>, before: GameState, startsTurn: Boolean, feats: MutableSet<Achievement>) {
+    private fun playerOneRolled(dice: List<Int>, before: GameState, after: GameState, startsTurn: Boolean, feats: MutableSet<Achievement>) {
         pending.add(AchievementCounter.DIE_ROLLS, dice.size)
         // A run of rolls is of one die's: two dice's are kept out of ([Achievement.notEarnableIn]).
         val roll = dice.first()
@@ -272,8 +302,8 @@ class AchievementTracker(
         }
         if (sixes > 0) {
             pending.add(AchievementCounter.SIXES_ROLLED, sixes)
-            gameSixes += sixes
-            if (gameSixes >= SIX_PACK_SIXES) feats += Achievement.SIX_PACK
+            // The game's 6s, as the game counts them.
+            if ((after.players[mySeat].rolls[SIX] ?: 0) >= SIX_PACK_SIXES) feats += Achievement.SIX_PACK
             rollsWithoutSix = 0
         } else if (++rollsWithoutSix >= DRY_SPELL_ROLLS) {
             feats += Achievement.DRY_SPELL
@@ -311,8 +341,8 @@ class AchievementTracker(
             if (move.from == 0) feats += Achievement.STRAIGHT_OUT_THE_GATE
             if (me.pawnsHome(board) == pawnsPerPlayer - 1) feats += Achievement.PARTING_SHOT
             turnCaptures += captures.size
-            move.roll?.let { rollCaptures += event.move }
-            if (rollCaptures.size >= 2) feats += Achievement.TWO_BIRDS_TWO_STONES
+            if (move.roll != null) rollCaptures++
+            if (rollCaptures >= 2) feats += Achievement.TWO_BIRDS_TWO_STONES
             if (turnCaptures >= HAT_TRICK_CAPTURES) feats += Achievement.HAT_TRICK
             for (captured in captures) {
                 val of = (capturesOf[captured.player] ?: 0) + 1
@@ -356,8 +386,8 @@ class AchievementTracker(
             before.portals.portalAt(board.trackSquare(me.seat, via))?.let { pair ->
                 val taken = portalsTaken.getOrPut(move.pawn) { mutableSetOf() }
                 val onwards = move.to > via
-                if (Triple(pair.seat, pair.long, !onwards) in taken) feats += Achievement.THERE_AND_BACK_AGAIN
-                taken += Triple(pair.seat, pair.long, onwards)
+                if (PortalPassage(pair.seat, pair.long, !onwards) in taken) feats += Achievement.THERE_AND_BACK_AGAIN
+                taken += PortalPassage(pair.seat, pair.long, onwards)
             }
         }
         when {

@@ -23,6 +23,7 @@ import net.zodac.ludoplus.data.string
 import net.zodac.ludoplus.data.stringOrNull
 import net.zodac.ludoplus.data.stringList
 import net.zodac.ludoplus.data.toJson
+import net.zodac.ludoplus.game.AchievementMemory
 import net.zodac.ludoplus.game.Cataclysm
 import net.zodac.ludoplus.game.GameEvent
 import net.zodac.ludoplus.game.GameState
@@ -33,6 +34,7 @@ import net.zodac.ludoplus.game.MoveLog
 import net.zodac.ludoplus.game.LudoEngine
 import net.zodac.ludoplus.game.Move
 import net.zodac.ludoplus.game.PawnRef
+import net.zodac.ludoplus.game.PortalPassage
 import net.zodac.ludoplus.game.PlayerState
 import net.zodac.ludoplus.game.Portals
 import net.zodac.ludoplus.game.PowerUpEffect
@@ -62,7 +64,8 @@ import net.zodac.ludoplus.game.StartedGame
  * rules on, by id ([GameRules.houseRules], from [VERSION] 2), the pawns each where a house rule says, the teams, and [GameRules.stopAtFirstWinner] when on. A
  * roll waiting for a move is written as the roll alone; its moves are worked out again.
  * Anything that doesn't make a playable game fails [decode] with an [IllegalArgumentException] (a [JsonParseException]
- * for JSON that can't be read). Its move log ([StartedGame.log]) isn't needed to play: one that can't be read is dropped.
+ * for JSON that can't be read). Its move log ([StartedGame.log]) isn't needed to play: one that can't be read is dropped, and so
+ * is what the achievement tracker kept ([StartedGame.achievements]), the game then watched from there on alone.
  */
 object SavedGameJson {
     /** The format written. One from a newer app, with a higher version, isn't read. */
@@ -100,6 +103,8 @@ object SavedGameJson {
         put("state", encodeState(game.state))
         // Every move so far, first first; absent for none, and in a netplay message.
         if (withLog && game.log.isNotEmpty()) put("log", JsonArray(game.log.map(::encodeLogEntry)))
+        // What player 1's achievement tracker had kept; absent where the game has none with it.
+        game.achievements?.let { put("achievements", encodeMemory(it)) }
     }.toJson()
 
     fun decode(json: String): StartedGame {
@@ -142,8 +147,105 @@ object SavedGameJson {
             log = runCatching {
                 if ("log" in obj) MoveLog.withTurns(obj.objectList("log").map { decodeLogEntry(it, players.size) }, state) else emptyList()
             }.getOrDefault(emptyList()),
+            achievements = runCatching { obj.objOrNull("achievements")?.let(::decodeMemory) }.getOrNull(),
         )
     }
+
+    /** [memory] with only what isn't as a game starts: a game early on writes little or nothing. */
+    private fun encodeMemory(memory: AchievementMemory): JsonObject = buildJsonObject {
+        fun count(key: String, value: Int) {
+            if (value != 0) put(key, value)
+        }
+        fun flag(key: String, value: Boolean, unset: Boolean) {
+            if (value != unset) put(key, value)
+        }
+        fun counts(key: String, value: Map<Int, Int>) {
+            if (value.isNotEmpty()) put(key, jsonInts(value.byKey()))
+        }
+        fun numbers(key: String, value: List<Int>) {
+            if (value.isNotEmpty()) put(key, jsonInts(value))
+        }
+        count("turnCaptures", memory.turnCaptures)
+        count("turnHomes", memory.turnHomes)
+        count("theirTurnCaptures", memory.theirTurnCaptures)
+        counts("capturesOf", memory.capturesOf)
+        if (memory.capturedPawns.isNotEmpty()) put("capturedPawns", encodePawns(memory.capturedPawns.toList()))
+        counts("timesEachCaptured", memory.timesEachCaptured)
+        memory.payback?.let { (capturer, turn) -> put("payback", jsonInts(listOf(capturer, turn))) }
+        memory.lapPawn?.let { put("lapPawn", it) }
+        counts("leftYardOnTurn", memory.leftYardOnTurn)
+        count("nearMisses", memory.nearMisses)
+        count("rollsWithoutSix", memory.rollsWithoutSix)
+        count("onesInARow", memory.onesInARow)
+        count("lastRoll", memory.lastRoll)
+        count("sameInARow", memory.sameInARow)
+        numbers("recentRolls", memory.recentRolls)
+        flag("seenFromStart", memory.seenFromStart, unset = false)
+        flag("everBehind", memory.everBehind, unset = false)
+        flag("trailedBadly", memory.trailedBadly, unset = false)
+        flag("ledBadly", memory.ledBadly, unset = false)
+        memory.firstHome?.let { put("firstHome", it) }
+        flag("lastOut", memory.lastOut, unset = false)
+        numbers("capturedBy", memory.capturedBy.sorted())
+        flag("oneByOne", memory.oneByOne, unset = true)
+        count("rollCaptures", memory.rollCaptures)
+        if (memory.portalsTaken.isNotEmpty()) {
+            put("portalsTaken", JsonObject(memory.portalsTaken.entries.sortedBy { it.key }.associate { (pawn, passages) ->
+                pawn.toString() to JsonArray(passages.map { buildJsonObject { put("seat", it.seat); put("long", it.long); put("onwards", it.onwards) } })
+            }))
+        }
+        if (memory.powerUpsTaken.isNotEmpty()) put("powerUpsTaken", JsonArray(PowerUp.entries.filter { it in memory.powerUpsTaken }.map { JsonString(it.id) }))
+        flag("hadAllOnBoard", memory.hadAllOnBoard, unset = false)
+    }
+
+    /** [encodeMemory]'s memory back, each field absent as a game starts: a power-up this app doesn't know is passed over; anything else wrong throws. */
+    private fun decodeMemory(obj: JsonObject): AchievementMemory {
+        fun int(key: String) = if (key in obj) obj.int(key) else 0
+        fun flag(key: String, unset: Boolean) = if (key in obj) obj.boolean(key) else unset
+        fun intMap(key: String) = if (key in obj) obj.obj(key).intKeys() else emptyMap()
+        fun intList(key: String) = if (key in obj) obj.array(key).ints() else emptyList()
+        return AchievementMemory(
+            turnCaptures = int("turnCaptures"),
+            turnHomes = int("turnHomes"),
+            theirTurnCaptures = int("theirTurnCaptures"),
+            capturesOf = intMap("capturesOf"),
+            capturedPawns = decodePawnsIn(obj, "capturedPawns").toSet(),
+            timesEachCaptured = intMap("timesEachCaptured"),
+            payback = if ("payback" in obj) obj.array("payback").ints().let { require(it.size == 2) { "Payback isn't a pair" }; it[0] to it[1] } else null,
+            lapPawn = if ("lapPawn" in obj) obj.int("lapPawn") else null,
+            leftYardOnTurn = intMap("leftYardOnTurn"),
+            nearMisses = int("nearMisses"),
+            rollsWithoutSix = int("rollsWithoutSix"),
+            onesInARow = int("onesInARow"),
+            lastRoll = int("lastRoll"),
+            sameInARow = int("sameInARow"),
+            recentRolls = intList("recentRolls"),
+            seenFromStart = flag("seenFromStart", unset = false),
+            everBehind = flag("everBehind", unset = false),
+            trailedBadly = flag("trailedBadly", unset = false),
+            ledBadly = flag("ledBadly", unset = false),
+            firstHome = if ("firstHome" in obj) obj.int("firstHome") else null,
+            lastOut = flag("lastOut", unset = false),
+            capturedBy = intList("capturedBy").toSet(),
+            oneByOne = flag("oneByOne", unset = true),
+            rollCaptures = int("rollCaptures"),
+            portalsTaken = obj.objOrNull("portalsTaken")?.fields.orEmpty().entries.associate { (pawn, passages) ->
+                val taken = (passages as? JsonArray ?: throw JsonParseException("A pawn's portals aren't an array")).items.map { item ->
+                    val passage = item as? JsonObject ?: throw JsonParseException("A portal passage isn't an object")
+                    PortalPassage(passage.int("seat"), passage.boolean("long"), passage.boolean("onwards"))
+                }
+                (pawn.toIntOrNull() ?: throw JsonParseException("No pawn \"$pawn\"")) to taken.toSet()
+            },
+            powerUpsTaken = if ("powerUpsTaken" in obj) obj.stringList("powerUpsTaken").mapNotNull { storedIdOf<PowerUp>(it) }.toSet() else emptySet(),
+            hadAllOnBoard = flag("hadAllOnBoard", unset = false),
+        )
+    }
+
+    /** These values keyed by their keys as text, in the keys' order. */
+    private fun Map<Int, Int>.byKey(): Map<String, Int> = entries.sortedBy { it.key }.associate { it.key.toString() to it.value }
+
+    /** Every field, each a number, keyed by a number. */
+    private fun JsonObject.intKeys(): Map<Int, Int> = ints().mapKeys { it.key.toIntOrNull() ?: throw JsonParseException("Not a number: \"${it.key}\"") }
 
     /** The format of a log file's lines ([SavedGameLog]). One from a newer app, with a higher version, isn't read. */
     private const val LOG_VERSION = 1

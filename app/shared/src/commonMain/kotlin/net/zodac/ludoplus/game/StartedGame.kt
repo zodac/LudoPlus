@@ -37,6 +37,11 @@ data class StartedGame(
      * builds its own from the host's states as they come.
      */
     val log: List<LogEntry> = emptyList(),
+    /**
+     * What player 1's [AchievementTracker] had kept of the game as it was saved: only on the game's way to and from its save,
+     * null on the one being played (so never sent to an online guest), and on a game saved without it.
+     */
+    val achievements: AchievementMemory? = null,
 ) {
     /**
      * Whether the player whose turn it is isn't played by a person at this phone: the computer, an Online seat on the

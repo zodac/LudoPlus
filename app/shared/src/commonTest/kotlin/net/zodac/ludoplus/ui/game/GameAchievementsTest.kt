@@ -124,6 +124,35 @@ class GameAchievementsTest {
     }
 
     @Test
+    fun `a game is saved with what its tracker kept - and one continued from its save carries on from it`() = runTest(dispatcher) {
+        val store = InMemoryAchievementStore()
+        val saved = InProgressGameRepository(InMemoryPreferences(), backgroundScope)
+        val viewModel = viewModel(store, saved)
+        viewModel.startGame { "Player $it" }
+        runCurrent()
+        assertEquals(0, assertNotNull(viewModel.game.value).state.current)
+        viewModel.roll()
+        runCurrent()
+        // The game played has none: only its save.
+        assertEquals(null, assertNotNull(viewModel.game.value).achievements)
+        assertTrue(assertNotNull(assertNotNull(saved.load()).achievements).seenFromStart)
+
+        // Leaving counts the roll.
+        viewModel.setForeground(false)
+        runCurrent()
+        assertEquals(1, store.mutableState.value.counters[AchievementCounter.DIE_ROLLS])
+
+        val resumed = viewModel(store, saved)
+        assertTrue(resumed.resumeGame())
+        runCurrent()
+        assertEquals(null, assertNotNull(resumed.game.value).achievements)
+        resumed.setForeground(false)
+        runCurrent()
+        assertTrue(assertNotNull(assertNotNull(saved.load()).achievements).seenFromStart)
+        assertEquals(1, store.mutableState.value.counters[AchievementCounter.DIE_ROLLS])
+    }
+
+    @Test
     fun `a Classic game with a house rule that has no achievement earns nothing - started, played out, or continued`() = runTest(dispatcher) {
         val store = InMemoryAchievementStore()
         val saved = InProgressGameRepository(InMemoryPreferences(), backgroundScope)

@@ -533,7 +533,8 @@ in `GameRecordRepository.statistics`, off the main thread. Each figure is read w
         ever brought out with another on the track, by a move or Call Up, banked or not, seen from the first roll; one in
         its home column is off the track), The Great Escape (all four pawns out together, each brought out within the last
         four turns), and Time Flies (an hour of one game on screen).
-    - Wire To Wire needs the whole game seen (from player 1's first roll): one continued from its save can't earn it.
+    - Wire To Wire needs the whole game seen (from player 1's first roll). A game continued from its save still has it
+        seen, by what the tracker kept (below); only one saved without that, by an older app, can't earn it.
     - Opening About (Who Made This?) earns a hidden one. So does tapping the menu's logo pawn (Can't Wait To Get Going,
         `MenuScreen`'s `onLogoPawnTapped`, unlocked in `LudoPlusNavHost`). The tutorial earns nothing.
 - **Counters** (`AchievementCounter`): games played, games won, the win streak, the modes finished, captures, pawns home,
@@ -548,8 +549,13 @@ in `GameRecordRepository.statistics`, off the main thread. Each figure is read w
         Finish This.
     - `AchievementTracker.observe`: every roll and move of a game, from the state before and after it (`GameEvent`),
         as it's played. What one `GameState` can't show (a lap, a turn's captures, who last captured player 1, a
-        trailing or leading moment) it keeps, for that game only: made afresh for a game continued from its save, which
-        only ever makes one harder.
+        trailing or leading moment) it keeps, for that game only (`AchievementMemory`). That is saved with the game
+        (`StartedGame.achievements`, the save's `achievements`, never on the game played or sent to a guest), so a game
+        continued from its save earns as if it had never stopped. Only what an achievement still to come may need is
+        kept, each field only once it isn't as a game starts: not what the game has earned (the store never unlocks one
+        twice), its counts waiting to be written (leaving the game writes them), or what the state already holds (its
+        6s are `PlayerState.rolls`). A save without it, or with one that can't be read, is continued from nothing,
+        which only ever makes one harder.
     - `AchievementEngine.evaluate`: the step's feats and counts against the stored state; a counter reaching a target
         unlocks it, and the last of the rest brings Completionist.
     - Every unlock goes through the app's one `AchievementUnlocker` (`AppContainer.achievementUnlocker`), whose locks
