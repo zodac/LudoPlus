@@ -7,7 +7,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
@@ -43,7 +42,6 @@ class GooglyDiceStyle(
     private val socket: Color = Color.White,
 ) : DiceStyle, Swatched {
     override val swatch: Color = top
-    override val bodyColor: Color = lerp(top, bottom, 0.5f)
     override val pupilTravel: Float = GOOGLY_PUPIL_REACH * GOOGLY_FACE_SHARE
 
     @Composable

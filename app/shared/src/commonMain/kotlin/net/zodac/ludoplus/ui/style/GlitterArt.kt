@@ -106,7 +106,6 @@ class GlitterDiceStyle(
     private val pip: Color,
 ) : DiceStyle, Swatched {
     override val swatch: Color = colours[1]
-    override val bodyColor: Color = colours[3]
     override val cornerPercent: Int = GLITTER_CORNER_PERCENT
 
     @Composable

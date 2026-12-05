@@ -51,7 +51,6 @@ class RgbDiceStyle(
     private val wave: Boolean = false,
 ) : DiceStyle, Swatched {
     override val swatch: Color = Color(0xFFFF3B6B)
-    override val bodyColor: Color = panel
     override val cornerPercent: Int = RGB_CORNER_PERCENT
 
     // A pale panel (the white dice) can't be lit by its lamps the way a dark one is, so their light is turned up to show.

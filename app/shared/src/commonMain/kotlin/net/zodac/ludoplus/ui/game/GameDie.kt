@@ -1,11 +1,9 @@
 package net.zodac.ludoplus.ui.game
 
-import net.zodac.ludoplus.ui.style.dieShadow
 import net.zodac.ludoplus.ui.style.LocalArtFrozen
 import net.zodac.ludoplus.ui.style.LocalDieTumbleMillis
 import net.zodac.ludoplus.ui.style.LocalGameVisualTheme
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -42,6 +40,7 @@ import net.zodac.ludoplus.resources.game_die_select_action
 import net.zodac.ludoplus.resources.game_die_showing_cd
 import net.zodac.ludoplus.resources.game_roll_action
 import net.zodac.ludoplus.ui.common.stringResource
+import net.zodac.ludoplus.ui.theme.OnSurface
 import net.zodac.ludoplus.ui.theme.Primary
 
 /** The ring round the die while it can be rolled, and the room kept for it round the die either way. */
@@ -62,8 +61,8 @@ private const val TUMBLE_TURN_DEGREES = 300f
 val LocalDieLongPress = compositionLocalOf<(() -> Unit)?> { null }
 
 /**
- * The die, in the player's die style ([LocalGameVisualTheme]), showing [value] (blank before the first roll: the style's
- * body colour, no face). While [canRoll] it is ringed in [ringColour] (the player whose turn it is) and a tap rolls it
+ * The die, in the player's die style ([LocalGameVisualTheme]), showing [value] (before the first roll an empty slot in the
+ * die's shape, see-through, ringed in [EmptySlotRing]). While [canRoll] it is ringed in [ringColour] (the player whose turn it is) and a tap rolls it
  * ([onRoll]); TalkBack hears "Die showing 4", a button with the action "Roll". With [turnRing], the ring stays the rest
  * of the turn, faint while there's nothing to tap, so whose turn it is shows on a CPU's turn too.
  *
@@ -148,7 +147,8 @@ fun GameDie(
         }
         val face = tumbleFace ?: value
         if (face == null) {
-            Box(modifier = dieModifier.dieShadow(dieShape).clip(dieShape).background(style.bodyColor))
+            // No roll yet: an empty slot, the table's background seen through it.
+            Box(modifier = dieModifier.border(EMPTY_SLOT_RING_WIDTH, EmptySlotRing, dieShape))
         } else {
             // A face flicking past is held still: nobody sees its own art move, and it isn't redrawn for it. A style that
             // tumbles itself reads the clock every frame.
@@ -161,6 +161,10 @@ fun GameDie(
         }
     }
 }
+
+/** The ring round the empty slot a die sits in before its first roll. */
+private val EmptySlotRing = OnSurface.copy(alpha = 0.5f)
+private val EMPTY_SLOT_RING_WIDTH = 2.dp
 
 /** How faint a die already moved is, of two. */
 private const val USED_DIE_ALPHA = 0.35f

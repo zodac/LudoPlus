@@ -98,6 +98,28 @@ class TurnHighlightTest : UiTest() {
         assertClose(Color.Black, ring(), "No turn ring: none")
     }
 
+    @Test
+    fun `before the first roll the die is an empty slot - the table seen through it, ringed faintly in white`() = uiTest {
+        val table = Color(0xFF2050A0)
+        var value by mutableStateOf<Int?>(null)
+        compose.setContent {
+            LudoPlusTheme {
+                Box(Modifier.background(table).testTag(ART)) {
+                    GameDie(value = value, roll = null, canRoll = false, onRoll = {}, modifier = Modifier.size(64.dp))
+                }
+            }
+        }
+        // The slot sits 5dp in from the art's edge; its ring is 2dp wide.
+        fun slotRing(): Color = pixel(6f / 64, 0.5f)
+
+        assertClose(table, pixel(0.5f, 0.5f), "No roll yet: the table in the middle")
+        val ring = slotRing()
+        assertTrue(ring.red > table.red + 0.2f && ring.green > table.green + 0.2f, "No roll yet: a light ring, was $ring")
+        value = 4
+        val middle = pixel(0.5f, 0.5f)
+        assertTrue(middle.red > 0.8f && middle.green > 0.8f, "Rolled: the die's face in the middle, was $middle")
+    }
+
     /** The colour at ([x], [y]), each a share of the art's width and height. */
     private fun ComposeUiTest.pixel(x: Float, y: Float): Color {
         val map = compose.onNodeWithTag(ART).captureToImage().toPixelMap()

@@ -31,7 +31,6 @@ class DevilDiceStyle(
     private val hornLight: Color,
 ) : DiceStyle, Swatched {
     override val swatch: Color = top
-    override val bodyColor: Color = lerp(top, bottom, 0.5f)
 
     @Composable
     override fun Die(value: Int, modifier: Modifier) {

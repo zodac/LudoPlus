@@ -36,7 +36,6 @@ class WireframeDiceStyle(
     private val line: Color,
 ) : DiceStyle, Swatched {
     override val swatch: Color = line
-    override val bodyColor: Color = face
     override val cornerPercent: Int = WIREFRAME_CORNER_PERCENT
 
     @Composable

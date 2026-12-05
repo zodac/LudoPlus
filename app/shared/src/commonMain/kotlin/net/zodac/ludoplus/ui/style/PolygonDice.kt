@@ -115,7 +115,6 @@ class BestagonDiceStyle(
     private val pip: Color,
 ) : DiceStyle, Swatched {
     override val swatch: Color = light
-    override val bodyColor: Color = dark
     override val tumblesItself: Boolean = true
 
     private val hexagon = PolygonShape(sides = 6, radius = 0.49f, drop = 0f, firstCorner = 0f, restTwist = 14f)

@@ -3,7 +3,6 @@ package net.zodac.ludoplus.ui.style
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import net.zodac.ludoplus.ui.theme.TricolourBlueDiceBottom
 import net.zodac.ludoplus.ui.theme.TricolourBlueDiceTop
 import net.zodac.ludoplus.ui.theme.TricolourBluePipColor
@@ -21,7 +20,6 @@ import net.zodac.ludoplus.ui.theme.TricolourYellowSwatch
  * The Classic die ([BeveledDie]) in a [DieColourPalette]: the Classic family's red, yellow, and blue.
  */
 internal class ColouredClassicDiceStyle(override val id: String, private val palette: DieColourPalette) : DiceStyle {
-    override val bodyColor: Color = lerp(palette.diceTop, palette.diceBottom, 0.5f)
 
     @Composable
     override fun Die(value: Int, modifier: Modifier) =

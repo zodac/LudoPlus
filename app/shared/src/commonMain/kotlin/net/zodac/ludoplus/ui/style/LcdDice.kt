@@ -40,7 +40,6 @@ class LcdDiceStyle(
     private val glow: Boolean,
 ) : DiceStyle, Swatched {
     override val swatch: Color = if (glow) lit else body
-    override val bodyColor: Color = body
 
     override val cornerPercent: Int = LCD_CORNER_PERCENT
 

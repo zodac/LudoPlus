@@ -92,7 +92,6 @@ class NeonDiceStyle(
     private val colours: FaceColours,
 ) : DiceStyle, Swatched {
     override val swatch: Color = colours[1]
-    override val bodyColor: Color = panel
     override val cornerPercent: Int = NEON_CORNER_PERCENT
 
     @Composable

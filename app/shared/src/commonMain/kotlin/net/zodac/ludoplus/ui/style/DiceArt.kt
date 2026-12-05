@@ -405,7 +405,6 @@ class StripedDiceStyle(
     }
 
     override val swatch: Color = stripes.first()
-    override val bodyColor: Color = edge
 
     // Hard-edged bands: each colour's stop is repeated at both ends of its slice.
     private val bands = Brush.horizontalGradient(

@@ -34,7 +34,6 @@ class StarryDiceStyle(
     private val star: Color,
 ) : DiceStyle, Swatched {
     override val swatch: Color = top
-    override val bodyColor: Color = bottom
 
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
