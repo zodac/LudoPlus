@@ -1,6 +1,9 @@
 package net.zodac.ludoplus.ui.game
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
@@ -427,6 +430,46 @@ class BoardSemanticsTest : UiTest() {
         compose.onNodeWithContentDescription("First die").assert(onClickLabel("Roll"))
         compose.onNodeWithContentDescription("Second die").assert(onClickLabel("Roll"))
     }
+
+    @Test
+    fun `two dice - each fades as its move is made - and both stay faded once the roll is moved - but a die with no move left does not`() =
+        uiTest(TestScreen(411, 891)) {
+            val new = GameState.new(GameMode.TWO_DICE, 4)
+            fun rolled(red: List<Int>, dice: List<Int>) =
+                LudoEngine.applyDice(new.copy(players = new.players.mapIndexed { i, p -> p.copy(pawns = if (i == 0) red else listOf(Y, Y, Y, Y)) }), dice)
+            var state by mutableStateOf(rolled(listOf(10, Y, Y, Y), listOf(3, 5)))
+            showcase.show {
+                CompositionLocalProvider(LocalPlatformServices provides SilentPlatformServices) {
+                    LudoPlusTheme { GameContent(StartedGame(GameMode.TWO_DICE, players, state, first = 0), onRoll = {}, onMove = {}, onBack = {}, onResults = {}) }
+                }
+            }
+            state = LudoEngine.move(state, Move(0, 10, 15, roll = 5))
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("Second die showing 5, moved").assertExists()
+            compose.onNodeWithContentDescription("First die showing 3").assertExists()
+            state = LudoEngine.move(state, Move(0, 15, 18, roll = 3))
+            compose.waitForIdle()
+            assertEquals(TurnPhase.AwaitingRoll, state.phase)
+            compose.onNodeWithContentDescription("First die showing 3, moved").assertExists()
+            compose.onNodeWithContentDescription("Second die showing 5, moved").assertExists()
+
+            // The pawn home by the 2, with every other in the yard, leaves the 5 no move: it isn't faded.
+            val home = new.board.homeProgress
+            state = rolled(listOf(home - 2, Y, Y, Y), listOf(2, 5))
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("First die showing 2").assertExists()
+            state = LudoEngine.move(state, Move(0, home - 2, home, roll = 2))
+            compose.waitForIdle()
+            assertTrue(state.phase !is TurnPhase.AwaitingMove)
+            compose.onNodeWithContentDescription("First die showing 2, moved").assertExists()
+            compose.onNodeWithContentDescription("Second die showing 5").assertExists()
+
+            // The next roll shows both afresh.
+            state = rolled(listOf(10, Y, Y, Y), listOf(4, 1))
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("First die showing 4").assertExists()
+            compose.onNodeWithContentDescription("Second die showing 1").assertExists()
+        }
 
     @Test
     fun `a move with no choice makes itself - no pick is asked for - and no pawn offers it - but one out of the yard is the player's`() = uiTest(TestScreen(411, 891)) {
