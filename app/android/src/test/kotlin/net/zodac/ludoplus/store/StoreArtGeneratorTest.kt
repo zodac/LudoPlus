@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -29,6 +30,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import net.zodac.ludoplus.R
+import net.zodac.ludoplus.data.settings.CaptureAnimation
 import net.zodac.ludoplus.game.GameEvent
 import net.zodac.ludoplus.game.GameState
 import net.zodac.ludoplus.game.LudoEngine
@@ -36,6 +38,8 @@ import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.ui.common.AppLogo
 import net.zodac.ludoplus.ui.common.BrandBackdrop
+import net.zodac.ludoplus.ui.game.CaptureFlights
+import net.zodac.ludoplus.ui.game.LocalCaptureAnimation
 import net.zodac.ludoplus.ui.game.LudoBoard
 import net.zodac.ludoplus.ui.game.moveMillis
 import net.zodac.ludoplus.ui.style.GameVisualTheme
@@ -86,8 +90,8 @@ class StoreArtGeneratorTest {
      * in some places, so the logo sits in the left half and the board in the right, nothing that matters at an edge.
      *
      * Also the README's animated copy, every [FEATURE_GIF_STRIDE]th frame into a folder: the still for
-     * [FEATURE_GIF_LEAD_MILLIS], then Sam's capture (the red pawn on its start tile taking the green one, which is thrown
-     * back to its yard), then the board after it for [FEATURE_GIF_REST_MILLIS] before the loop starts over, the backdrop's
+     * [FEATURE_GIF_LEAD_MILLIS], then Sam's capture (the red pawn on its start tile taking the green one, which rewinds
+     * back along the board to its yard, [CaptureAnimation.REWIND]), then the board after it for [FEATURE_GIF_REST_MILLIS] before the loop starts over, the backdrop's
      * pawns drifting throughout. The turn's yard stays Sam's, as the move hands the turn on.
      */
     @Test
@@ -98,10 +102,13 @@ class StoreArtGeneratorTest {
         val game = Scenes.midGame().state
         val capture = (game.phase as TurnPhase.AwaitingMove).moves.first { it.captures.isNotEmpty() }
         val captured = LudoEngine.move(game, capture)
-        val playMillis = moveMillis(captured.lastEvent as GameEvent.Moved, game.board.homeProgress)
+        val moved = captured.lastEvent as GameEvent.Moved
+        val playMillis = moveMillis(moved, game.board.homeProgress, CaptureFlights.moveOf(captured, moved, CaptureAnimation.REWIND))
         var shown by mutableStateOf(game)
         compose.mainClock.autoAdvance = false
-        compose.setContent { LudoPlusTheme { BannerScene(shown, turn = game.current) } }
+        compose.setContent {
+            LudoPlusTheme { CompositionLocalProvider(LocalCaptureAnimation provides CaptureAnimation.REWIND) { BannerScene(shown, turn = game.current) } }
+        }
         val leadFrames = (FEATURE_GIF_LEAD_MILLIS / FRAME_MILLIS).toInt()
         val loopFrames = ((FEATURE_GIF_LEAD_MILLIS + playMillis + FEATURE_GIF_REST_MILLIS) / FRAME_MILLIS).toInt()
         for (frame in 1..loopFrames) {
