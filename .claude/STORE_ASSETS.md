@@ -12,7 +12,9 @@ alone by default; `--parts icon,feature,video` the rest.
     launcher icon: the tilted board with the red pawn in focus (`UI.md`, "Gotchas").
 - **Feature graphic** (`feature` part): the menu's backdrop with its pawns drifting, the menu's logo centred in the left
     half, and the board mid-game (`Scenes.midGame`) in the right, nothing that matters in the middle (Play's play button)
-    or at an edge (its crops). The GIF is 6 seconds of the drift. The video's end card is the same scene at 16:9.
+    or at an edge (its crops). The GIF (about 5.5 seconds) holds that still for a second, plays Sam's capture (the red
+    pawn on its start tile moves 6 and throws the green one back to its yard), and rests on the board for 3 seconds
+    before it loops; the backdrop drifts throughout. The video's end card is the same scene at 16:9.
 - **Promo video** (`video` part, `LudoPlus-Promo-1080p60-<version>.mp4`, about 32 seconds): eight scenes recorded from
     the real app a frame at a time (`FrameRecorder`, both clocks stepped), each beside its caption on the screenshots'
     lit navy, cross-faded, then the end card. A first turn (a dealt 6 brings a pawn out, a 5 moves it), a capture
@@ -93,8 +95,9 @@ The generators are unit tests in `app/android/src/test/.../store/`, skipped with
 `.github/workflows/readme-assets.yml` renders `feature,phone,tablet` from the pushed commit, shrinks the screenshots to
 PNGs (phone 540px wide, tablet 1280px), and uploads them with the feature graphic's GIF, replacing the old files, to the
 `readme-assets` GitHub release: an asset host, not a software release (no version, never Latest). `README.md` embeds
-them as `releases/download/readme-assets/<name>`: the GIF under the title, the phone shots under the introduction, the
-tablet ones in a collapsed section. A failed run leaves the previous images up.
+them as `releases/download/readme-assets/<name>`: the GIF as the title (a centred `<h1>` holding only the image, alt
+text "LudoPlus"), the phone shots under the introduction, the tablet ones in a collapsed section. A failed run leaves
+the previous images up.
 
 - **It runs on a push** that touches `android-release.yml`'s paths or the generator's own, and on demand
     (`gh workflow run readme-assets.yml`, or the Actions tab).

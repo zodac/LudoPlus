@@ -1,7 +1,10 @@
-# LudoPlus
-
-<img src="https://github.com/zodac/LudoPlus/releases/download/readme-assets/feature-graphic.gif"
-    alt="The LudoPlus logo beside a board mid-game, with pawns drifting behind" width="512">
+<!-- The images are refreshed by .github/workflows/readme-assets.yml. -->
+<!-- Centred images need HTML on GitHub, and an image tag with its URL and alt text cannot be wrapped. -->
+<!-- markdownlint-disable MD013 MD033 -->
+<h1 align="center">
+  <img src="https://github.com/zodac/LudoPlus/releases/download/readme-assets/feature-graphic.gif" alt="LudoPlus" width="640">
+</h1>
+<!-- markdownlint-enable MD013 MD033 -->
 
 **The classic race to home, with a few twists of its own.**
 

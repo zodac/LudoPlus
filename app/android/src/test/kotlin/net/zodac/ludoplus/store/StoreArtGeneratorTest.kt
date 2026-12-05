@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,11 +29,15 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import net.zodac.ludoplus.R
+import net.zodac.ludoplus.game.GameEvent
 import net.zodac.ludoplus.game.GameState
+import net.zodac.ludoplus.game.LudoEngine
+import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.ui.common.AppLogo
 import net.zodac.ludoplus.ui.common.BrandBackdrop
 import net.zodac.ludoplus.ui.game.LudoBoard
+import net.zodac.ludoplus.ui.game.moveMillis
 import net.zodac.ludoplus.ui.style.GameVisualTheme
 import net.zodac.ludoplus.ui.theme.LudoPlusTheme
 import org.junit.Rule
@@ -78,7 +85,10 @@ class StoreArtGeneratorTest {
      * 1024x500, drawn at 3x. Play lays its play button over the middle when the listing has a video, and crops the edges
      * in some places, so the logo sits in the left half and the board in the right, nothing that matters at an edge.
      *
-     * Also the backdrop's pawns drifting, every [FEATURE_GIF_STRIDE]th frame into a folder, for the README's animated copy.
+     * Also the README's animated copy, every [FEATURE_GIF_STRIDE]th frame into a folder: the still for
+     * [FEATURE_GIF_LEAD_MILLIS], then Sam's capture (the red pawn on its start tile taking the green one, which is thrown
+     * back to its yard), then the board after it for [FEATURE_GIF_REST_MILLIS] before the loop starts over, the backdrop's
+     * pawns drifting throughout. The turn's yard stays Sam's, as the move hands the turn on.
      */
     @Test
     @StorePart(StoreAssets.FEATURE)
@@ -86,9 +96,16 @@ class StoreArtGeneratorTest {
     fun `feature graphic`() {
         val dir = File(StoreAssets.outDir, "feature-graphic-frames").apply { deleteRecursively(); mkdirs() }
         val game = Scenes.midGame().state
+        val capture = (game.phase as TurnPhase.AwaitingMove).moves.first { it.captures.isNotEmpty() }
+        val captured = LudoEngine.move(game, capture)
+        val playMillis = moveMillis(captured.lastEvent as GameEvent.Moved, game.board.homeProgress)
+        var shown by mutableStateOf(game)
         compose.mainClock.autoAdvance = false
-        compose.setContent { LudoPlusTheme { BannerScene(game) } }
-        for (frame in 1..FEATURE_LOOP_FRAMES) {
+        compose.setContent { LudoPlusTheme { BannerScene(shown, turn = game.current) } }
+        val leadFrames = (FEATURE_GIF_LEAD_MILLIS / FRAME_MILLIS).toInt()
+        val loopFrames = ((FEATURE_GIF_LEAD_MILLIS + playMillis + FEATURE_GIF_REST_MILLIS) / FRAME_MILLIS).toInt()
+        for (frame in 1..loopFrames) {
+            if (frame == leadFrames + 1) shown = captured
             compose.mainClock.advanceTimeBy(FRAME_MILLIS)
             if (frame == 1) StoreAssets.save(compose.onRoot().captureToImage().asAndroidBitmap(), File(StoreAssets.outDir, "feature-graphic.png"))
             if (frame % FEATURE_GIF_STRIDE == 0) {
@@ -122,8 +139,11 @@ class StoreArtGeneratorTest {
         const val FRAME_MILLIS = 16L
         const val END_CARD_FRAMES = 188
 
-        /** The animated feature graphic: 6s of the drift. */
-        const val FEATURE_LOOP_FRAMES = 375
+        /** The animated feature graphic's still, before Sam's capture plays. */
+        const val FEATURE_GIF_LEAD_MILLIS = 1_000L
+
+        /** The animated feature graphic's board after the capture, before the loop starts over. */
+        const val FEATURE_GIF_REST_MILLIS = 3_000L
 
         /** The animated feature graphic keeps one frame in this many: 48ms apart, close to a GIF's 50ms. */
         const val FEATURE_GIF_STRIDE = 3
@@ -132,10 +152,11 @@ class StoreArtGeneratorTest {
 
 /**
  * The menu's backdrop with its pawns drifting, the menu's logo centred in the left half (no tagline: the logo is the
- * brand), and the board mid-game ([game], the screenshots' staged one) on the right, in the default colours.
+ * brand), and the board mid-game ([game], the screenshots' staged one) on the right, in the default colours, [turn]'s yard
+ * ringed.
  */
 @Composable
-private fun BannerScene(game: GameState) {
+private fun BannerScene(game: GameState, turn: Int = game.current) {
     BrandBackdrop(modifier = Modifier.fillMaxSize(), driftingDice = true) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val boardSize = maxHeight * BOARD_HEIGHT_FRACTION
@@ -151,6 +172,7 @@ private fun BannerScene(game: GameState) {
                         seatColours = List(game.players.size) { PlayerColour.defaultFor(it) },
                         moves = emptyList(),
                         onMove = {},
+                        turn = turn,
                         modifier = Modifier.size(boardSize).shadow(12.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp)),
                     )
                 }
