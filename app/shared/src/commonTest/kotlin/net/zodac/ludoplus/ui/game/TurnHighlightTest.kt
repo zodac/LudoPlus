@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import net.zodac.ludoplus.UiTest
 import net.zodac.ludoplus.game.GameState
@@ -25,6 +26,9 @@ import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PawnPosition.Companion.OUT_PROGRESS
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.ui.theme.BoardEmptySeat
+import net.zodac.ludoplus.ui.theme.GoldAccent
+import net.zodac.ludoplus.ui.theme.LeaderboardBronze
+import net.zodac.ludoplus.ui.theme.LeaderboardSilver
 import net.zodac.ludoplus.ui.theme.LudoPlusTheme
 import net.zodac.ludoplus.ui.theme.color
 
@@ -76,6 +80,39 @@ class TurnHighlightTest : UiTest() {
     }
 
     @Test
+    fun `a player with every pawn home has their yard faded as if knocked out - their place in its middle - gold - silver - bronze - then ivory`() = uiTest {
+        val red = PlayerColour.defaultFor(0).color
+        val new = GameState.new(GameMode.CLASSIC, 4, first = 3)
+        val home = new.board.homeProgress
+        var state by mutableStateOf(new)
+        compose.setContent {
+            LudoPlusTheme {
+                LudoBoard(state, List(4) { PlayerColour.defaultFor(it) }, emptyList(), {}, Modifier.size(300.dp).testTag(ART))
+            }
+        }
+        fun redYardEdge(): Color = pixel(0.1f / 15, 12f / 15)
+        // Each seat's yard, by its top-left square: red's bottom-left, then clockwise.
+        val yards = listOf(0 to 9, 0 to 0, 9 to 0, 9 to 9)
+
+        fun finished(vararg order: Int) = new.copy(
+            players = new.players.mapIndexed { i, it -> if (i in order) it.copy(pawns = List(4) { home }) else it },
+            finishingOrder = order.toList(),
+        )
+
+        assertTrue(yards.all { (column, row) -> count(GoldAccent, column, row) == 0 }, "Nobody home: no place shown")
+        fun blueYard() = listOf(GoldAccent, LeaderboardSilver, LeaderboardBronze).map { count(it, 9, 9) }
+        val racing = blueYard()
+        state = finished(0)
+        assertClose(lerp(red, BoardEmptySeat, 0.75f), redYardEdge(), "Red home: faded as if knocked out")
+        assertTrue(count(GoldAccent, 0, 9) > 50, "Red's yard: 1st in gold")
+        state = finished(0, 2, 1)
+        assertTrue(count(LeaderboardSilver, 9, 0) > 50, "Yellow's yard: 2nd in silver")
+        assertTrue(count(LeaderboardBronze, 0, 0) > 50, "Green's yard: 3rd in bronze")
+        assertEquals(racing, blueYard(), "Blue, still racing: no place")
+        assertClose(PlayerColour.defaultFor(3).color, pixel(14.5f / 15, 12f / 15), "Blue, still racing: not faded")
+    }
+
+    @Test
     fun `the die is ringed in the turn's colour - in full while it can be rolled, faintly the rest of the turn`() = uiTest {
         val green = PlayerColour.defaultFor(1).color
         var canRoll by mutableStateOf(true)
@@ -124,6 +161,20 @@ class TurnHighlightTest : UiTest() {
     private fun ComposeUiTest.pixel(x: Float, y: Float): Color {
         val map = compose.onNodeWithTag(ART).captureToImage().toPixelMap()
         return map[(x * map.width).toInt(), (y * map.height).toInt()]
+    }
+
+    /** How many pixels of the six-square yard whose top-left square is ([column], [row]) are within a little of [colour]. */
+    private fun ComposeUiTest.count(colour: Color, column: Int, row: Int): Int {
+        val map = compose.onNodeWithTag(ART).captureToImage().toPixelMap()
+        val square = map.width / 15f
+        var found = 0
+        for (x in (column * square).toInt()..<((column + 6) * square).toInt()) {
+            for (y in (row * square).toInt()..<((row + 6) * square).toInt()) {
+                val pixel = map[x, y]
+                if (abs(colour.red - pixel.red) < 0.03f && abs(colour.green - pixel.green) < 0.03f && abs(colour.blue - pixel.blue) < 0.03f) found++
+            }
+        }
+        return found
     }
 
     private fun assertClose(expected: Color, actual: Color, message: String) {

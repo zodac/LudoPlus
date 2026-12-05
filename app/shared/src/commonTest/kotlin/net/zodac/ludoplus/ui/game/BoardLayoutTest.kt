@@ -135,6 +135,19 @@ class BoardLayoutTest {
     }
 
     @Test
+    fun `a yard's middle is on its court - with room for a finished player's place - the classic yard's two squares each way`() {
+        assertEquals(2f, ClassicBoardLayout.yardMiddleRoom(0), 0.001f)
+        for (geometry in (2..8).map(BoardGeometry::forPlayers)) {
+            val layout = BoardLayout.of(geometry)
+            for (seat in 0..<geometry.seats) {
+                val room = layout.yardMiddleRoom(seat)
+                assertTrue(layout.isInYard(seat, layout.loneYardSpot(seat)), "${geometry.seats} seats, seat $seat: the middle is off its yard")
+                assertTrue(room >= 1f, "${geometry.seats} seats, seat $seat: room for only $room")
+            }
+        }
+    }
+
+    @Test
     fun `a yard's two badges are on its court - clear of its edge, every pawn's spot, and each other - on every board with any number of pawns`() {
         for (geometry in (2..8).map(BoardGeometry::forPlayers)) {
             val layout = BoardLayout.of(geometry)

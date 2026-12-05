@@ -47,6 +47,7 @@ import net.zodac.ludoplus.resources.game_square_safe_for_spoken
 import net.zodac.ludoplus.resources.game_square_safe_spoken
 import net.zodac.ludoplus.resources.game_square_start_spoken
 import net.zodac.ludoplus.resources.game_square_track_spoken
+import net.zodac.ludoplus.resources.game_player_place
 import net.zodac.ludoplus.resources.game_square_yard_call_ups_spoken
 import net.zodac.ludoplus.resources.game_square_yard_doubled_spoken
 import net.zodac.ludoplus.resources.game_square_yard_lost_spoken
@@ -54,6 +55,7 @@ import net.zodac.ludoplus.resources.game_square_yard_pawns_spoken
 import net.zodac.ludoplus.resources.game_square_yard_spoken
 import net.zodac.ludoplus.resources.game_swap_action
 import net.zodac.ludoplus.ui.common.joinClauses
+import net.zodac.ludoplus.ui.common.ordinal
 import net.zodac.ludoplus.ui.common.pluralStringResource
 import net.zodac.ludoplus.ui.common.stringResource
 
@@ -123,7 +125,12 @@ private fun boardSpots(state: GameState, seatColours: List<PlayerColour?>, moves
                 if (state.rules.lastStanding) {
                     val (lost, all) = state.players[player].let { it.pawns.size - it.pawnsLeft to it.pawns.size }
                     pluralStringResource(Res.plurals.game_square_yard_lost_spoken, all, lost, all)
-                } else if (waiting.isEmpty()) empty else pluralStringResource(Res.plurals.game_square_yard_pawns_spoken, waiting.size, waiting.size),
+                } else if (waiting.isNotEmpty()) {
+                    pluralStringResource(Res.plurals.game_square_yard_pawns_spoken, waiting.size, waiting.size)
+                } else {
+                    // A player with every pawn home has their place on their yard.
+                    state.placeOf(player)?.takeIf { state.players[player].isFinished(board) }?.let { stringResource(Res.string.game_player_place, ordinal(it)) } ?: empty
+                },
                 state.players[player].doubledRolls.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.game_square_yard_doubled_spoken, it, it) },
                 state.players[player].callUps.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.game_square_yard_call_ups_spoken, it, it) },
             ),

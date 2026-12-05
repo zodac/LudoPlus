@@ -59,6 +59,9 @@ sealed interface BoardLayout {
     /** The middle of [seat]'s yard, where a lone pawn waits. */
     fun loneYardSpot(seat: Int): Offset
 
+    /** How far [loneYardSpot] is from the nearest side of [seat]'s yard's court: the room a mark in its middle has. */
+    fun yardMiddleRoom(seat: Int): Float = edgeDistance(yardCourt(seat), loneYardSpot(seat))
+
     /** How big a spot is drawn in a yard of [pawns], across from its centre. */
     fun yardSpotRadiusOf(pawns: Int): Float
 

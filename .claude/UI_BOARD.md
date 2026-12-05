@@ -71,6 +71,11 @@ The board, the player cards, the die, and the move log. The general rules are in
     `YardPowerUpTest`). Each has its own place on the yard's court, never its coloured border, clear of its pawns
     on every board with any number of them (`BoardLayout.yardBadges`), and changes as the move that changes it has played out. TalkBack: the yard
     says it, "Yellow yard, 4 pawns waiting, 1 doubled roll left, 2 Call Ups banked".
+- **A player with every pawn home** has their yard and start square faded as a knocked-out player's are (`KNOCKED_OUT_FADE`),
+    with their place in the yard's middle, "1st": gold, silver, and bronze for the first three (the Leaderboard's), ivory
+    after, edged in ink, sized to the room there (`BoardLayout.yardMiddleRoom`; the maintainer, 2026-12-05). A team game's
+    is the team's (`GameState.placeOf`). Both show once their last pawn has landed (`TurnHighlightTest`). TalkBack: the yard
+    says it, "Red yard, 1st place" (`BoardSemanticsTest`).
 - **A movable pawn is ringed** in violet. A tap on its square makes the move, and one anywhere in its yard the move of the
     nearest there (`yardPawnAt`); where a square holds more than one, a tap asks which.
     The player whose turn it is has a white ring, edged in ink, inside their yard.

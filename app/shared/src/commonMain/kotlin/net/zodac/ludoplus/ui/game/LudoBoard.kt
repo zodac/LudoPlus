@@ -53,8 +53,12 @@ import net.zodac.ludoplus.model.Portal
 import net.zodac.ludoplus.model.portalAt
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.model.PowerUp
+import net.zodac.ludoplus.resources.Res
+import net.zodac.ludoplus.resources.common_locale
 import net.zodac.ludoplus.ui.common.BoundedArt
+import net.zodac.ludoplus.ui.common.formatOrdinal
 import net.zodac.ludoplus.ui.common.groupReduceMotion
+import net.zodac.ludoplus.ui.common.stringResource
 import net.zodac.ludoplus.ui.theme.BoardEmptySeat
 import net.zodac.ludoplus.ui.theme.BoardInk
 import net.zodac.ludoplus.ui.theme.BoardIvory
@@ -64,6 +68,9 @@ import net.zodac.ludoplus.ui.style.BoardStyle
 import net.zodac.ludoplus.ui.style.PawnStyle
 import net.zodac.ludoplus.ui.style.PaintedSurface
 import net.zodac.ludoplus.ui.theme.BoardSparkGold
+import net.zodac.ludoplus.ui.theme.GoldAccent
+import net.zodac.ludoplus.ui.theme.LeaderboardBronze
+import net.zodac.ludoplus.ui.theme.LeaderboardSilver
 import net.zodac.ludoplus.ui.theme.color
 
 /** The ring round a pawn that can be moved: the brand violet, "press this" (`UI.md`, "Colour"). */
@@ -98,8 +105,12 @@ private const val HOME_POP = 0.5f
 private const val TURN_RING_INNER = 0.2f
 private const val TURN_RING_OUTER = 0.26f
 
-/** How far a knocked-out player's yard (and start square) fades towards an empty seat's grey: some of its colour kept. */
+/** How far a knocked-out or finished player's yard (and start square) fades towards an empty seat's grey: some of its colour kept. */
 private const val KNOCKED_OUT_FADE = 0.75f
+
+/** How big a finished player's place is on their yard, of the room in its middle ([BoardLayout.yardMiddleRoom]); and the ink round it, of its size. */
+private const val PLACE_SIZE = 0.8f
+private const val PLACE_EDGE = 0.16f
 
 /** How many streaks a capture's burst throws out, and sparks a pawn home's flourish. */
 private const val BURST_STREAKS = 8
@@ -108,7 +119,9 @@ private const val HOME_SPARKS = 10
 /**
  * The board for [state]'s players, drawn from its [BoardLayout], with [state]'s pawns on it. [seatColours] colours each
  * seat's yard, start square, home column, and pawns (null for a seat nobody sits at); a player knocked out has their yard
- * and start square faded most of the way to an empty seat's grey, once the move that took their last pawn has played out. Until the game is over, the yard of
+ * and start square faded most of the way to an empty seat's grey, once the move that took their last pawn has played out,
+ * and so has a player with every pawn home, once their last pawn has landed, with their place in their yard's middle
+ * ("1st": gold, silver, and bronze for the first three, ivory after, edged in ink). Until the game is over, the yard of
  * the player whose [turn] it is has a ring round its inside edge, and that of one with a power-up in force has it, and how
  * many are left ([InForce]). The pawns that [moves] can move
  * are ringed (a partner's too, when the player rolls for one), and a tap near one, or anywhere in its yard, or a screen reader's action on its
@@ -150,6 +163,9 @@ fun LudoBoard(
     val shownClaims = remember { arrayOf(state.claimed) }
     // The players knocked out, as they're shown: likewise.
     val shownOut = remember { arrayOf(state.knockedOut) }
+    // The players with every pawn home, as they're shown: likewise.
+    val shownHome = remember { arrayOf(playersHome(state)) }
+    val ordinalLanguage = stringResource(Res.string.common_locale)
     // The portals open, as they're shown: likewise, so a pawn goes through the pair it was moved to, which opens somewhere else once it has landed.
     val shownPortals = remember { arrayOf(state.portals) }
     // The power-ups on the track, as they're shown: likewise, but for one taken, which goes with its move.
@@ -206,7 +222,9 @@ fun LudoBoard(
             val spots = if (lastStanding) 0 else pawns
             // A knocked-out player's seat faded, painted again as one goes out.
             if (motion.moving == null) shownOut[0] = state.knockedOut
-            val outSeats = shownOut[0].map { state.players[it].seat }
+            if (motion.moving == null) shownHome[0] = playersHome(state)
+            val home = shownHome[0]
+            val outSeats = (shownOut[0] + home).map { state.players[it].seat }
             val boardColours = remember(colours, outSeats) {
                 colours.mapIndexed { seat, colour -> if (colour != null && seat in outSeats) lerp(colour, BoardEmptySeat, KNOCKED_OUT_FADE) else colour }
             }
@@ -237,6 +255,14 @@ fun LudoBoard(
             val turnSeat = if (state.isFinished) null else state.players[turn].seat
             if (turnSeat != null) {
                 Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { }) { drawTurnYard(layout, size.minDimension / layout.size, turnSeat) }
+            }
+            // Each player home's place on their yard, drawn again as another comes home.
+            if (home.isNotEmpty()) {
+                val places = remember(home, ordinalLanguage) { home.map { state.players[it].seat to (state.placeOf(it) ?: 0) } }
+                Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { }) {
+                    val unit = size.minDimension / layout.size
+                    for ((seat, place) in places) drawPlace(textMeasurer, layout, seat, unit, place, formatOrdinal(place, ordinalLanguage))
+                }
             }
             // What's in force for each player, on their yards: as it was while a move plays out, so a Double shows as the pawn lands on it.
             if (motion.moving == null) shownInForce[0] = state.players.map(::InForce)
@@ -739,6 +765,25 @@ internal fun DrawScope.drawCount(textMeasurer: TextMeasurer, count: Int, badgeCe
         TextStyle(color = BoardIvory, fontSize = (badgeRadius * 1.3f).toSp(), fontWeight = FontWeight.Bold),
     )
     drawText(text, topLeft = badgeCentre - Offset(text.size.width / 2f, text.size.height / 2f))
+}
+
+/** The players with every pawn home, first place first. */
+private fun playersHome(state: GameState): List<Int> = state.finishingOrder.filter { state.players[it].isFinished(state.board) }
+
+/** [place] ([text], "1st") in the middle of [seat]'s yard, on a board of [unit] per square: gold, silver, bronze, then ivory, edged in ink. */
+private fun DrawScope.drawPlace(textMeasurer: TextMeasurer, layout: BoardLayout, seat: Int, unit: Float, place: Int, text: String) {
+    val colour = when (place) {
+        1 -> GoldAccent
+        2 -> LeaderboardSilver
+        3 -> LeaderboardBronze
+        else -> BoardIvory
+    }
+    val fontSize = layout.yardMiddleRoom(seat) * unit * PLACE_SIZE
+    val measured = textMeasurer.measure(text, TextStyle(fontSize = fontSize.toSp(), fontWeight = FontWeight.Bold))
+    val topLeft = layout.loneYardSpot(seat) * unit - Offset(measured.size.width / 2f, measured.size.height / 2f)
+    drawText(measured, color = BoardInk, topLeft = topLeft, drawStyle = Stroke(fontSize * PLACE_EDGE, join = StrokeJoin.Round))
+    // Said, as the text's own paint keeps the last style it was drawn in.
+    drawText(measured, color = colour, topLeft = topLeft, drawStyle = Fill)
 }
 
 /** How big a pawn's number is, of its radius, and at least, in squares; and the ink round it, of the number. */

@@ -106,6 +106,18 @@ class BoardSemanticsTest : UiTest() {
     }
 
     @Test
+    fun `a yard whose player has every pawn home says their place`() = uiTest(TestScreen(411, 891)) {
+        val home = listOf(H, H, H, H)
+        show(state(home, listOf(Y, Y, 0, 9), home, listOf(Y, Y, Y, Y)).copy(finishingOrder = listOf(2, 0)))
+        listOf(
+            "Red yard, 2nd place",
+            "Green yard, 2 pawns waiting",
+            "Yellow yard, 1st place",
+            "Blue yard, 4 pawns waiting",
+        ).forEach { compose.onNodeWithContentDescription(it).assertExists() }
+    }
+
+    @Test
     fun `with house rules - a guarded start is safe for its colour alone - and a blockade is said as one`() = uiTest(TestScreen(411, 891)) {
         val rules = GameMode.CLASSIC.rules.withHouseRules(setOf(HouseRule.GUARDED_STARTS, HouseRule.BLOCKADES))
         val new = GameState.new(GameMode.CLASSIC, 4, rules = rules)
