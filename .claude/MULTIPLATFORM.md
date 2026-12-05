@@ -154,7 +154,7 @@ app/
     `android { lint }` ones; the convention plugin gives both the strict rules.
 - **Watch the release APK size** before adding a multiplatform library. Compare the R8 mapping class counts per package
     (`build/outputs/mapping/release/`).
-- **Version lines.** JetBrains material3 1.9.x = androidx material3 1.4.x. Keep `composeMultiplatformMaterial3` matched
+- **Version lines.** JetBrains material3 1.13.x = androidx material3 1.5.x. Keep `composeMultiplatformMaterial3` matched
     to the BOM's material3, and `composeMultiplatform` to Compose UI (see the comment in `libs.versions.toml`).
 - **Navigation.** JetBrains navigation-compose 2.9 pulls androidx 2.9, so `androidMain` depends on androidx
     `navigation-compose` directly.

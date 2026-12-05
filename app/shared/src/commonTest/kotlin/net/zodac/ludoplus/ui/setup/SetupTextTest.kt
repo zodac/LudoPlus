@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
@@ -90,6 +91,29 @@ class SetupTextTest : UiTest() {
         show(gameViewModel())
         compose.onAllNodesWithText("CPU").assertCountEquals(3)
         listOf("Easy", "Medium", "Hard").forEach { compose.onAllNodesWithText(it).assertCountEquals(3) }
+    }
+
+    @Test
+    fun `a name typed reaches the form - shown as the form keeps it - and trimmed once the field is left`() = uiTest(SCREEN) {
+        val viewModel = gameViewModel()
+        viewModel.setupForm.setPlayerType(2, PlayerType.HUMAN)
+        show(viewModel)
+        fun name(slot: Int) = viewModel.setupForm.setup.value.allSlots[slot - 1].name
+
+        compose.onNodeWithContentDescription("Player 1 name").performClick()
+        compose.onNodeWithContentDescription("Player 1 name").performTextInput("Ann")
+        compose.waitForIdle()
+        assertEquals("Ann", name(1))
+        // The form turns a tab into a space; the field shows the name as the form keeps it.
+        compose.onNodeWithContentDescription("Player 1 name").performTextReplacement("Al\tBo ")
+        compose.waitForIdle()
+        assertEquals("Al Bo ", name(1))
+        compose.onNodeWithContentDescription("Player 1 name").assert(hasText("Al Bo "))
+        // The trailing space stays while the field is in use, and goes once another is.
+        compose.onNodeWithContentDescription("Player 2 name").performClick()
+        compose.waitForIdle()
+        assertEquals("Al Bo", name(1))
+        compose.onNodeWithContentDescription("Player 1 name").assert(hasText("Al Bo"))
     }
 
     @Test

@@ -16,11 +16,13 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocaleList
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Density
@@ -228,14 +230,16 @@ class D20DiceStyle(
     override val swatch: Color = light
     override val tumblesItself: Boolean = true
 
-    // The measurer every die of this style draws its numbers with, rebuilt only if the font, density or direction change.
+    // The measurer every die of this style draws its numbers with, rebuilt only if the font, locales, density, or direction change.
     private var measurer: TextMeasurer? = null
-    private var measurerFor: Triple<FontFamily.Resolver, Density, LayoutDirection>? = null
+    private var measurerFor: MeasurerKey? = null
 
-    private fun sharedMeasurer(resolver: FontFamily.Resolver, density: Density, direction: LayoutDirection): TextMeasurer {
-        val key = Triple(resolver, density, direction)
+    private data class MeasurerKey(val resolver: FontFamily.Resolver, val locales: LocaleList, val density: Density, val direction: LayoutDirection)
+
+    private fun sharedMeasurer(resolver: FontFamily.Resolver, locales: LocaleList, density: Density, direction: LayoutDirection): TextMeasurer {
+        val key = MeasurerKey(resolver, locales, density, direction)
         measurer?.takeIf { measurerFor == key }?.let { return it }
-        return TextMeasurer(resolver, density, direction, D20_TEXT_CACHE).also {
+        return TextMeasurer(resolver, locales, density, direction, D20_TEXT_CACHE).also {
             measurer = it
             measurerFor = key
         }
@@ -259,7 +263,7 @@ class D20DiceStyle(
         // Every number is measured once and kept, for every die of this style: the text measurer's default cache holds 8
         // layouts, and a tumbling die shows ten numbers a frame - so each die measured them all again every frame, and
         // each had its own to fill on the first roll, which was the lag.
-        val measurer = sharedMeasurer(LocalFontFamilyResolver.current, LocalDensity.current, LocalLayoutDirection.current)
+        val measurer = sharedMeasurer(LocalFontFamilyResolver.current, LocalLocaleList.current, LocalDensity.current, LocalLayoutDirection.current)
         // No colour in the style (it's applied as the number is drawn), so fading a number doesn't make it a new layout.
         // The numbers are set in LudoPlus D20 (Andika's digits: a 1 with a foot, a 7 with a bar), so a 1 never reads as a 7.
         // Keyed on the font itself: where a font resource loads asynchronously, the first composition gets a stand-in.

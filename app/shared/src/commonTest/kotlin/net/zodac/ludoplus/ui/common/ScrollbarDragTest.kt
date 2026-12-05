@@ -73,6 +73,8 @@ class ScrollbarDragTest : UiTest() {
         onRoot().performTouchInput {
             down(Offset(xDp.dp.toPx(), yDp.dp.toPx()))
             moveBy(Offset(0f, pullDp.dp.toPx()))
+            // The finger stops before it lifts: a drag, not a fling.
+            moveBy(Offset.Zero, delayMillis = STILL_MILLIS)
             up()
         }
         waitForIdle()
@@ -196,6 +198,7 @@ class ScrollbarDragTest : UiTest() {
         onRoot().performTouchInput {
             down(Offset(xDp.dp.toPx(), (40f + 2f + yOffDp).dp.toPx()))
             moveBy(Offset(pullDp.dp.toPx(), 0f))
+            moveBy(Offset.Zero, delayMillis = STILL_MILLIS)
             up()
         }
         waitForIdle()
@@ -229,3 +232,6 @@ class ScrollbarDragTest : UiTest() {
         assertEquals(44.dp, onNodeWithTag("under").getBoundsInRoot().top)
     }
 }
+
+/** How long the finger rests before it lifts: past the velocity tracker's 100ms window, so nothing flings. */
+private const val STILL_MILLIS = 150L

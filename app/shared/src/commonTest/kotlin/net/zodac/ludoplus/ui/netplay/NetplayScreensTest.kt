@@ -205,7 +205,7 @@ class NetplayScreensTest : UiTest() {
         compose.onNode(codeField).performTextInput(host.code)
         compose.onNode(hasText("Join") and hasClickAction()).performClick()
 
-        compose.awaitIdle()
+        compose.waitForIdle()
         assertEquals("Zed", (relay.sent.single().message as NetMessage.Hello).name)
         assertEquals("Zed", settings.snapshot().onlineName)
         assertEquals("Ann", settings.snapshot().playerNameFor(1))
@@ -226,7 +226,7 @@ class NetplayScreensTest : UiTest() {
         compose.onNode(codeField).performTextInput(host.code)
         compose.onNode(hasText("Join") and hasClickAction()).performClick()
 
-        compose.awaitIdle()
+        compose.waitForIdle()
         assertEquals("Player 1", (relay.sent.single().message as NetMessage.Hello).name)
         assertEquals("", settings.snapshot().onlineName)
         assertEquals("", gameViewModel(settings).also { it.setupForm.setupRestored.first { restored -> restored } }.onlineName())

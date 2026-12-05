@@ -77,9 +77,9 @@ palette per M3's mapping. That's what makes `primary`/`onPrimary` and the other 
 - **Fixed non-role colours only where M3 has no role**: the board palette, `PlayerColour`, the mode colours ("Mode
     colours"), and the Leaderboard's `Silver` and `Bronze` (1st reuses `primary`). Never use one to dodge picking the
     right existing role.
-- **M3 Expressive is deferred.** `MaterialExpressiveTheme` is internal in material3 1.4.x. The public API (with
-    `MotionScheme` and `ButtonGroup`) is only in the 1.5.0 pre-releases, and alpha libraries stay out of releases.
-    Revisit when 1.5.0 is stable.
+- **M3 Expressive is not adopted.** Its public API (`MaterialExpressiveTheme`, `MotionScheme`, and `ButtonGroup`) is
+    stable from material3 1.5.0, which the app is on since Compose 1.13 (2026-12-06). Adopting it is the maintainer's
+    call: it changes the look and motion app-wide, so it goes through the `render` skill first.
 
 ## Shared chrome (`ui/common/`)
 

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.AnnotatedString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import net.zodac.ludoplus.Showcase
@@ -167,5 +168,46 @@ class ChoicePickerTest : UiTest() {
         assertEquals(15, custom)
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("Done").assertDoesNotExist()
+    }
+
+    @Test
+    fun aCustomValueTakesOnlyDigitsAndChoosingALabelEmptiesItWithoutPassingAnythingOn() = uiTest {
+        var timer by mutableStateOf(0)
+        var custom by mutableStateOf<Int?>(null)
+        val passed = mutableListOf<Int?>()
+        compose.setContent {
+            LudoPlusTheme {
+                ModifierPicker(
+                    title = "Mods",
+                    description = "Extras",
+                    modifiers = listOf(
+                        ModifierSetting(
+                            "Timer", "A limit", true, {}, listOf("30s", "60s"), timer, { timer = it; custom = null },
+                            customValue = ModifierCustomValue(
+                                active = custom != null, text = custom?.toString().orEmpty(), label = "Custom time", unit = "s", maxDigits = 3,
+                                onValueChange = { passed += it; custom = it }, min = 5,
+                            ),
+                        ),
+                    ),
+                )
+            }
+        }
+        compose.onNodeWithText("1 enabled").performClick()
+        val field = compose.onNodeWithContentDescription("Custom time")
+        // Only zeros, or no digits, leave it blank.
+        field.performTextInput("0")
+        field.performTextInput("x")
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+        // Letters go, and no more than three digits are kept.
+        field.performTextInput("1a2b34")
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("123")))
+        assertEquals(123, custom)
+        // A label chosen empties the field, and the field passes nothing on for it.
+        val before = passed.toList()
+        compose.onNodeWithText("60s").performClick()
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+        assertEquals(before, passed)
+        assertEquals(null, custom)
+        assertEquals(1, timer)
     }
 }

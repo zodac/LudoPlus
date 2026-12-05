@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,10 +30,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -44,7 +50,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
@@ -554,8 +559,10 @@ private fun PlayerRow(
  * A single-line name field shrunk close to [DifficultySelector]'s own height so toggling User/CPU
  * doesn't resize the whole row - the public `OutlinedTextField` composable enforces a 56dp minimum
  * height that isn't reachable through its own modifier/parameters, so this builds the same look
- * from [BasicTextField] plus [OutlinedTextFieldDefaults.DecorationBox], which takes an explicit
- * [contentPadding][OutlinedTextFieldDefaults.contentPadding] instead.
+ * from [BasicTextField] plus [OutlinedTextFieldDefaults.decorator], which takes an explicit
+ * [contentPadding][OutlinedTextFieldDefaults.contentPaddingWithoutLabel] instead.
+ *
+ * [onValueChange] hears what the player types; a [value] the caller changes itself is shown in the field.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -566,23 +573,41 @@ private fun CompactNameField(
     isError: Boolean = false,
     placeholder: String = "",
 ) {
+    val state = rememberTextFieldState(value)
+    // The text last passed on, or taken from the caller: only a change from either side is passed to the other.
+    val reported = remember { mutableStateOf(value) }
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { typed ->
+            if (typed != reported.value) {
+                reported.value = typed
+                currentOnValueChange(typed)
+            }
+        }
+    }
+    LaunchedEffect(value) {
+        if (value != reported.value) {
+            reported.value = value
+            state.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
     val interactionSource = remember { MutableInteractionSource() }
     val colors = OutlinedTextFieldDefaults.colors()
     BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
+        state = state,
         modifier = modifier.onFocusChanged { focusState ->
             // Trimmed only once the player has moved on, not on every keystroke - trimming a
             // trailing space the instant it's typed would make it impossible to type a second
             // word, and leading/trailing whitespace can't matter until the value is final anyway.
             if (!focusState.isFocused) {
-                val trimmed = value.trim()
-                if (trimmed != value) onValueChange(trimmed)
+                val typed = state.text.toString()
+                val trimmed = typed.trim()
+                if (trimmed != typed) state.setTextAndPlaceCursorAtEnd(trimmed)
             }
         },
         // Content: a name typed in a right-to-left script runs and aligns that way, whatever the app's own language.
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface, textDirection = TextDirection.Content),
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         // Names read as Capitalized Words, not lowercase - and this keeps the keyboard's own
         // shift state in sync with that after the field is cleared back to empty, which a plain
         // default keyboard doesn't do on its own (it just keeps whatever case the last edit left
@@ -590,20 +615,18 @@ private fun CompactNameField(
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         interactionSource = interactionSource,
-    ) { innerTextField ->
-        OutlinedTextFieldDefaults.DecorationBox(
-            value = value,
-            innerTextField = innerTextField,
+        decorator = OutlinedTextFieldDefaults.decorator(
+            state = state,
             enabled = true,
-            singleLine = true,
-            isError = isError,
-            visualTransformation = VisualTransformation.None,
-            placeholder = { Text(placeholder, style = MaterialTheme.typography.bodyMedium) },
+            lineLimits = TextFieldLineLimits.SingleLine,
+            outputTransformation = null,
             interactionSource = interactionSource,
+            isError = isError,
+            placeholder = { Text(placeholder, style = MaterialTheme.typography.bodyMedium) },
             colors = colors,
-            contentPadding = OutlinedTextFieldDefaults.contentPadding(top = 6.dp, bottom = 6.dp),
-        )
-    }
+            contentPadding = OutlinedTextFieldDefaults.contentPaddingWithoutLabel(top = 6.dp, bottom = 6.dp),
+        ),
+    )
 }
 
 /**

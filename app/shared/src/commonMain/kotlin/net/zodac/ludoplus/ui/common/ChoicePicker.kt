@@ -28,6 +28,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -56,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,7 +79,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -511,7 +515,7 @@ private fun ModifierNumberFieldRow(field: ModifierNumberField, enabled: Boolean,
             // Any script's digits are taken (a keyboard in Arabic types "٣"), and read as the number they are.
             val digits = typed.filter { it.isDigit() }.take(field.maxDigits)
             text = digits
-            field.onValueChange(digits.map { it.digitToInt() }.joinToString("").toIntOrNull())
+            field.onValueChange(digits.digitsToInt())
         },
         label = { Text(field.label) },
         placeholder = { Text(field.hint) },
@@ -527,32 +531,54 @@ private fun ModifierNumberFieldRow(field: ModifierNumberField, enabled: Boolean,
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModifierCustomValueField(custom: ModifierCustomValue, labelTaps: Int, onInvalidChange: (Boolean) -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
-    var text by rememberSaveable { mutableStateOf(custom.text) }
+    val state = rememberTextFieldState(custom.text)
+    val text = state.text.toString()
+    // The text last passed on, or put there by this field itself: only what the player types is told to the caller.
+    val reported = remember { mutableStateOf(custom.text) }
     // Choosing a label (or the caller going back to one) empties the field; it is the value in use or it is blank.
-    LaunchedEffect(custom.active, labelTaps) { if (!custom.active && text.isNotEmpty()) text = "" }
+    LaunchedEffect(custom.active, labelTaps) {
+        if (!custom.active && state.text.isNotEmpty()) {
+            reported.value = ""
+            state.clearText()
+        }
+    }
+    val currentOnValueChange by rememberUpdatedState(custom.onValueChange)
+    val min = custom.min
+    LaunchedEffect(state, min) {
+        snapshotFlow { state.text.toString() }.collect { typed ->
+            if (typed != reported.value) {
+                reported.value = typed
+                val number = typed.digitsToInt()
+                // Under the least, it stays as typed and marked, and what was in use stays in use: nothing is taken from it.
+                if (number == null || number >= min) currentOnValueChange(number)
+            }
+        }
+    }
+    // Any script's digits are taken, and read as the number they are. Nothing usable typed (blank, or only zeros):
+    // the field is blank and the caller is back on a label.
+    val maxDigits = custom.maxDigits
+    val digitsOnly = remember(maxDigits) {
+        InputTransformation {
+            val digits = asCharSequence().filter { it.isDigit() }.take(maxDigits).toString()
+            val kept = if ((digits.digitsToInt() ?: 0) > 0) digits else ""
+            if (kept != asCharSequence().toString()) replace(0, length, kept)
+        }
+    }
     // The value is set like the preset buttons' labels beside it; only the hint is smaller.
     val valueStyle = MaterialTheme.typography.labelLarge.copy(fontFamily = SoraFontFamily, fontWeight = FontWeight.Bold, color = LocalContentColor.current)
     val interactionSource = remember { MutableInteractionSource() }
     // Under the least a value can be: in use as the least, shown as typed, and marked.
-    val belowMin = text.map { it.digitToInt() }.joinToString("").toIntOrNull()?.let { it < custom.min } == true
+    val belowMin = text.digitsToInt()?.let { it < custom.min } == true
     // Told up so the picker can stay open while it is, and not once this field has gone (its modifier switched off).
     val currentOnInvalidChange by rememberUpdatedState(onInvalidChange)
     LaunchedEffect(belowMin) { currentOnInvalidChange(belowMin) }
     DisposableEffect(Unit) { onDispose { currentOnInvalidChange(false) } }
     // Built on the basic field so it can be as tall as the preset buttons beside it (an outlined field is 56dp at least).
     BasicTextField(
-        value = text,
-        onValueChange = { typed ->
-            // Any script's digits are taken, and read as the number they are.
-            val digits = typed.filter { it.isDigit() }.take(custom.maxDigits)
-            val number = digits.map { it.digitToInt() }.joinToString("").toIntOrNull()?.takeIf { it > 0 }
-            // Nothing usable typed (blank, or only zeros): the field is blank and the caller is back on a label.
-            text = if (number == null) "" else digits
-            // Under the least, it stays as typed and marked, and what was in use stays in use: nothing is taken from it.
-            if (number == null || number >= custom.min) custom.onValueChange(number)
-        },
+        state = state,
+        inputTransformation = digitsOnly,
         enabled = enabled,
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = valueStyle,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -563,23 +589,22 @@ private fun ModifierCustomValueField(custom: ModifierCustomValue, labelTaps: Int
                 contentDescription = custom.label
                 if (belowMin) error(custom.belowMinMessage)
             },
-        decorationBox = { innerTextField ->
-            OutlinedTextFieldDefaults.DecorationBox(
-                value = text,
-                innerTextField = innerTextField,
-                enabled = enabled,
-                singleLine = true,
-                isError = belowMin,
-                visualTransformation = VisualTransformation.None,
-                interactionSource = interactionSource,
-                
-                suffix = { if (text.isNotEmpty()) Text(custom.unit, style = valueStyle) },
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                container = { OutlinedTextFieldDefaults.Container(enabled = enabled, isError = belowMin, interactionSource = interactionSource) },
-            )
-        },
+        decorator = OutlinedTextFieldDefaults.decorator(
+            state = state,
+            enabled = enabled,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            outputTransformation = null,
+            interactionSource = interactionSource,
+            isError = belowMin,
+            suffix = { if (text.isNotEmpty()) Text(custom.unit, style = valueStyle) },
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            container = { OutlinedTextFieldDefaults.Container(enabled = enabled, isError = belowMin, interactionSource = interactionSource) },
+        ),
     )
 }
+
+/** The number these digits (of any script) make; null if there are none. */
+private fun CharSequence.digitsToInt(): Int? = map { it.digitToInt() }.joinToString("").toIntOrNull()
 
 /** As tall as the preset buttons beside it. */
 private val CUSTOM_FIELD_HEIGHT = 40.dp

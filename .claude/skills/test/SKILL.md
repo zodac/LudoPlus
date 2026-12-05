@@ -103,5 +103,10 @@ The tiers, and why a test isn't in the one above it, are in `.claude/MULTIPLATFO
     `:app:android` can't see them.
 - **Prove a guard can fail.** Remove the fix, watch the test fail, then put it back. Do this one guard at a time.
 - **Cached formatters leak between tests in one JVM.** Run a locale test on its own when checking that it can fail.
+- **`waitForIdle()`, never `awaitIdle()`.** Since Compose 1.13, `awaitIdle()` can hang forever: it idles inside an
+    unconfined event loop, where a `stringResource` not yet cached queues its load on that same thread and then parks it.
+    The test never ends, and the gate hangs on it.
+- **Drags in a test stop before they lift.** One `moveBy` then `up()` reads as a fling to Compose 1.13's velocity
+    tracker; add `moveBy(Offset.Zero, delayMillis = 150)` first, as `ScrollbarDragTest` does.
 - **Semantics-cleared text can't be found.** Use `useUnmergedTree = true`, or say in the report that it is untested.
 - Canvas drawing only runs in native graphics mode, which is already the default here.

@@ -64,6 +64,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocaleList
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.Role
@@ -83,6 +84,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -233,18 +235,18 @@ internal val LocalTileLabelMeasurer = compositionLocalOf<TextMeasurer?> { null }
  * The one measurer for tiles' names, kept for the life of the process rather than the page's, so
  * each name is laid out once - by [StylesWarmUp] on the menu, normally - and every later opening of
  * the page finds it already done. A new one only if the text would lay out differently: another
- * density (font scale included) or layout direction, or new fonts.
+ * density (font scale included), layout direction, or locale list, or new fonts.
  */
 @Composable
 internal fun rememberTileLabelMeasurer(): TextMeasurer {
-    val key = TileLabelMeasurerKey(LocalFontFamilyResolver.current, LocalDensity.current, LocalLayoutDirection.current)
+    val key = TileLabelMeasurerKey(LocalFontFamilyResolver.current, LocalLocaleList.current, LocalDensity.current, LocalLayoutDirection.current)
     val kept = tileLabelMeasurer
     if (kept != null && kept.first == key) return kept.second
-    return TextMeasurer(key.fontFamilyResolver, key.density, key.layoutDirection, TILE_LABEL_CACHE_SIZE)
+    return TextMeasurer(key.fontFamilyResolver, key.locales, key.density, key.layoutDirection, TILE_LABEL_CACHE_SIZE)
         .also { tileLabelMeasurer = key to it }
 }
 
-private data class TileLabelMeasurerKey(val fontFamilyResolver: FontFamily.Resolver, val density: Density, val layoutDirection: LayoutDirection)
+private data class TileLabelMeasurerKey(val fontFamilyResolver: FontFamily.Resolver, val locales: LocaleList, val density: Density, val layoutDirection: LayoutDirection)
 
 // Only ever used on the main thread.
 private var tileLabelMeasurer: Pair<TileLabelMeasurerKey, TextMeasurer>? = null

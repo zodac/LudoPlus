@@ -107,7 +107,7 @@ FROM eclipse-temurin:25.0.5.1_2-jdk AS jdk
 # Its apt cache mounts have ids of their own, so its unpinned state never mixes
 # with the runtime stage's. docker-clean is removed for the same reason as in the
 # shared base: it would empty them.
-FROM debian:13.7 AS fetch
+FROM debian:13.8 AS fetch
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # hadolint ignore=DL3008,DL3009
 RUN --mount=type=cache,id=fetch-apt-cache,target=/var/cache/apt,sharing=locked --mount=type=cache,id=fetch-apt-lib,target=/var/lib/apt,sharing=locked \
