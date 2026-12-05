@@ -1433,12 +1433,14 @@ catalog_candidate_fits() {
             return 1
         fi
 
-        # A BOM: check what the app actually takes from it.
+        # A BOM: check what the app actually takes from it - the unversioned libraries its current
+        # version manages (another BOM's libraries are that BOM's to vet).
         if [[ "${name}" == *bom* ]]; then
             local managed m_group m_name m_version
             for managed in "${CATALOG_UNVERSIONED[@]}"; do
                 m_group="${managed%%:*}"
                 m_name="${managed#*:}"
+                [[ -n "$(bom_managed_version "${group}" "${name}" "${CATALOG_VERSION[${ref}]}" "${m_group}" "${m_name}")" ]] || continue
                 m_version=$(bom_managed_version "${group}" "${name}" "${candidate}" "${m_group}" "${m_name}")
                 if [[ -z "${m_version}" ]]; then
                     echo "${group}:${name}:${candidate} no longer manages ${managed}"
