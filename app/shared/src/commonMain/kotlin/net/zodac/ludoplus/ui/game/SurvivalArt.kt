@@ -125,7 +125,8 @@ internal fun rememberVanishMotion(state: GameState): VanishMotion {
     val lost = state.justLost.ifEmpty { latest[0] }.also { latest[0] = it }
     val reduce = groupReduceMotion(MotionGroup.PAWN_MOVE)
     val dieAnimated = !groupReduceMotion(MotionGroup.DIE_ROLL)
-    val before = remember(lost) { turnMillis(state, dieAnimated) }
+    val capture = LocalCaptureAnimation.current
+    val before = remember(lost) { turnMillis(state, dieAnimated, capture) }
     var done by remember(lost) { mutableStateOf(lost.isEmpty() || lost == firstSeen || reduce) }
     val clock = remember(lost) { Animatable(-before.toFloat()) }
     LaunchedEffect(lost) {

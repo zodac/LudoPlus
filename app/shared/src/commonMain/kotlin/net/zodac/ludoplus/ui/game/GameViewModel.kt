@@ -230,7 +230,7 @@ class GameViewModel(
     /** The action that brought the game to [state] is being shown; null for a game new here. */
     private fun showAction(state: GameState?) {
         showingAction?.cancel()
-        val millis = if (state == null) 0 else pacing.playOutMillis(state.lastEvent, state.board.homeProgress)
+        val millis = pacing.actionMillis(state)
         _actionShown.value = millis == 0L
         if (millis == 0L) return
         showingAction = viewModelScope.launch {
@@ -460,7 +460,7 @@ class GameViewModel(
     private fun record(feats: GameFeats, after: GameState? = null) {
         val unlocker = achievements ?: return
         if (tutorial != null || feats.isEmpty) return
-        val playOut = after?.let { pacing.playOutMillis(it.lastEvent, it.board.homeProgress) } ?: 0
+        val playOut = pacing.actionMillis(after)
         val before = announcing
         announcing = viewModelScope.launch {
             var update: AchievementUpdate? = null

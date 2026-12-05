@@ -42,6 +42,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
+import net.zodac.ludoplus.data.settings.CaptureAnimation
 import net.zodac.ludoplus.data.settings.MotionGroup
 import net.zodac.ludoplus.game.GameEvent
 import net.zodac.ludoplus.game.GameState
@@ -86,7 +87,7 @@ private const val MIN_WARP_SIZE = 0.08f
 private const val CAPTURE_ARC = 0.8f
 private const val CAPTURE_ARC_PER_SQUARE = 0.18f
 
-/** How much of a capture's flight the burst on the square it was taken on lasts. */
+/** How much of a capture's flight ([CAPTURE_FLIGHT_MILLIS], however it goes back) the burst on the square it was taken on lasts. */
 private const val CAPTURE_BURST_SHARE = 0.55f
 
 /** How much of a pawn home's flourish its pop (a swell and back) lasts, and how far it swells. */
@@ -160,8 +161,8 @@ fun LudoBoard(
     // The player whose yard is being held.
     var held by remember { mutableStateOf<Int?>(null) }
     var tip by remember { mutableStateOf<PowerUpTip?>(null) }
-    val motion = rememberMoveMotion(state, theme.pawns.lift)
-    val ghostMotion = rememberGhostMotion(state)
+    val motion = rememberMoveMotion(state, theme.pawns.lift, LocalCaptureAnimation.current)
+    val ghostMotion = rememberGhostMotion(state, LocalCaptureAnimation.current, theme.pawns.lift)
     val vanish = rememberVanishMotion(state)
     val layout = BoardLayout.of(state.board)
     // Read here, so the board's layer below holds a number rather than the state, which changes every move.
@@ -417,7 +418,8 @@ private class MovingPawn(
 /**
  * Another pawn, [ref], that a move sends from [from] to [to], where it is [toRadius] across: one taken, on its way back to
  * its yard spot, or one a power-up moves ([taken] false). A shield on it ([shielded]) goes with it, but is lost as it's taken.
- * One taken that a banked Call Up brings straight back out then goes on to where it stands in [recall].
+ * One taken that a banked Call Up brings straight back out then goes on to where it stands in [recall]. One taken is
+ * thrown in an arc, or runs back along the track by [rewind] ([CaptureAnimation.REWIND]).
  */
 private class SentPawn(
     val ref: PawnRef,
@@ -428,6 +430,7 @@ private class SentPawn(
     val taken: Boolean,
     val shielded: Boolean,
     val recall: PawnMark? = null,
+    val rewind: Rewind? = null,
 ) {
     /** How high it's thrown on its way, in squares. */
     val arc: Float get() = CAPTURE_ARC + CAPTURE_ARC_PER_SQUARE * (to - from).getDistance()
@@ -477,6 +480,9 @@ private class MoveMotion(val moving: MovingPawn?, private val clock: State<Float
         return ((millis - moving.travelMillis) / (flightEnd - moving.travelMillis).coerceAtLeast(1)).coerceIn(0f, 1f)
     }
 
+    /** How far through its [CAPTURE_FLIGHT_MILLIS] a pawn the move throws is, from 0 as the mover lands. */
+    private fun thrown(moving: MovingPawn): Float = ((millis - moving.travelMillis) / CAPTURE_FLIGHT_MILLIS).coerceIn(0f, 1f)
+
     /** Where [sent] is on the ground, how high it is off it, and how big it is. */
     private fun sentPose(moving: MovingPawn, sent: SentPawn): Triple<Offset, Float, Float> {
         val recalled = if (moving.recallMillis == 0) 0f else ((millis - (moving.totalMillis - moving.recallMillis)) / moving.recallMillis).coerceIn(0f, 1f)
@@ -484,7 +490,11 @@ private class MoveMotion(val moving: MovingPawn?, private val clock: State<Float
             val swell = 1f + YARD_EXIT_SWELL * sin(PI * recalled).toFloat()
             return Triple(lerp(sent.to, sent.recall.centre, recalled), 0f, (sent.toRadius + (sent.recall.radius - sent.toRadius) * recalled) * swell)
         }
-        val flight = if (millis >= moving.travelMillis) after(moving) else 0f
+        if (sent.rewind != null) {
+            val (centre, radius) = sent.rewind.pose((millis - moving.travelMillis).coerceAtLeast(0f))
+            return Triple(centre, 0f, radius)
+        }
+        val flight = thrown(moving)
         return Triple(lerp(sent.from, sent.to, flight), sent.arc * 4f * flight * (1f - flight), sent.fromRadius + (sent.toRadius - sent.fromRadius) * flight)
     }
 
@@ -501,7 +511,7 @@ private class MoveMotion(val moving: MovingPawn?, private val clock: State<Float
         val mover = colourOf(moving.player)
         if (landed) {
             for (taken in moving.sent.filter { it.taken }.distinctBy { it.from }) {
-                drawCaptureBurst(taken.from * unit, unit, (after / CAPTURE_BURST_SHARE).coerceAtMost(1f), colourOf(taken.ref.player))
+                drawCaptureBurst(taken.from * unit, unit, (thrown(moving) / CAPTURE_BURST_SHARE).coerceAtMost(1f), colourOf(taken.ref.player))
             }
         }
         if (landed && moving.home) drawHomeRings(moving.landing * unit, unit, after, mover)
@@ -634,13 +644,13 @@ private fun DrawScope.drawSpark(centre: Offset, size: Float, colour: Color, alph
  * while a move is still playing out doesn't cut it short. The shields pawns set off with are those of the state shown before it.
  */
 @Composable
-private fun rememberMoveMotion(state: GameState, lift: Float): MoveMotion {
+private fun rememberMoveMotion(state: GameState, lift: Float, capture: CaptureAnimation): MoveMotion {
     val latest = remember { arrayOf(state.lastEvent as? GameEvent.Moved) }
     val firstSeen = remember { latest[0] }
     val event = (state.lastEvent as? GameEvent.Moved)?.also { latest[0] = it } ?: latest[0]
     val reduce = groupReduceMotion(MotionGroup.PAWN_MOVE)
     val shown = remember { arrayOf(state) }
-    val moving = remember(event) { if (event == null || event === firstSeen || reduce || event.keptPlace) null else movingPawn(state, event, before = shown[0], lift = lift) }
+    val moving = remember(event) { if (event == null || event === firstSeen || reduce || event.keptPlace) null else movingPawn(state, event, before = shown[0], lift = lift, capture = capture) }
     SideEffect { shown[0] = state }
     val clock = remember(event) { Animatable(0f) }
     var done by remember(event) { mutableStateOf(moving == null) }
@@ -652,8 +662,11 @@ private fun rememberMoveMotion(state: GameState, lift: Float): MoveMotion {
     return MoveMotion(if (done) null else moving, clock.asState())
 }
 
-/** [event]'s move, [state] being the game after it, and [before] the one it was made in, of pawns whose style takes [lift] ([pawnMarks]). */
-private fun movingPawn(state: GameState, event: GameEvent.Moved, before: GameState, lift: Float): MovingPawn {
+/**
+ * [event]'s move, [state] being the game after it, and [before] the one it was made in, of pawns whose style takes [lift]
+ * ([pawnMarks]), the pawns it captures going back as [capture] has them.
+ */
+private fun movingPawn(state: GameState, event: GameEvent.Moved, before: GameState, lift: Float, capture: CaptureAnimation): MovingPawn {
     val layout = BoardLayout.of(state.board)
     val move = event.move
     // The pawn's owner: the mover, or a partner they rolled for.
@@ -674,13 +687,15 @@ private fun movingPawn(state: GameState, event: GameEvent.Moved, before: GameSta
     // Onto its own share of the square it lands on.
     val path = if (warps) squares else squares.dropLast(1) + landing.centre
     val home = event.endedAt == state.board.homeProgress
+    val rewound = if (capture == CaptureAnimation.REWIND) captureTiles(state, event) else emptyMap()
     fun sent(ref: PawnRef, taken: Boolean): SentPawn {
         val (from, to) = marks.before(ref) to marks.after(ref)
         val shielded = before.isShielded(ref.player, ref.pawn)
-        if (ref !in event.recalled) return SentPawn(ref, from.centre, to.centre, from.radius, to.radius, taken, shielded)
         val side = state.players[ref.player]
-        val spot = layout.yardSpotOf(side.seat, ref.pawn, side.pawns.size)
-        return SentPawn(ref, from.centre, spot, from.radius, layout.yardPawnRadiusOf(side.pawns.size), taken, shielded, recall = to)
+        val recalled = ref in event.recalled
+        val (yard, yardRadius) = if (recalled) layout.yardSpotOf(side.seat, ref.pawn, side.pawns.size) to layout.yardPawnRadiusOf(side.pawns.size) else to.centre to to.radius
+        val rewind = rewound[ref]?.takeIf { taken }?.let { Rewind.of(state, ref, it, from.centre, from.radius, yard, yardRadius, lift) }
+        return SentPawn(ref, from.centre, yard, from.radius, yardRadius, taken, shielded, recall = to.takeIf { recalled }, rewind = rewind)
     }
     val sent = event.allCaptures.map { sent(it, taken = true) } +
         listOfNotNull(effect?.swapped, effect?.calledUp?.let { PawnRef(owner, it) }).map { sent(it, taken = false) }
@@ -694,7 +709,7 @@ private fun movingPawn(state: GameState, event: GameEvent.Moved, before: GameSta
         home = home,
         sent = sent,
         shifts = marks.shifts { it in travelling },
-        totalMillis = moveMillis(event, state.board.homeProgress),
+        totalMillis = moveMillis(event, state.board.homeProgress, CaptureFlights.moveOf(state, event, capture)),
         recallMillis = if (event.recalled.isEmpty()) 0 else RECALL_MILLIS,
         powerUp = effect?.powerUp,
         brokenShields = move.brokenShields + effect?.brokenShields.orEmpty(),

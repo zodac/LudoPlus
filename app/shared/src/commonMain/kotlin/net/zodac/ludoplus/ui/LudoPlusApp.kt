@@ -47,6 +47,7 @@ import net.zodac.ludoplus.app.AppContainer
 import net.zodac.ludoplus.app.LocalAppContainer
 import net.zodac.ludoplus.data.orNullOnFailure
 import net.zodac.ludoplus.data.settings.AnimationLevel
+import net.zodac.ludoplus.data.settings.CaptureAnimation
 import net.zodac.ludoplus.diagnostics.Breadcrumbs
 import net.zodac.ludoplus.navigation.AchievementScrollRequest
 import net.zodac.ludoplus.navigation.AchievementScrollRequests
@@ -85,6 +86,7 @@ import net.zodac.ludoplus.ui.common.rememberPageCover
 import net.zodac.ludoplus.ui.common.wakesScreen
 import net.zodac.ludoplus.ui.game.LeaveGameConfirmation
 import net.zodac.ludoplus.ui.game.LeaveGameConfirmationDialog
+import net.zodac.ludoplus.ui.game.LocalCaptureAnimation
 import net.zodac.ludoplus.ui.game.LocalGameHaptics
 import net.zodac.ludoplus.ui.game.LocalLeaveGameConfirmation
 import net.zodac.ludoplus.ui.game.LocalSoundEffects
@@ -129,6 +131,7 @@ fun LudoPlusApp(
     // Null until read, so a saved lock isn't first undone for a frame by the default.
     val orientation by container.settingsRepository.screenOrientation.collectAsStateWithLifecycle(initialValue = null)
     LaunchedEffect(platform, orientation) { orientation?.let(platform::lockOrientation) }
+    val captureAnimation by container.settingsRepository.captureAnimation.collectAsStateWithLifecycle(initialValue = CaptureAnimation.default)
     val motion = if (systemReduceMotion) AnimationLevel.OFF.motion else savedMotion
     val reduceMotion = !motion.menusMotion
     val framePaces = remember(motion) { FramePaces(motion) }
@@ -193,6 +196,7 @@ fun LudoPlusApp(
     CompositionLocalProvider(
         LocalReduceMotion provides reduceMotion,
         LocalMotionSettings provides motion,
+        LocalCaptureAnimation provides captureAnimation,
         LocalFramePaces provides framePaces,
         LocalFramePace provides framePaces.menus,
         LocalAppContainer provides container,

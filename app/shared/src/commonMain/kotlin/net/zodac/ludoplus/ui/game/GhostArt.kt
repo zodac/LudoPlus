@@ -21,6 +21,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sign
 import kotlin.math.sin
+import net.zodac.ludoplus.data.settings.CaptureAnimation
 import net.zodac.ludoplus.data.settings.MotionGroup
 import net.zodac.ludoplus.game.GameEvent
 import net.zodac.ludoplus.game.GameState
@@ -40,8 +41,19 @@ private const val GHOST_FLOAT = 0.12f
 private const val CAUGHT_ARC = 0.8f
 private const val CAUGHT_ARC_PER_SQUARE = 0.18f
 
-/** A ghost's move being shown: [path] is its squares' centres, in board units, and [caught] each pawn it takes, with where its yard spot is. */
-internal class DriftingGhost(val move: GhostMove, val path: List<Offset>, val caught: Map<PawnRef, Offset>, val yardRadius: Float) {
+/**
+ * A ghost's move being shown: [path] is its squares' centres, in board units, and [caught] each pawn it takes, with where
+ * its yard spot is, each thrown there in [flightMillis], or run back along the track by its rewind in [rewinds]
+ * ([CaptureAnimation.REWIND]).
+ */
+internal class DriftingGhost(
+    val move: GhostMove,
+    val path: List<Offset>,
+    val caught: Map<PawnRef, Offset>,
+    val yardRadius: Float,
+    val flightMillis: Int = CAPTURE_FLIGHT_MILLIS,
+    val rewinds: Map<PawnRef, Rewind> = emptyMap(),
+) {
     val driftMillis: Int = (path.size - 1) * GHOST_STEP_MILLIS
 }
 
@@ -64,9 +76,16 @@ internal class GhostMotion(val drifting: DriftingGhost?, private val clock: Stat
     fun eachCaught(moving: PawnRef?, draw: (PawnRef, Offset, Float) -> Unit) {
         val drifting = drifting ?: return
         val landing = drifting.path.last()
-        val flight = ((clock.value - drifting.driftMillis) / CAPTURE_FLIGHT_MILLIS).coerceIn(0f, 1f)
+        val since = (clock.value - drifting.driftMillis).coerceAtLeast(0f)
+        val flight = (since / CAPTURE_FLIGHT_MILLIS).coerceIn(0f, 1f)
         for ((pawn, yard) in drifting.caught) {
             if (pawn == moving) continue
+            val rewind = drifting.rewinds[pawn]
+            if (rewind != null) {
+                val (centre, radius) = rewind.pose(since)
+                draw(pawn, centre, radius)
+                continue
+            }
             val ground = lerp(landing, yard, flight)
             val up = (CAUGHT_ARC + CAUGHT_ARC_PER_SQUARE * (yard - landing).getDistance()) * 4f * flight * (1f - flight)
             draw(pawn, ground - Offset(0f, up), PAWN_RADIUS + (drifting.yardRadius - PAWN_RADIUS) * flight)
@@ -88,40 +107,50 @@ internal class GhostMotion(val drifting: DriftingGhost?, private val clock: Stat
 
 /**
  * Follows [state]'s last ghost move ([GameState.ghostMove]), drifting it from where it started once the turn it came after
- * has played out; the first state seen is shown as it is.
+ * has played out; the first state seen is shown as it is. The pawns it catches go back as [capture] has them, a rewind's
+ * tiles as pawns whose style takes [lift] stand on them.
  */
 @Composable
-internal fun rememberGhostMotion(state: GameState): GhostMotion {
+internal fun rememberGhostMotion(state: GameState, capture: CaptureAnimation, lift: Float): GhostMotion {
     val latest = remember { arrayOf(state.ghostMove) }
     val firstSeen = remember { latest[0] }
     val move = state.ghostMove?.also { latest[0] = it } ?: latest[0]
     val reduce = groupReduceMotion(MotionGroup.PAWN_MOVE)
     val dieAnimated = !groupReduceMotion(MotionGroup.DIE_ROLL)
-    val before = remember(move) { turnMillis(state, dieAnimated) }
-    val drifting = remember(move) { if (move == null || move === firstSeen || reduce) null else driftingGhost(state, move) }
+    val before = remember(move) { turnMillis(state, dieAnimated, capture) }
+    val drifting = remember(move) { if (move == null || move === firstSeen || reduce) null else driftingGhost(state, move, capture, lift) }
     val clock = remember(move) { Animatable(-before.toFloat()) }
     var done by remember(move) { mutableStateOf(drifting == null) }
     LaunchedEffect(move) {
         if (drifting == null) return@LaunchedEffect
-        val end = ghostMillis(drifting.move)
+        val end = ghostMillis(drifting.move, drifting.flightMillis)
         clock.animateTo(end.toFloat(), tween(before + end, easing = LinearEasing))
         done = true
     }
     return GhostMotion(if (done) null else drifting, clock.asState())
 }
 
-/** How long the turn that [state]'s ghost move came after takes to play out: its pawn's move, or its roll's showing, where the die is animated. */
-internal fun turnMillis(state: GameState, dieAnimated: Boolean): Int = when (val event = state.lastEvent) {
-    is GameEvent.Moved -> moveMillis(event, state.board.homeProgress)
+/**
+ * How long the turn that [state]'s ghost move came after takes to play out: its pawn's move, any captures going back as
+ * [capture] has them, or its roll's showing, where the die is animated.
+ */
+internal fun turnMillis(state: GameState, dieAnimated: Boolean, capture: CaptureAnimation): Int = when (val event = state.lastEvent) {
+    is GameEvent.Moved -> moveMillis(event, state.board.homeProgress, CaptureFlights.moveOf(state, event, capture))
     null -> 0
     else -> if (dieAnimated) rollMillis(event) else 0
 }
 
-private fun driftingGhost(state: GameState, move: GhostMove): DriftingGhost {
+private fun driftingGhost(state: GameState, move: GhostMove, capture: CaptureAnimation, lift: Float): DriftingGhost {
     val layout = BoardLayout.of(state.board)
     val path = (0..abs(move.steps)).map { layout.trackSquare((move.from + it * move.steps.sign).mod(state.board.trackLength)).centre }
     val pawns = state.rules.pawnsPerPlayer
-    return DriftingGhost(move, path, move.caught.associateWith { layout.yardSpotOf(state.players[it.player].seat, it.pawn, pawns) }, layout.yardPawnRadiusOf(pawns))
+    val yards = move.caught.associateWith { layout.yardSpotOf(state.players[it.player].seat, it.pawn, pawns) }
+    val yardRadius = layout.yardPawnRadiusOf(pawns)
+    // Each from the ghost's square, where it's drawn as the ghost comes onto it.
+    val rewinds = if (capture != CaptureAnimation.REWIND) emptyMap() else ghostCatchTiles(state, move).mapValues { (pawn, tiles) ->
+        Rewind.of(state, pawn, tiles, path.last(), PAWN_RADIUS, yards.getValue(pawn), yardRadius, lift)
+    }
+    return DriftingGhost(move, path, yards, yardRadius, CaptureFlights.ghostOf(state, move, capture), rewinds)
 }
 
 /** A ghost, a little see-through so a pawn on its square shows, in a violet glow, centred on [centre]: the same on every board. */

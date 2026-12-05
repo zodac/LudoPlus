@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import net.zodac.ludoplus.data.settings.AnimationLevel
+import net.zodac.ludoplus.data.settings.CaptureAnimation
 import net.zodac.ludoplus.data.settings.FrameRate
 import net.zodac.ludoplus.data.settings.IdleTimeout
 import net.zodac.ludoplus.data.settings.MotionGroup
@@ -36,6 +37,7 @@ class StoredIdTest {
         assertEquals(listOf("double", "shield", "roll_again", "call_up", "swap"), ids(PowerUp.entries))
         assertEquals(listOf("HIGH", "MEDIUM", "LOW", "OFF"), ids(AnimationLevel.entries))
         assertEquals(listOf("DEVICE", "PORTRAIT", "LANDSCAPE"), ids(ScreenOrientation.entries))
+        assertEquals(listOf("BOUNCE", "REWIND"), ids(CaptureAnimation.entries))
         assertEquals(listOf("OFF", "30", "60", "MAX"), ids(FrameRate.entries))
         assertEquals(listOf("30", "60", "90", "OFF"), ids(IdleTimeout.entries))
         // Each group's saved setting is motion_<key>.

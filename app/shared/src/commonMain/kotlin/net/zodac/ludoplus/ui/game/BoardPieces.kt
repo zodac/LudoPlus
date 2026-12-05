@@ -7,6 +7,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import net.zodac.ludoplus.game.GameEvent
 import net.zodac.ludoplus.game.GameState
+import net.zodac.ludoplus.game.GhostMove
 import net.zodac.ludoplus.game.LudoEngine.replace
 import net.zodac.ludoplus.game.Move
 import net.zodac.ludoplus.game.PawnRef
@@ -184,6 +185,26 @@ internal fun moveMarks(state: GameState, event: GameEvent.Moved, lift: Float = 1
     // A capture's flight ends in its yard, whether it waits there or is out of the game; but for one brought straight back out.
     for (taken in event.allCaptures) after = after.put(taken, if (taken in event.recalled) 0 else PawnPosition.YARD_PROGRESS)
     return MoveMarks(pawnMarks(before, without = mover, lift = lift), pawnMarks(after, lift = lift), listOfNotNull(mover, effect?.swapped, called) + event.recalled)
+}
+
+/**
+ * Where on the track [event]'s move took each pawn it captured (one a power-up took too), [state] being the game after
+ * it: as that pawn's own progress, the tiles it had come from its start tile.
+ */
+internal fun captureTiles(state: GameState, event: GameEvent.Moved): Map<PawnRef, Int> {
+    val board = state.board
+    val moverSeat = state.players[event.move.owner ?: event.player].seat
+    // A power-up's captures are where it ends, or where a Call Up brings a pawn out.
+    val calledUp = event.effect?.calledUp != null
+    fun tiles(pawn: PawnRef, progress: Int) = checkNotNull(board.progressAt(state.players[pawn.player].seat, board.trackSquare(moverSeat, progress)))
+    return event.move.captures.associateWith { tiles(it, event.move.to) } +
+        event.effect?.captures.orEmpty().associateWith { tiles(it, if (calledUp) 0 else event.endedAt) }
+}
+
+/** Where on the track [move]'s ghost caught each pawn it caught, in [state]: as that pawn's own progress ([captureTiles]). */
+internal fun ghostCatchTiles(state: GameState, move: GhostMove): Map<PawnRef, Int> {
+    val square = (move.from + move.steps).mod(state.board.trackLength)
+    return move.caught.associateWith { state.board.progressAt(state.players[it.player].seat, square) ?: 0 }
 }
 
 /** How far from a movable pawn's centre a tap still picks it, in squares: wider than a square, for a 48dp target. */

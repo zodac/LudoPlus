@@ -325,7 +325,9 @@ Collapsed, heading", a button. Off, 30fps, 60fps or Max (spoken "Off", "30 frame
 Gameplay's and Miscellaneous' rows are in their names' English alphabetical order (a translation keeps it), Styles' in the
 Styles page's:
 
-- **Gameplay**, what moves on the game screen: the Die roll (Off, it lands on its result at once), Pause when idle (30s,
+- **Gameplay**, what moves on the game screen: Captures (Bounce or Rewind, `CaptureAnimation`: how a captured pawn goes
+    back to its yard; no part of any level's preset, so changing it leaves the level picked; greyed while Pawn moves is
+    Off), the Die roll (Off, it lands on its result at once), Pause when idle (30s,
     60s, 90s, or Off, spoken "30 seconds" and so on; least motion to most, so Off is last and a word, not the crossed-out
     glyph; "The idle screen" below, not a `MotionGroup`), and Pawn moves (Off, a pawn jumps to its square);
 - **Styles**: each style's own decoration (`MotionGroup.decoration`), named as the Styles page names them: Die, and

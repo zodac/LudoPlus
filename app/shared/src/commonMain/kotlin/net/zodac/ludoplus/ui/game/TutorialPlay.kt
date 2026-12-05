@@ -55,7 +55,7 @@ internal class TutorialPlay(val script: TutorialScript, private val table: GameT
         progress.next()
         val state = table.game?.state
         // Only the action's own animation: the coach doesn't think.
-        val playOut = pacing().playOutMillis(state?.lastEvent, state?.board?.homeProgress ?: 0)
+        val playOut = pacing().actionMillis(state)
         showing?.cancel()
         showing = table.scope.launch {
             table.pausableDelay(playOut)

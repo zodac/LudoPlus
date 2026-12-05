@@ -205,6 +205,7 @@ fun GameScreen(viewModel: GameViewModel, onBackToMenu: () -> Unit, onNewGame: ()
     val pacing = GamePacing(
         pawnsAnimated = !groupReduceMotion(MotionGroup.PAWN_MOVE),
         dieAnimated = !groupReduceMotion(MotionGroup.DIE_ROLL),
+        captureAnimation = LocalCaptureAnimation.current,
     )
     LaunchedEffect(pacing) { viewModel.setPacing(pacing) }
     val held = leaveConfirmation.isShowing
@@ -220,7 +221,7 @@ fun GameScreen(viewModel: GameViewModel, onBackToMenu: () -> Unit, onNewGame: ()
     LaunchedEffect(gameKey, started.state.isFinished) {
         if (!started.state.isFinished || finishedView != FinishedView.BOARD) return@LaunchedEffect
         // The last move plays out first, and a beat after it.
-        if (celebrate) lifecycle.delayWhileResumed(pacing.waitAfter(started.state.lastEvent, started.state.board.homeProgress))
+        if (celebrate) lifecycle.delayWhileResumed(pacing.thinkMillis + pacing.actionMillis(started.state))
         finishedView = FinishedView.RESULTS
     }
     val guestState by viewModel.guestState.collectAsStateWithLifecycle()
@@ -381,13 +382,14 @@ private fun GameFeedback(state: GameState) {
     val firstSeen = remember { event }
     val animated = !groupReduceMotion(MotionGroup.PAWN_MOVE)
     val dieAnimated = !groupReduceMotion(MotionGroup.DIE_ROLL)
+    val capture = LocalCaptureAnimation.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val ghostMove = state.ghostMove
     val firstGhostMove = remember { ghostMove }
     LaunchedEffect(ghostMove) {
         if (ghostMove == null || ghostMove === firstGhostMove || ghostMove.caught.isEmpty()) return@LaunchedEffect
         // As the ghost reaches them, once the turn before it has played out.
-        if (animated) lifecycle.delayWhileResumed(turnMillis(state, dieAnimated) + ghostMillis(ghostMove) - CAPTURE_FLIGHT_MILLIS.toLong())
+        if (animated) lifecycle.delayWhileResumed(turnMillis(state, dieAnimated, capture) + ghostDriftMillis(ghostMove).toLong())
         haptics.playCaptureBuzz()
         sounds.playCapture()
     }
@@ -396,7 +398,7 @@ private fun GameFeedback(state: GameState) {
     LaunchedEffect(justLost) {
         if (justLost.isEmpty() || justLost == firstLost) return@LaunchedEffect
         // As they go, once the turn before has played out.
-        if (animated) lifecycle.delayWhileResumed(turnMillis(state, dieAnimated).toLong())
+        if (animated) lifecycle.delayWhileResumed(turnMillis(state, dieAnimated, capture).toLong())
         haptics.playCaptureBuzz()
     }
     LaunchedEffect(event) {
@@ -407,7 +409,14 @@ private fun GameFeedback(state: GameState) {
                 if (event.keptPlace) return@LaunchedEffect
                 if (event.allCaptures.isEmpty()) haptics.playMoveTick() else haptics.playCaptureBuzz()
                 var elapsed = 0L
-                for ((at, sound) in moveSoundCues(event.move, state.board.homeProgress, animated, event.effect, recalled = event.recalled.isNotEmpty())) {
+                for ((at, sound) in moveSoundCues(
+                    event.move,
+                    state.board.homeProgress,
+                    animated,
+                    event.effect,
+                    recalled = event.recalled.isNotEmpty(),
+                    flightMillis = CaptureFlights.moveOf(state, event, capture),
+                )) {
                     lifecycle.delayWhileResumed(at - elapsed)
                     elapsed = at
                     when (sound) {

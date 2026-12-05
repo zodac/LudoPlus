@@ -806,6 +806,10 @@
     <string name="settings_motion_celebrations">Celebrations</string>
     <!-- In the Gameplay card: how long after the last touch everything that moves on its own (a style's decoration) pauses where it is, until the next touch - or never (Off, settings_animations_off). -->
     <string name="settings_idle_pause">Pause when idle</string>
+    <!-- In the Gameplay card: how a captured pawn goes back to its yard - thrown there in an arc (Bounce), or run back along the board, sped up, to its start tile and into its yard (Rewind), showing how far it lost. -->
+    <string name="settings_captures">Captures</string>
+    <string name="settings_captures_bounce">Bounce</string>
+    <string name="settings_captures_rewind">Rewind</string>
     <!-- A Pause when idle wait: "30s", "60s", "90s". Seconds, abbreviated as the language does ("30 s", "30 с", "30秒"). -->
     <string name="settings_idle_seconds">%1$ds</string>
     <!-- What a screen reader says for a Pause when idle wait: %1$d seconds. -->

@@ -687,7 +687,11 @@ Each category is two lists in the same order:
 - **A move on the board** (`LudoBoard`, 2026-11-23): the pawn hops square by square (`PAWN_STEP_MILLIS`), rising and
     falling over a shadow left on the board; out of the yard it glides to its start square. A capture bursts on the
     square (a ring of the captured pawn's colour and ivory streaks) as the captured pawn is thrown in an arc back to its
-    yard (`CAPTURE_FLIGHT_MILLIS`). A pawn reaching home pops, in a gold ring and one of its colour, with sparks
+    yard (`CAPTURE_FLIGHT_MILLIS`); or, with the Graphics page's **Captures** set to Rewind (`CaptureAnimation`, saved as
+    `capture_animation`, not synced; Bounce the default), it runs back along the track, sped up, tile by tile to its
+    start tile, then into its yard (`Rewind`, `REWIND_STEP_MILLIS` a tile, the run at most `REWIND_RUN_MAX_MILLIS`, then
+    `REWIND_YARD_MILLIS`). A ghost's catch goes back the same way. The pacing follows its length (`CaptureFlights`).
+    A pawn reaching home pops, in a gold ring and one of its colour, with sparks
     (`HOME_FLOURISH_MILLIS`). All of it is the Pawn moves motion group's: with it off, the pawns snap. A CPU, the
     tutorial, and the results page wait it out (`GamePacing.waitAfter`).
 - **Haptics** (`ui/game/Haptics.kt`). A tick for a pawn moved, and a longer buzz for a capture or an online guest's turn
@@ -710,10 +714,12 @@ Each category is two lists in the same order:
 - **Graphics** (`GraphicsScreen`, `GraphicsViewModel`, route `settings/graphics`): a page of its own, opened by a button
     row with an onward arrow. The Orientation, then the Animations level, each under its title, in one card; then the
     Advanced graphics settings, under their own heading in three cards, each collapsed until opened (`UI.md`, "Reduced
-    motion"). The Gameplay card also holds **Pause when idle** (`IdleTimeout`, `motion_idle_timeout`: 30s, 60s, 90s, or
+    motion"). The Gameplay card also holds **Captures** (Bounce or Rewind; "Sound, haptics and motion") and
+    **Pause when idle** (`IdleTimeout`, `motion_idle_timeout`: 30s, 60s, 90s, or
     Off), how long an untouched screen waits before its infinite animations freeze, preset by the level like the rest.
     None is synced: they're about this device. Tests: `AnimationLevelSettingTest`,
-    `MotionSettingsTest`, `IdleTimeoutSettingTest`, `ScreenIdleTest`.
+    `MotionSettingsTest`, `IdleTimeoutSettingTest`, `ScreenIdleTest`, `CaptureAnimationSettingTest`, `GraphicsCapturesTest`,
+    `CaptureRewindTest`.
 - **Orientation** (`ScreenOrientation`): Device (the default: turns as the system allows), Portrait or Landscape. Not
     synced, as a phone and a tablet can want different ones. `LudoPlusApp` hands it to `PlatformServices.lockOrientation`;
     on Android `MainActivity` sets `requestedOrientation` (sensor portrait or landscape, so either way up). The manifest's

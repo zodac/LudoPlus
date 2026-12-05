@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.zodac.ludoplus.data.settings.AnimationLevel
+import net.zodac.ludoplus.data.settings.CaptureAnimation
 import net.zodac.ludoplus.data.settings.FrameRate
 import net.zodac.ludoplus.data.settings.IdleTimeout
 import net.zodac.ludoplus.data.settings.MotionGroup
@@ -51,6 +52,9 @@ import net.zodac.ludoplus.resources.settings_animations_low_short
 import net.zodac.ludoplus.resources.settings_animations_medium
 import net.zodac.ludoplus.resources.settings_animations_medium_short
 import net.zodac.ludoplus.resources.settings_animations_off
+import net.zodac.ludoplus.resources.settings_captures
+import net.zodac.ludoplus.resources.settings_captures_bounce
+import net.zodac.ludoplus.resources.settings_captures_rewind
 import net.zodac.ludoplus.resources.settings_frame_rate
 import net.zodac.ludoplus.resources.settings_frame_rate_max
 import net.zodac.ludoplus.resources.settings_frame_rate_max_spoken
@@ -182,6 +186,14 @@ private fun frameRateSpoken(rate: FrameRate): String = when (rate) {
     FrameRate.OFF -> frameRateLabel(rate)
 }
 
+@Composable
+private fun captureAnimationLabel(animation: CaptureAnimation): String = stringResource(
+    when (animation) {
+        CaptureAnimation.BOUNCE -> Res.string.settings_captures_bounce
+        CaptureAnimation.REWIND -> Res.string.settings_captures_rewind
+    },
+)
+
 /** A Pause when idle wait as drawn: "30s", "60s", "90s", "Off". */
 @Composable
 private fun idleTimeoutLabel(timeout: IdleTimeout): String =
@@ -269,7 +281,7 @@ fun GraphicsScreen(viewModel: GraphicsViewModel, onBack: () -> Unit, modifier: M
             }
         }
         // Side by side in landscape: the titled choices, then the Advanced graphics settings.
-        TwoPanes(start = { choicesCard() }, end = { AdvancedSettings(motion, viewModel) })
+        TwoPanes(start = { choicesCard() }, end = { AdvancedSettings(motion, settings.captureAnimation, viewModel) })
     }
 }
 
@@ -278,14 +290,15 @@ private const val ADVANCED_OPEN_MILLIS = 220
 
 /**
  * The Advanced graphics settings: their title (a heading, in the page's text colour), then three cards, each closed each time
- * the page opens (kept open across a rotation). Gameplay, what moves on the game screen: the Die roll, Pause when idle
- * (30s, 60s, 90s, or Off: least motion to most, so Off is last), and Pawn moves. Styles: each style's own decoration
+ * the page opens (kept open across a rotation). Gameplay, what moves on the game screen: Captures (how a captured pawn
+ * goes back to its yard, [CaptureAnimation]: Bounce or Rewind; greyed while Pawn moves is Off, as nothing moves then), the
+ * Die roll, Pause when idle (30s, 60s, 90s, or Off: least motion to most, so Off is last), and Pawn moves. Styles: each style's own decoration
  * ([MotionGroup.decoration]). Miscellaneous: Achievement banners (on every screen),
  * Celebrations (the results), and Menus & pages. Gameplay's and Miscellaneous' rows are in their names' English
  * alphabetical order.
  */
 @Composable
-private fun AdvancedSettings(motion: MotionSettings, viewModel: GraphicsViewModel) {
+private fun AdvancedSettings(motion: MotionSettings, captureAnimation: CaptureAnimation, viewModel: GraphicsViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = stringResource(Res.string.settings_advanced),
@@ -294,6 +307,15 @@ private fun AdvancedSettings(motion: MotionSettings, viewModel: GraphicsViewMode
             modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() },
         )
         CollapsibleCard(stringResource(Res.string.settings_advanced_gameplay)) {
+            TitledChoice(
+                icon = Symbols.Undo,
+                title = stringResource(Res.string.settings_captures),
+                options = CaptureAnimation.entries,
+                selected = captureAnimation,
+                onSelect = viewModel::setCaptureAnimation,
+                optionLabel = { captureAnimationLabel(it) },
+                enabled = motion.pawnMotion,
+            )
             FrameRateChoice(MotionGroup.DIE_ROLL, FrameRate.entries, motion, viewModel)
             // Least motion to most, as every row runs: Off, which never pauses, last. Its Off is a word, not the crossed-out
             // motion glyph, as it means more motion here, not none.

@@ -292,6 +292,13 @@ class SettingsRepository(
 
     suspend fun setScreenOrientation(orientation: ScreenOrientation) = set(SCREEN_ORIENTATION_KEY, orientation.id)
 
+    /** The player's "Captures" animation - see [CaptureAnimation]. */
+    val captureAnimation: Flow<CaptureAnimation> = read { prefs ->
+        prefs[CAPTURE_ANIMATION_KEY]?.let { storedIdOf<CaptureAnimation>(it) } ?: CaptureAnimation.default
+    }
+
+    suspend fun setCaptureAnimation(animation: CaptureAnimation) = set(CAPTURE_ANIMATION_KEY, animation.id)
+
     // Style ids, not the ui.style types themselves - this is the data layer, and resolving an id to its art is
     // ui.style's job (StyleCatalog). The defaults are DefaultStyleIds, which the default styles themselves are given.
     val boardStyleId: Flow<String> = read(BOARD_STYLE_ID_KEY, default = DefaultStyleIds.BOARD)
@@ -334,6 +341,7 @@ class SettingsRepository(
         val VIBRATION_ENABLED_KEY = booleanPreferencesKey("vibration_enabled")
         val ANIMATION_LEVEL_KEY = stringPreferencesKey("animation_level")
         val SCREEN_ORIENTATION_KEY = stringPreferencesKey("screen_orientation")
+        val CAPTURE_ANIMATION_KEY = stringPreferencesKey("capture_animation")
         val GAME_MODE_KEY = stringPreferencesKey("game_mode")
         val PLAYER_COUNT_KEY = intPreferencesKey("player_count")
         val TEAM_MODE_KEY = stringPreferencesKey("team_mode")
@@ -370,7 +378,7 @@ class SettingsRepository(
 
         /**
          * What the cloud save carries: everything but the Graphics page's settings ([ANIMATION_LEVEL_KEY], [MOTION_KEYS],
-         * [SCREEN_ORIENTATION_KEY]), chosen for this device, and the two list filters ([LOCKED_ONLY_ACHIEVEMENTS_KEY],
+         * [SCREEN_ORIENTATION_KEY], [CAPTURE_ANIMATION_KEY]), chosen for this device, and the two list filters ([LOCKED_ONLY_ACHIEVEMENTS_KEY],
          * [UNLOCKED_ONLY_STYLES_KEY]), a way of browsing.
          */
         private val SYNCED: List<SyncedKey<*>> = buildList {
