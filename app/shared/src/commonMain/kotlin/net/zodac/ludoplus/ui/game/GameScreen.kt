@@ -472,7 +472,8 @@ fun GameContent(
     val picks = tutorial != null || started.automaticMove == null
     // A Swap's pick isn't asked for until the pawn has landed on it.
     val landed = phase !is TurnPhase.AwaitingMove || !phase.swapping || settled
-    val humanMoves = if (phase is TurnPhase.AwaitingMove && !started.currentPlaysElsewhere && picks && landed) phase.moves else emptyList()
+    // Nor a roll's moves until the die has shown it.
+    val humanMoves = if (phase is TurnPhase.AwaitingMove && !started.currentPlaysElsewhere && picks && landed && unshown == null) phase.moves else emptyList()
     // In the tutorial, only the step's own move: its pawn alone is ringed, and the only one a tap or TalkBack can move.
     val allMoves = if (tutorial == null) humanMoves else humanMoves.filter { it.pawn == (tutorial.step as? TutorialStep.Move)?.pawn }
     // With two dice, the die a tap on a pawn moves by: the one tapped, or at first the first with a move. The board rings
@@ -987,12 +988,12 @@ private fun PawnDots(counted: Int, total: Int, colour: Color, modifier: Modifier
 }
 
 /**
- * Whether, until it has been shown, this keeps the turn with the player who acted, [current] being next to act: a roll
- * with no move, whoever that is, and a move that passed the turn on.
+ * Whether, until it has been shown, this keeps the turn as it was before it, [current] being next to act: any roll, with a
+ * move or none, so that the line and the pawns don't tell how it went before the die does, and a move that passed the turn on.
  */
 private fun GameEvent?.holdsTurn(current: Int): Boolean = when (this) {
-    null, is GameEvent.Rolled -> false
-    is GameEvent.NoMove, is GameEvent.RollAgainLimit -> true
+    null -> false
+    is GameEvent.Rolled, is GameEvent.NoMove, is GameEvent.RollAgainLimit -> true
     is GameEvent.Moved -> player != current
 }
 
@@ -1095,7 +1096,7 @@ private fun ColumnScope.StatusLines(
     val prompt = when {
         // The pawn still on its way: the next player is asked for their roll once it's there.
         unshown is GameEvent.Moved -> stringResource(Res.string.game_prompt_moving, current)
-        // A roll with no move, the die still tumbling: the next is asked for once it's seen.
+        // A roll, the die still tumbling: with a move or none, nothing's said of it until it's seen.
         unshown != null -> stringResource(Res.string.game_prompt_cpu_roll, current)
         // A pawn coming out free, however many dice.
         phase is TurnPhase.AwaitingMove && phase.free -> (state.rules.pityRelease ?: 0).let { pluralStringResource(Res.plurals.game_prompt_free, it, current, it) }

@@ -597,6 +597,26 @@ class BoardSemanticsTest : UiTest() {
         }
     }
 
+    @Test
+    fun `a roll with a move says nothing of it, and offers no move, until it has been shown - as one with no move does`() = uiTest(TestScreen(411, 891)) {
+        // Alex has two pawns out, so a 4 has moves.
+        val rolled = LudoEngine.applyRoll(state(listOf(0, 10, Y, Y)), 4)
+        show(rolled, actionShown = false)
+        val waiting = compose.onNodeWithContentDescription("Alex is rolling.").fetchSemanticsNode()
+        assertEquals(LiveRegionMode.Polite, waiting.config[SemanticsProperties.LiveRegion])
+        assertNull(waiting.config.getOrNull(SemanticsActions.CustomActions))
+        compose.onNodeWithContentDescription("Alex rolled 4. Pick a pawn to move.").assertDoesNotExist()
+        compose.onNode(onClickLabel("Move Red pawn 1 4 tiles")).assertDoesNotExist()
+        compose.onNode(onClickLabel("Roll")).assertDoesNotExist()
+        assertEquals(listOf("Alex"), compose.playing())
+
+        show(rolled)
+        compose.onNodeWithContentDescription("Alex is rolling.").assertDoesNotExist()
+        val prompt = compose.onNodeWithContentDescription("Alex rolled 4. Pick a pawn to move.").fetchSemanticsNode()
+        assertEquals(listOf("Move Red pawn 1 4 tiles", "Move Red pawn 2 4 tiles"), prompt.config[SemanticsActions.CustomActions].map { it.label })
+        compose.onNode(onClickLabel("Move Red pawn 1 4 tiles")).assertExists()
+    }
+
     /** A log of every kind of line, oldest first, with what each says. */
     private val everyLine = listOf(
         LogEntry(GameEvent.Moved(0, 6, Move(0, Y, 0), finished = false)) to "Alex brought Pawn 1 out.",
