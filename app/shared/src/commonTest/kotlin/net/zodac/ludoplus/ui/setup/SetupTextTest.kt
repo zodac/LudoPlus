@@ -1,6 +1,10 @@
 package net.zodac.ludoplus.ui.setup
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasContentDescription
@@ -114,6 +118,45 @@ class SetupTextTest : UiTest() {
         compose.waitForIdle()
         assertEquals("Al Bo", name(1))
         compose.onNodeWithContentDescription("Player 1 name").assert(hasText("Al Bo"))
+    }
+
+    @Test
+    fun `the type chip steps Local - CPU - Online - Local - a button TalkBack hears as its type and what a tap makes it`() = uiTest(SCREEN) {
+        val viewModel = gameViewModel()
+        showcase.show {
+            CompositionLocalProvider(LocalPlatformServices provides SilentPlatformServices, LocalNetplay provides InMemoryRelay().phone("sam")) {
+                LudoPlusTheme { GameSetupScreen(viewModel = viewModel, onStartGame = {}, onBack = {}) }
+            }
+        }
+        // Seat 2's chip: seats 2 to 4 are computer players by default.
+        fun chip(label: String) = compose.onAllNodesWithText(label)[0]
+        fun SemanticsNodeInteraction.assertSays(label: String, action: String) = assert(hasText(label))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assert(SemanticsMatcher("tap: $action") { it.config.getOrNull(SemanticsActions.OnClick)?.label == action })
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
+        chip("CPU").assertSays("CPU", "Change to Online").performClick()
+        compose.waitForIdle()
+        assertEquals(PlayerType.ONLINE, viewModel.setupForm.setup.value.playerSlots[1].type)
+        // An Online seat's row says who takes it, in place of a name.
+        compose.onNodeWithText("Will join online").assertExists()
+        chip("Online").assertSays("Online", "Change to Local").performClick()
+        compose.waitForIdle()
+        assertEquals(PlayerType.HUMAN, viewModel.setupForm.setup.value.playerSlots[1].type)
+        chip("Local").assertSays("Local", "Change to CPU").performClick()
+        compose.waitForIdle()
+        assertEquals(PlayerType.AI, viewModel.setupForm.setup.value.playerSlots[1].type)
+    }
+
+    @Test
+    fun `without online play the type chip steps Local - CPU - Local`() = uiTest(SCREEN) {
+        show()
+        compose.onAllNodesWithText("CPU")[0]
+            .assert(SemanticsMatcher("tap: Change to Local") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Change to Local" })
+            .performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Local")[0]
+            .assert(SemanticsMatcher("tap: Change to CPU") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Change to CPU" })
     }
 
     @Test

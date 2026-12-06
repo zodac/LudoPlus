@@ -716,12 +716,14 @@
     <string name="setup_names_unique">Names must be unique</string>
     <!-- TalkBack's name for a player's name field. %1$d is the seat. -->
     <string name="setup_player_name_cd">Player %1$d name</string>
-    <!-- The chip that switches a seat between a person ("Player") and the computer ("CPU", common_cpu_cd). -->
-    <string name="setup_type_user">Player</string>
-    <!-- The seat type for a person at another phone, in an online game (on the type chip, after Player and CPU). -->
+    <!-- The chip that switches a seat between a person at this phone ("Local") and the computer ("CPU", common_cpu_cd). -->
+    <string name="setup_type_user">Local</string>
+    <!-- The seat type for a person at another phone, in an online game (on the type chip, after Local and CPU). -->
     <string name="setup_type_online">Online</string>
+    <!-- TalkBack's name for the type chip's action: what a tap makes the seat. %1$s is that type ("CPU", "Online", "Local"). -->
+    <string name="setup_type_next_action">Change to %1$s</string>
     <!-- In an Online seat's row, in place of a name: another phone takes the seat in the lobby, by the game's code. -->
-    <string name="setup_online_seat">For an online player</string>
+    <string name="setup_online_seat">Will join online</string>
     <!-- New Game's way to join a game another phone hosts, by typing its code (ui/netplay/NetplayScreens.kt): the left half
          of the split Join | Start Game button, and TalkBack's name for that half. -->
     <string name="setup_join">Join</string>

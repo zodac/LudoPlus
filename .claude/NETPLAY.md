@@ -153,7 +153,7 @@ from the maintainer; slice 2 needs the Firebase project.
         it (`backup_rules.xml`, `data_extraction_rules.xml`, and `PlayFlavourTest`, which pins their lists) is
         slice 6's.
 5. **Done** (2026-12-03, renders approved): **hosting and joining on screen** (`ui/netplay/NetplayScreens.kt`).
-    - New Game's type chip cycles Player, CPU, Online (from slice 1).
+    - New Game's type chip cycles Local, CPU, Online (from slice 1).
     - The lobby, titled "Online", shows the code large under "Share the following code with other players so they can
         join the game." (no label of its own since 2026-12-04), with Share Code (`PlatformServices.shareText`, Android's
         share sheet: "Join my game of LudoPlus! Open New Game, choose Join with a code, and enter K7QM3X."). TalkBack:

@@ -41,9 +41,15 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -101,6 +107,7 @@ import net.zodac.ludoplus.resources.setup_teams_two_teams_description
 import net.zodac.ludoplus.resources.setup_teams_unavailable
 import net.zodac.ludoplus.resources.setup_title
 import net.zodac.ludoplus.resources.setup_tutorial_link
+import net.zodac.ludoplus.resources.setup_type_next_action
 import net.zodac.ludoplus.resources.setup_type_online
 import net.zodac.ludoplus.resources.setup_type_user
 import net.zodac.ludoplus.ui.common.ChoicePicker
@@ -458,8 +465,8 @@ private fun disabledContentColour() = MaterialTheme.colorScheme.onSurface.copy(a
 private const val DISABLED_CONTENT_ALPHA = 0.38f
 
 /**
- * A player on one line: their name (editable for a User, automatic for a CPU) and the control
- * that switches between the two. No separate "Player N" label - the name field's own value (or,
+ * A player on one line: their name (editable for a Local player, automatic for a CPU) and the control
+ * that switches between the types. No separate "Player N" label - the name field's own value (or,
  * for a CPU, the difficulty picker itself) already identifies the row.
  *
  * [isTypeLocked] is true only for player 1, who is always Human (this device's own player) - their
@@ -479,8 +486,8 @@ private fun PlayerRow(
     onNameChange: (String) -> Unit,
     onDifficultyChange: (Difficulty) -> Unit,
 ) {
-    // The name (or difficulty) and the User/CPU switch share a row at the normal font size. At a larger one
-    // the difficulty's three labels no longer fit beside the switch, so it drops beneath - the controls
+    // The name (or difficulty) and the type chip share a row at the normal font size. At a larger one
+    // the difficulty's three labels no longer fit beside the chip, so it drops beneath - the controls
     // keep the width their labels need instead of being squeezed or cut off.
     val fontScale = LocalDensity.current.textScale
     val nameFieldDescription = stringResource(Res.string.setup_player_name_cd, slot.slot)
@@ -520,9 +527,9 @@ private fun PlayerRow(
             }
         }
     }
-    // Grows with the font so "Player" and "CPU" fit; player 1's empty space grows with it, so every row still lines up.
-    // ...and with the words: "Jugador" is wider than "Player", and a label that doesn't fit its chip would break mid-word, so
-    // the chip is as wide as the longer of its two labels needs when that's more than the usual width.
+    // Grows with the font so "Local" and "CPU" fit; player 1's empty space grows with it, so every row still lines up.
+    // ...and with the words: a translation can be wider than "Local", and a label that doesn't fit its chip would break mid-word, so
+    // the chip is as wide as its longest label needs when that's more than the usual width.
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val labelStyle = MaterialTheme.typography.labelLarge.copy(fontFamily = SoraFontFamily, fontWeight = FontWeight.Bold)
@@ -537,33 +544,41 @@ private fun PlayerRow(
         if (isTypeLocked) {
             Spacer(modifier = Modifier.width(typeControlWidth))
         } else {
+            // Local, then CPU, then (where other phones can join) an Online player, then Local again.
+            val next = when (slot.type) {
+                PlayerType.HUMAN -> PlayerType.AI
+                PlayerType.AI -> if (online) PlayerType.ONLINE else PlayerType.HUMAN
+                PlayerType.ONLINE -> PlayerType.HUMAN
+            }
+            fun labelOf(type: PlayerType) = when (type) {
+                PlayerType.HUMAN -> userLabel
+                PlayerType.AI -> cpuLabel
+                PlayerType.ONLINE -> onlineLabel
+            }
+            val label = labelOf(slot.type)
+            val nextAction = stringResource(Res.string.setup_type_next_action, labelOf(next))
+            // Every type in the one colour, the chip's selected one: it's a button that steps through them, not a
+            // switch, so TalkBack hears it as one - its type, and what a tap makes it - in place of a checkbox's state.
             FilterChip(
-                selected = slot.type != PlayerType.HUMAN,
-                // Player, then CPU, then (where other phones can join) an Online player, then Player again.
-                onClick = {
-                    onTypeChange(
-                        when (slot.type) {
-                            PlayerType.HUMAN -> PlayerType.AI
-                            PlayerType.AI -> if (online) PlayerType.ONLINE else PlayerType.HUMAN
-                            PlayerType.ONLINE -> PlayerType.HUMAN
-                        },
-                    )
-                },
+                selected = true,
+                onClick = { onTypeChange(next) },
                 label = {
                     // FilterChip's own Row left-aligns its label rather than centering it, so at a
                     // fixed chip width the leftover space all landed on one side - most visible as
-                    // "CPU" and "Player" sitting at different horizontal positions. A label that fills
+                    // "CPU" and "Local" sitting at different horizontal positions. A label that fills
                     // the whole slot and centers its own text isn't subject to that.
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        val label = when (slot.type) {
-                            PlayerType.HUMAN -> userLabel
-                            PlayerType.AI -> cpuLabel
-                            PlayerType.ONLINE -> onlineLabel
-                        }
                         Text(label, fontFamily = SoraFontFamily, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 },
-                modifier = Modifier.width(typeControlWidth),
+                modifier = Modifier.width(typeControlWidth).clearAndSetSemantics {
+                    text = AnnotatedString(label)
+                    role = Role.Button
+                    onClick(label = nextAction) {
+                        onTypeChange(next)
+                        true
+                    }
+                },
             )
         }
     }
