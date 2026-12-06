@@ -109,9 +109,10 @@ class PaintedSurfaceTest : UiTest() {
         compose.waitForIdle()
         shown = false
         compose.waitForIdle()
-        background.run()
-
         val before = surfacesPaintedForTest()
+        background.run()
+        assertEquals(before + 1, surfacesPaintedForTest())
+
         shown = true
         compose.waitForIdle()
         assertEquals(Color.Red, middle())

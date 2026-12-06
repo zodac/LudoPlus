@@ -37,6 +37,7 @@ import net.zodac.ludoplus.ui.style.BoardStyles
 import net.zodac.ludoplus.ui.style.DiceStyles
 import net.zodac.ludoplus.ui.style.PawnStyles
 import net.zodac.ludoplus.ui.style.TableBackgrounds
+import net.zodac.ludoplus.ui.style.surfacesInHandForTest
 import net.zodac.ludoplus.ui.style.surfacesPaintedForTest
 import net.zodac.ludoplus.ui.theme.LudoPlusTheme
 import org.robolectric.annotation.Config
@@ -86,14 +87,15 @@ class GameWarmUpTest : UiTest() {
         // Every warm-up on the menu has run by 3s; the board's painting finishes off the main thread.
         compose.frames(240)
         assertFalse(compose.warmUpShown(), "still warming up")
-        // Under load, its painting can still be finishing off the main thread: wait until no more is painted for a while.
+        // Under load, its painting can still be finishing off the main thread: wait until none is in hand and no more is
+        // painted for a while.
         var painted = surfacesPaintedForTest()
         var still = 0
         while (still < SETTLED_FRAMES) {
             compose.frames(1)
             Thread.sleep(SETTLE_SLEEP_MILLIS)
             val now = surfacesPaintedForTest()
-            still = if (now == painted) still + 1 else 0
+            still = if (now == painted && surfacesInHandForTest() == 0) still + 1 else 0
             painted = now
         }
         compose.onAllNodes(hasText("Continue"))[0].performClick()

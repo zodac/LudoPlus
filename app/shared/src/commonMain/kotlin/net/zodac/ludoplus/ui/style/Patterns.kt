@@ -262,8 +262,21 @@ private const val BYTES_PER_PIXEL = 4
 // How many surfaces have been painted, not stamped from surfaceImages, since the process started.
 private var surfacesPainted = 0
 
-/** For tests only: how many surfaces [drawCachedSurface] has painted so far, rather than stamped from its cache. */
-fun surfacesPaintedForTest(): Int = surfacesPainted
+/**
+ * For tests only: how many surfaces [drawCachedSurface] and [paintedSurface] have painted so far, rather than stamped from
+ * the cache. One painted off the main thread counts once it's finished, whether or not anything has looked it up since.
+ * Main thread only.
+ */
+fun surfacesPaintedForTest(): Int {
+    keepSurfacesPainted()
+    return surfacesPainted
+}
+
+/** For tests only: how many surfaces [paintedSurface] is still painting off the main thread. Main thread only. */
+internal fun surfacesInHandForTest(): Int {
+    keepSurfacesPainted()
+    return surfacesInHand.size
+}
 
 // Every face of a die in several patterned styles, with room for another size (the Styles previews) - about 90KB apiece
 // at a phone's usual die size - and the Styles pages' board and pawn tiles, about 250KB apiece.
