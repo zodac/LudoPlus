@@ -46,7 +46,7 @@ private val GameState.awaitsFree: Boolean get() = (phase as? TurnPhase.AwaitingM
 class PityReleaseEngineTest {
 
     @Test
-    fun `on in every mode by default - after 5 turns - and off with No Free Pawn`() {
+    fun `on in every mode by default - after 5 turns - and off with No Free Release`() {
         assertEquals(5, GameRules.PITY_RELEASE_ROLLS)
         for (mode in GameMode.entries) assertEquals(5, mode.rules.pityRelease)
         assertNull(GameRules().withHouseRules(setOf(HouseRule.NO_PITY_RELEASE)).pityRelease)
@@ -171,7 +171,7 @@ class PityReleaseEngineTest {
     }
 
     @Test
-    fun `No Free Pawn - nothing comes out free`() {
+    fun `No Free Release - nothing comes out free`() {
         var state = game(setOf(HouseRule.NO_PITY_RELEASE)).redOut()
         repeat(8) {
             state = state.round()

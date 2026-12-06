@@ -183,13 +183,8 @@ data class GameRules(
      * Otherwise their turns pass them by.
      */
     val rollForPartners: Boolean = true,
-    /** Whether any roll brings a pawn out of the yard while none of the player's pawns is on the board (track or column). */
+    /** Whether any roll brings a pawn out of the yard, at any time. */
     val freeStart: Boolean = false,
-    /**
-     * How many rolls a player gets for a move while none of their pawns is on the board (each in the yard or home): a roll
-     * with no legal move, with tries left, rolls again in the same turn. 1 for a single roll.
-     */
-    val yardTries: Int = 1,
     /**
      * Once the game's first pawn has come out of a yard, how many turns each other player starts before, if they have never
      * had a pawn out of theirs, one comes out free onto its start square as their next turn starts, before they roll
@@ -281,7 +276,6 @@ data class GameRules(
         require(dice in 1..2) { "A roll is one die or two" }
         require((yardExitRolls + rollAgainRolls).all { it in 1..dieFaces }) { "Every special roll must be on the die" }
         require(rollAgainLimit == null || rollAgainLimit > 0) { "A run of rolls again ends after one roll or more" }
-        require(yardTries > 0) { "A player has a roll or more to leave the yard" }
         require(pityRelease == null || pityRelease > 0) { "A pawn comes out free after a turn or more" }
         require(lastStanding == board.endless && (!lastStanding || startsOut)) { "Only an endless board has a last player standing, and no yard to leave" }
         require(!claims || !lastStanding) { "A game is won by squares or by lasting, not both" }

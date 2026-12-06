@@ -37,11 +37,11 @@ class HouseRuleEngineTest {
     fun `house rules are recorded on the rules they make - and none leaves a mode's rules as they were`() {
         assertEquals(GameRules(), GameRules().withHouseRules(emptySet()))
         assertFalse(GameRules().hasHouseRules)
-        val rules = GameRules().withHouseRules(setOf(HouseRule.BLOCKADES, HouseRule.EXIT_ON_ONE))
-        assertEquals(setOf(HouseRule.BLOCKADES, HouseRule.EXIT_ON_ONE), rules.houseRules)
+        val rules = GameRules().withHouseRules(setOf(HouseRule.BLOCKADES, HouseRule.FREE_START))
+        assertEquals(setOf(HouseRule.BLOCKADES, HouseRule.FREE_START), rules.houseRules)
         assertTrue(rules.hasHouseRules)
         assertTrue(rules.blockades)
-        assertEquals(setOf(1, 6), rules.yardExitRolls)
+        assertTrue(rules.freeStart)
     }
 
     @Test
@@ -71,47 +71,17 @@ class HouseRuleEngineTest {
     }
 
     @Test
-    fun `Out on a 1 - a 1 brings a pawn out of the yard - with no roll again`() {
-        assertEquals(GREEN, game().roll(1).current)
-        val one = game(rule = HouseRule.EXIT_ON_ONE).roll(1)
-        assertEquals((0..3).map { Move(pawn = it, from = Y, to = 0) }, one.moves)
-        assertEquals(GREEN, one.move(0).current)
-    }
-
-    @Test
-    fun `Free Start - any roll brings a pawn out while none is on the board - pawns home don't count`() {
+    fun `Free Start - any roll brings a pawn out - at any time`() {
         val three = game(rule = HouseRule.FREE_START).roll(3)
         assertEquals((0..3).map { Move(pawn = it, from = Y, to = 0) }, three.moves)
         assertEquals(listOf(Move(pawn = 1, from = Y, to = 0)), game(listOf(HOME, Y, HOME, HOME), rule = HouseRule.FREE_START).roll(2).moves)
-        // With a pawn on the track, or in its home column, only a 6 brings one out.
-        assertEquals(listOf(Move(pawn = 0, from = 10, to = 13)), game(listOf(10, Y, Y, Y), rule = HouseRule.FREE_START).roll(3).moves)
-        assertEquals(listOf(Move(pawn = 0, from = 52, to = 54)), game(listOf(52, Y, Y, Y), rule = HouseRule.FREE_START).roll(2).moves)
-    }
-
-    @Test
-    fun `Three Tries - with no pawn on the board a roll without a move rolls again - three in all - in one turn`() {
-        val first = game(rule = HouseRule.THREE_TRIES).roll(2)
-        assertEquals(GameEvent.NoMove(RED, 2, triesLeft = 2), first.lastEvent)
-        assertEquals(RED, first.current)
-        assertTrue(first.rollingAgain)
-        val second = first.roll(3)
-        assertEquals(GameEvent.NoMove(RED, 3, triesLeft = 1), second.lastEvent)
-        assertEquals(RED, second.current)
-        val third = second.roll(4)
-        assertEquals(GameEvent.NoMove(RED, 4), third.lastEvent)
-        assertEquals(GREEN, third.current)
-        assertEquals(0, third.yardTriesUsed)
-        // One turn, however many tries.
-        assertEquals(1, third.players[RED].turns)
-
-        // A 6 on a try brings a pawn out, and rolls again as ever, its tries spent.
-        val out = first.roll(6).move(0)
-        assertEquals(RED, out.current)
-        assertEquals(0, out.yardTriesUsed)
-        // Pawns home don't count as on the board.
-        assertEquals(RED, game(listOf(HOME, Y, Y, Y), rule = HouseRule.THREE_TRIES).roll(1).current)
-        // With a pawn on the board, a roll without a move passes the turn.
-        assertEquals(GREEN, game(listOf(54, Y, Y, Y), rule = HouseRule.THREE_TRIES).roll(5).current)
+        // With a pawn on the track, or in its home column, one comes out too.
+        val onTrack = (1..3).map { Move(pawn = it, from = Y, to = 0) } + Move(pawn = 0, from = 10, to = 13)
+        assertEquals(onTrack.toSet(), game(listOf(10, Y, Y, Y), rule = HouseRule.FREE_START).roll(3).moves.toSet())
+        val inColumn = (1..3).map { Move(pawn = it, from = Y, to = 0) } + Move(pawn = 0, from = 52, to = 54)
+        assertEquals(inColumn.toSet(), game(listOf(52, Y, Y, Y), rule = HouseRule.FREE_START).roll(2).moves.toSet())
+        // Without it, only a 6.
+        assertEquals(listOf(Move(pawn = 0, from = 10, to = 13)), game(listOf(10, Y, Y, Y)).roll(3).moves)
     }
 
     @Test
@@ -166,7 +136,7 @@ class HouseRuleEngineTest {
 
     @Test
     fun `a house rule about the yard or home changes nothing in Survival - every other applies everywhere`() {
-        val idle = setOf(HouseRule.NO_HOME_ROLL, HouseRule.EXIT_ON_ONE, HouseRule.FREE_START, HouseRule.THREE_TRIES, HouseRule.NO_PITY_RELEASE)
+        val idle = setOf(HouseRule.NO_HOME_ROLL, HouseRule.FREE_START, HouseRule.NO_PITY_RELEASE)
         for (mode in GameMode.entries) {
             assertEquals(if (mode == GameMode.SURVIVAL) idle else emptySet(), HouseRule.entries.filterNot { it.appliesTo(mode.rules) }.toSet())
         }

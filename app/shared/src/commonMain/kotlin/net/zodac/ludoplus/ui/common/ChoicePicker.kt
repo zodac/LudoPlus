@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -75,6 +76,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -206,11 +209,18 @@ private fun PickerDialog(
 
 /** A row's name and its one-line description (in [parseInlineMarkup]'s markup), as every picker row writes them. */
 @Composable
-private fun PickerRowText(label: String, description: String, modifier: Modifier = Modifier) {
+private fun PickerRowText(label: String, description: String, modifier: Modifier = Modifier, spokenLabel: String = label) {
     val styledDescription = remember(description) { parseInlineMarkup(description) }
     Column(modifier = modifier) {
         // The name in the brand face, like a heading; the description stays in the system font, quieter beneath it.
-        Text(text = label, style = MaterialTheme.typography.bodyLarge, fontFamily = SoraFontFamily, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            fontFamily = SoraFontFamily,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = if (spokenLabel == label) Modifier else Modifier.clearAndSetSemantics { text = AnnotatedString(spokenLabel) },
+        )
         Text(text = styledDescription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -303,6 +313,8 @@ class ModifierSetting(
     val onValueSelect: (Int) -> Unit = {},
     /** What a screen reader says for each of [valueLabels], where the label alone isn't enough. */
     val spokenValueLabels: List<String> = valueLabels,
+    /** What a screen reader says for [title], where it has a symbol to be said in words. */
+    val spokenTitle: String = title,
     val lockedNote: String? = null,
     /** Values counted up and down in steps instead of picked from [valueLabels], for more choices than a row of segments holds - one row each, in order. */
     val steppers: List<ModifierStepper> = emptyList(),
@@ -425,7 +437,7 @@ private fun ModifierRow(setting: ModifierSetting, onInvalidChange: (Boolean) -> 
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             SwitchRow(setting.enabled, setting.onEnabledChange, modifier = Modifier.fillMaxWidth(), enabled = unlocked) {
-                PickerRowText(setting.title, setting.lockedNote ?: setting.description, Modifier.weight(1f))
+                PickerRowText(setting.title, setting.lockedNote ?: setting.description, Modifier.weight(1f), spokenLabel = setting.spokenTitle)
             }
             // Shown only while the modifier is on, opening beneath its switch rather than popping in. The switch
             // above never moves; only the cards below it slide down.

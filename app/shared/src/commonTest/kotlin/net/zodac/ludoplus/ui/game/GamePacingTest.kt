@@ -17,10 +17,9 @@ class GamePacingTest {
     fun `a CPU waits its think plus whatever the screen is still showing`() {
         assertEquals(500, pacing.waitAfter(null, HOME))
         assertEquals(500L + DIE_TUMBLE_MILLIS, pacing.waitAfter(GameEvent.Rolled(1, 4), HOME))
-        // A roll that passes the turn on is shown a moment once the die has settled; one with another try isn't.
+        // A roll that passes the turn on is shown a moment once the die has settled.
         assertEquals(500L + DIE_TUMBLE_MILLIS + TURN_PASSED_MILLIS, pacing.waitAfter(GameEvent.NoMove(1, 4), HOME))
         assertEquals(500L + DIE_TUMBLE_MILLIS + TURN_PASSED_MILLIS, pacing.waitAfter(GameEvent.RollAgainLimit(1, 6), HOME))
-        assertEquals(500L + DIE_TUMBLE_MILLIS, pacing.waitAfter(GameEvent.NoMove(1, 4, triesLeft = 1), HOME))
         // Three hops, then a capture's flight back to its yard.
         assertEquals(500L + 3 * PAWN_STEP_MILLIS, pacing.waitAfter(GameEvent.Moved(1, 3, Move(0, 10, 13), finished = false), HOME))
         assertEquals(

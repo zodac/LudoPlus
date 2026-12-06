@@ -38,7 +38,9 @@ subject. Commits go under `[Netplay]`.
     - Host to guest: `Welcome` (the seat it took, and the token that takes it back) or `Refused` (full, started,
         another version), `Lobby` (the seats and who has taken them), `Game` (the whole game, numbered), `Ended`.
     - A version mismatch is refused at `Hello`, with "update the app". Version 3 (2026-11-25): a Swap's landing and its pick
-        are two moves, Call Ups are banked, and Colour Rush's stars are claimed.
+        are two moves, Call Ups are banked, and Colour Rush's stars are claimed. Version 4 (2026-12-07): Out on a 1 and
+        Three Tries removed, and Free Start brings a pawn out at any time, so an older host's game isn't read under
+        other rules.
 - **Sessions** (`HostSession`, `GuestSession`): the lobby and the game's messages as pure state machines over a link
     (send, receive, connected): tested without a network.
 - **The transport seam** (`netplay/Netplay.kt`, from slice 1): `host(name)` opens a room and gives a `Hosting`, whose
@@ -207,7 +209,7 @@ from the maintainer; slice 2 needs the Firebase project.
         "Reconnecting to the host..." as for any lost link, each try refused as `HOST_AWAY` until the host is back; a
         new join sees "That game's host has lost its connection. Try again in a moment." Once back, each guest has
         `HOST_RETURN_GRACE_MILLIS` (10 s) to rejoin by token, with no CPU meanwhile; one that isn't back is gone, the
-        CPU playing it. No new message: protocol version 3 still.
+        CPU playing it. No new message: protocol version 3 then.
     - A guest whose room has gone (`NO_ROOM` while reconnecting: the host left, or the game ended) stops at its next
         try, not after `RECONNECT_MILLIS`.
     - **Rooms tidied away**: the host removes its room when the game ends or it leaves, and as it hosts again. The room

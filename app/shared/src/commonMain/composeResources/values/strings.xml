@@ -349,19 +349,9 @@
     <!-- The move log under the die and that line, one line for each thing that happened. %1$s is the player who acted, %2$d their roll. -->
     <string name="game_event_first">%1$s goes first.</string>
     <string name="game_event_no_move">%1$s rolled %2$d and had no move.</string>
-    <!-- With the Three Tries house rule, a roll that didn't bring a pawn out: %3$d is how many rolls are left this turn. -->
-    <plurals name="game_event_no_move_tries">
-        <item quantity="one">%1$s rolled %2$d and had no move: %3$d more try.</item>
-        <item quantity="other">%1$s rolled %2$d and had no move: %3$d more tries.</item>
-    </plurals>
     <string name="game_event_three_sixes">%1$s rolled a third 6 in a row, so the turn passed.</string>
     <!-- Two dice: %2$d and %3$d are the dice. -->
     <string name="game_event_no_move_dice">%1$s rolled %2$d and %3$d and had no move.</string>
-    <!-- Two dice, with the Three Tries house rule: %4$d is how many rolls are left this turn. -->
-    <plurals name="game_event_no_move_dice_tries">
-        <item quantity="one">%1$s rolled %2$d and %3$d and had no move: %4$d more try.</item>
-        <item quantity="other">%1$s rolled %2$d and %3$d and had no move: %4$d more tries.</item>
-    </plurals>
     <string name="game_event_three_doubles">%1$s rolled a third double in a row, so the turn passed.</string>
     <!-- A pawn in the move log, by its number (the one it shows while its yard is held, from 1): the player's own that the line starts with, then anyone else's (%1$s their name). In the lines below, "a pawn" is one of these, and "pawns" one or a list of them, each player named once ("Sam's Pawn 1, Pawn 3, and Jo's Pawn 2"). -->
     <string name="game_event_pawn">Pawn %1$d</string>
@@ -678,33 +668,31 @@
     <string name="setup_custom_name_taken">There's a mode by that name already.</string>
     <string name="setup_custom_need_rule">Switch on a house rule: without one, it's just %1$s.</string>
     <!-- Each house rule: its name, and one line saying what it changes, in the picker and on the Rules page. -->
-    <string name="house_rule_pawns">Pawns</string>
-    <string name="house_rule_pawns_description">Each player has this many pawns.</string>
+    <string name="house_rule_pawns"># of Pawns</string>
+    <!-- What a screen reader says for house_rule_pawns, in words where its name has a symbol. -->
+    <string name="house_rule_pawns_spoken_title">Number of Pawns</string>
+    <string name="house_rule_pawns_description">How many pawns per player?</string>
     <!-- What a screen reader says for one of the Pawns house rule's numbers. -->
     <plurals name="house_rule_pawns_spoken">
         <item quantity="one">%1$d pawn each</item>
         <item quantity="other">%1$d pawns each</item>
     </plurals>
     <string name="house_rule_no_capture_roll">No Capture Roll</string>
-    <string name="house_rule_no_capture_roll_description">Capturing a pawn doesn't earn another roll.</string>
+    <string name="house_rule_no_capture_roll_description">No bonus roll on capture</string>
     <string name="house_rule_no_home_roll">No Home Roll</string>
-    <string name="house_rule_no_home_roll_description">Bringing a pawn home doesn't earn another roll.</string>
+    <string name="house_rule_no_home_roll_description">No bonus roll on reaching home</string>
     <string name="house_rule_endless_sixes">Endless 6s</string>
-    <string name="house_rule_endless_sixes_description">Three 6s in a row don't end your turn: keep rolling while the 6s come.</string>
-    <string name="house_rule_exit_on_one">Out on a 1</string>
-    <string name="house_rule_exit_on_one_description">A 1 brings a pawn out of the yard, as well as a 6.</string>
+    <string name="house_rule_endless_sixes_description">Three 6s doesn't end your turn</string>
     <string name="house_rule_free_start">Free Start</string>
-    <string name="house_rule_free_start_description">While none of your pawns is on the board, any roll brings one out of the yard.</string>
-    <string name="house_rule_three_tries">Three Tries</string>
-    <string name="house_rule_three_tries_description">While none of your pawns is on the board, roll up to three times to bring one out.</string>
-    <string name="house_rule_no_pity_release">No Free Pawn</string>
-    <string name="house_rule_no_pity_release_description">A player with no pawn out 5 turns after the first one came out doesn't get one out free.</string>
+    <string name="house_rule_free_start_description">Pawns can come out on any roll</string>
+    <string name="house_rule_no_pity_release">No Free Release</string>
+    <string name="house_rule_no_pity_release_description">No early release, player must roll a 6</string>
     <string name="house_rule_blockades">Blockades</string>
-    <string name="house_rule_blockades_description">Two of your pawns on one tile make a blockade: no other player's pawn can pass it or land on it.</string>
+    <string name="house_rule_blockades_description">Two of your pawns on one tile blocks others</string>
     <string name="house_rule_must_capture">Must Capture</string>
-    <string name="house_rule_must_capture_description">If a move can capture, you have to make a capture.</string>
+    <string name="house_rule_must_capture_description">You must capture a pawn if possible</string>
     <string name="house_rule_guarded_starts">Guarded Starts</string>
-    <string name="house_rule_guarded_starts_description">A start tile is safe only for its own colour. Other pawns there can be captured.</string>
+    <string name="house_rule_guarded_starts_description">Start tiles only safe for that colour</string>
     <!-- The setup form's card choosing how many play, 2 to 8. -->
     <string name="setup_players">Players</string>
     <!-- What a screen reader says for each of the Players card's numbers. -->
@@ -1328,7 +1316,7 @@
     <string name="rules_house_rules_tab">About</string>
     <string name="rules_house_rules_1">House rules are common changes to the classic rules. Switch them on in *House Rules* on New Game, in any mix.</string>
     <string name="rules_house_rules_2">A game with any house rule on doesn't count towards the Leaderboard or Statistics, and only earns the house rules' own achievements.</string>
-    <string name="rules_house_rules_pawns">Pawns gives each player from one to six pawns, instead of the mode's own number.</string>
+    <string name="rules_house_rules_pawns"># of Pawns gives each player from one to six pawns, instead of the mode's own number.</string>
     <string name="rules_house_rolling_title">Rolling Again</string>
     <string name="rules_house_rolling_tab">Rolling</string>
     <string name="rules_house_yard_title">Leaving the Yard</string>

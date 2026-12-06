@@ -81,7 +81,7 @@ const val TURN_PASSED_MILLIS = 300
 fun rollMillis(event: GameEvent): Int = when (event) {
     is GameEvent.Moved -> 0
     is GameEvent.Rolled -> DIE_TUMBLE_MILLIS
-    is GameEvent.NoMove -> DIE_TUMBLE_MILLIS + if (event.triesLeft > 0) 0 else TURN_PASSED_MILLIS
+    is GameEvent.NoMove -> DIE_TUMBLE_MILLIS + TURN_PASSED_MILLIS
     is GameEvent.RollAgainLimit -> DIE_TUMBLE_MILLIS + TURN_PASSED_MILLIS
 }
 

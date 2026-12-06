@@ -49,6 +49,7 @@ import net.zodac.ludoplus.netplay.InMemoryRelay
 import net.zodac.ludoplus.netplay.LocalNetplay
 import net.zodac.ludoplus.platform.LocalPlatformServices
 import net.zodac.ludoplus.ui.common.SilentPlatformServices
+import net.zodac.ludoplus.ui.common.stringResource
 import net.zodac.ludoplus.ui.game.GameViewModel
 import net.zodac.ludoplus.ui.theme.LudoPlusTheme
 
@@ -293,7 +294,7 @@ class SetupTextTest : UiTest() {
         compose.onNodeWithText("Common changes to the classic rules").assertExists().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Blockades").assertExists()
-        compose.onNodeWithText("Two of your pawns on one tile make a blockade: no other player's pawn can pass it or land on it.").assertExists()
+        compose.onNodeWithText("Two of your pawns on one tile blocks others").assertExists()
         compose.onNode(hasText("Must Capture") and isToggleable()).assertIsOff().performClick()
         compose.waitForIdle()
         assertEquals(setOf(HouseRule.MUST_CAPTURE), viewModel.setupForm.setup.value.houseRules)
@@ -304,13 +305,39 @@ class SetupTextTest : UiTest() {
     }
 
     @Test
+    fun `the house rules in their names' alphabetical order - each saying what it changes`() = uiTest(SCREEN) {
+        var shown = emptyList<Pair<String, String>>()
+        showcase.show {
+            LudoPlusTheme {
+                val rules = houseRulesByTitle()
+                shown = rules.map { stringResource(it.title) to stringResource(it.description) }
+            }
+        }
+        assertEquals(
+            listOf(
+                "Blockades" to "Two of your pawns on one tile blocks others",
+                "Endless 6s" to "Three 6s doesn't end your turn",
+                "Free Start" to "Pawns can come out on any roll",
+                "Guarded Starts" to "Start tiles only safe for that colour",
+                "Must Capture" to "You must capture a pawn if possible",
+                "No Capture Roll" to "No bonus roll on capture",
+                "No Free Release" to "No early release, player must roll a 6",
+                "No Home Roll" to "No bonus roll on reaching home",
+            ),
+            shown,
+        )
+    }
+
+    @Test
     fun `the Pawns house rule - off by default - then one to six each but the mode's own number - kept for another mode`() = uiTest(SCREEN) {
         val viewModel = gameViewModel(records = GameRecordRepository(InMemoryGameResultDao(finishedGame = true)))
         show(viewModel)
         compose.onNode(hasContentDescription("House Rules") and hasClickAction()).performScrollTo()
         compose.onNode(hasContentDescription("House Rules") and hasClickAction()).performClick()
         compose.waitForIdle()
-        compose.onNode(hasText("Pawns") and hasText("Each player has this many pawns.") and isToggleable()).assertIsOff().performClick()
+        // Its name said in words, not its symbol.
+        compose.onAllNodesWithText("# of Pawns", substring = true).assertCountEquals(0)
+        compose.onNode(hasText("Number of Pawns") and hasText("How many pawns per player?") and isToggleable()).assertIsOff().performClick()
         compose.waitForIdle()
         assertEquals(1, viewModel.setupForm.setup.value.playedPawns)
         // Classic's four aren't a choice.

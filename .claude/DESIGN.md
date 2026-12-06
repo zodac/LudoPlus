@@ -89,7 +89,7 @@ game's `GameRules`.
     The prompt says "Sam still has no pawn out after 5 turns, so one comes out free.", and the log "Sam brought Pawn 1
     out free, with none out after 5 turns." Saved as `"free": true` with no roll, and `pityFrom`; a game saved before it
     counts from the next pawn out. Whether a player has had a pawn out is worked out (`PlayerState.haveLeftYard`), not
-    stored. In Survival there's no yard, so No Free Pawn is locked there.
+    stored. In Survival there's no yard, so No Free Release is locked there.
 - **The computer** rolls and moves with a pause before each (`GamePacing`), waiting out the die and the pawns. The pauses
     stop while the game is in the background or under a dialog.
 - **The end.** The last player home (or left) ends the game, or the first with "Stop at first winner" on. Every placing,
@@ -136,8 +136,8 @@ either rolls both, then a tap on a die picks the one the board's pawns move by (
 TalkBack's actions), and a moved die fades. TalkBack: "First die showing 3, selected", "Second die showing 5, moved",
 action "Use this die"; the prompt "Alex rolled 3 and 5. Pick a pawn to move 3." then "Alex has 5 left. Pick a pawn to
 move." (or "Alex has 5 left." when that move makes itself; `IMPLEMENTATION.md`, "Turns"). The CPU picks one move
-at a time, die by die. House rules apply die by die (Out on a 1, Free Start), and to the roll (Three Tries, Must
-Capture across both dice; Endless 6s makes doubles endless).
+at a time, die by die. House rules apply die by die (Free Start), and to the roll (Must Capture across both dice;
+Endless 6s makes doubles endless).
 
 **Portals** (`GameRules.portals`, `model/Portal.kt`, `game/Portals.kt`; the maintainer, 2026-11-24, in place of snakes
 and ladders). **A game has one pair** (the maintainer, 2026-12-01; it had every seat's short and long pairs,
@@ -173,7 +173,7 @@ ten turns after that, however many play (`suddenDeathTurns`; below). The players
 (`GameState.playersIn`; the maintainer, 2026-11-28), so a knock-out brings the stages sooner, and can bring one at once, in
 the middle of a turn: the round Overtime came in is kept (`overtimeRound`) for the line over the board to say so. So safety is asked of the state (`GameState.isSafe`,
 `isSafeFor`), never the board alone. A 6 needn't move a pawn off the start stack (the maintainer's choice): a stack left
-there as sudden death comes can be captured whole. No Home Roll, Out on a 1, Free Start, Three Tries, and No Free Pawn change nothing
+there as sudden death comes can be captured whole. No Home Roll, Free Start, and No Free Release change nothing
 here, so are locked, saying so (`HouseRule.appliesTo`), and not played. The board is drawn with no home, and as sudden death comes without its
 start colours, then its stars (`BoardParts`), under `SurvivalArt.kt`'s arena: crossed swords, then flames, then a skull,
 with a red cross on the squares no longer safe. A knocked-out player's yard and start square fade 75% of the way to an
@@ -286,24 +286,25 @@ the records.
 | No Capture Roll | `no_capture_roll` | `rollAgainOnCapture` | A capture earns no roll |
 | No Home Roll | `no_home_roll` | `rollAgainOnHome` | A pawn home earns no roll |
 | Endless 6s | `endless_sixes` | `rollAgainLimit` | A run of 6s never ends the turn |
-| Out on a 1 | `exit_on_one` | `yardExitRolls` | A 1 leaves the yard too |
-| Free Start | `free_start` | `freeStart` | Any roll leaves the yard while no pawn is on the board |
-| Three Tries | `three_tries` | `yardTries` | Three rolls a turn to leave the yard while no pawn is on the board |
+| Free Start | `free_start` | `freeStart` | Any roll leaves the yard, at any time (the maintainer, 2026-12-07; before, only while no pawn was on the board) |
 | Blockades | `blockades` | `blockades` | Two of one player's pawns on a track square can't be passed or landed on by another's |
 | Must Capture | `must_capture` | `mustCapture` | A roll with a capture allows only captures |
 | Guarded Starts | `guarded_starts` | `guardedStarts` | A start square is safe only for its own seat's pawns |
-| No Free Pawn | `no_pity_release` | `pityRelease` | No pawn comes out free for a player with none out 5 turns after the first came out |
-| Pawns | setting `pawns` | `pawnsPerPlayer` | One to six pawns each, instead of the mode's own number |
+| No Free Release | `no_pity_release` | `pityRelease` | No pawn comes out free for a player with none out 5 turns after the first came out |
+| # of Pawns | setting `pawns` | `pawnsPerPlayer` | One to six pawns each, instead of the mode's own number |
 
-- **Pawns** (the maintainer, 2026-11-24, as Quick went). A number, not a `HouseRule`: `GameRules.withPawns`, which marks the
-    rules `pawnsChanged`, so the game counts as having a house rule. Its card is the picker's first, and its choices ("3 pawns each" to TalkBack)
-    leave out the mode's own number; a
-    pick that is it isn't played there, and is kept for other modes. The board stays as it is: only the yards' spots follow
-    (`BoardLayout.yardSpotOf`; `UI_BOARD.md`, "The board"), and five
-    or six pawns home are smaller (`homePawnRadiusOf`). A custom mode has none.
-- **On the board.** "On the board" is the track or the home column: not the yard, not home. A Three Tries roll with no
-    move keeps the turn (`GameState.yardTriesUsed`, `GameEvent.NoMove.triesLeft`, "Alex rolled 2 and had no move: 2
-    more tries."), one turn however many tries.
+- **Removed** (the maintainer, 2026-12-07): Out on a 1 (`exit_on_one`) and Three Tries (`three_tries`), with the
+    engine's tries to leave the yard. Their ids are retired (`RETIRED_HOUSE_RULE_IDS`), never taken again: a saved game
+    with one on continues without it, and the choices and custom modes drop it. Netplay's protocol went to 4 with them.
+- **On New Game** (the maintainer, 2026-12-07) the picker lists # of Pawns first, then the rest by name, alphabetically
+    in the player's language (`houseRulesByTitle`, also the custom mode editor's order). TalkBack says "Number of
+    Pawns" for its name (`ModifierSetting.spokenTitle`).
+- **# of Pawns** (the maintainer, 2026-11-24, as Quick went; named # of Pawns 2026-12-07). A number, not a
+    `HouseRule`: `GameRules.withPawns`, which marks the rules `pawnsChanged`, so the game counts as having a house rule.
+    Its card is the picker's first, and its choices ("3 pawns each" to TalkBack) leave out the mode's own number; a pick
+    that is it isn't played there, and is kept for other modes. The board stays as it is: only the yards' spots follow
+    (`BoardLayout.yardSpotOf`; `UI_BOARD.md`, "The board"), and five or six pawns home are smaller
+    (`homePawnRadiusOf`). A custom mode has none.
 - **Blockades.** Every other player's pawns, partners' included, are stopped by one, out of the yard too when it
     stands on their start square; its own player's pass and join it. TalkBack says "Red blockade" on its square
     (`LudoEngine.blockades`).
@@ -314,9 +315,9 @@ the records.
     only the house rules' own achievements, moving no counter (`GameFeats.earnableIn`; the maintainer, 2026-11-24). Its rows are still written, so
     New Game's tutorial link knows a game was finished. The picker's note says so while any is on.
 - **Remembered** as the `house_rules` preference (a set of ids; one no longer known is dropped), and saved with the
-    game by id (`SavedGameJson` version 2; an unknown id fails the read).
+    game by id (`SavedGameJson` version 2; an unknown id fails the read, a retired one is read as off).
 - **The CPU** plays every house rule through the legal moves it's offered. Medium and Hard count a pawn in a blockade
-    as safe, and a guarded start as safe only for its own seat's; they don't plan for Three Tries or a blockade's path.
+    as safe, and a guarded start as safe only for its own seat's; they don't plan for a blockade's path.
 - **The Rules screen** has a House Rules group: an About page, then the rules by what they change (Rolling, The Yard,
     Captures), each as its name in italics before its description (`RulesHouseRule`).
 - **Locked until a first game is finished** (the maintainer, 2026-11-18): until a game is recorded

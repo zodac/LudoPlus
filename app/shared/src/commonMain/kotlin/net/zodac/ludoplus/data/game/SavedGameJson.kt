@@ -54,6 +54,7 @@ import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.model.Portal
 import net.zodac.ludoplus.model.PowerUp
+import net.zodac.ludoplus.model.RETIRED_HOUSE_RULE_IDS
 import net.zodac.ludoplus.model.StoredId
 import net.zodac.ludoplus.model.canHavePortal
 import net.zodac.ludoplus.model.portals
@@ -65,7 +66,7 @@ import net.zodac.ludoplus.game.StartedGame
  * The saved form of a game in progress ([StartedGame]), as JSON. Hand-written over the app's own [JsonObject] tree.
  *
  * The rules aren't written whole: a game follows its mode's ([GameMode.rules]), changed by what is written: the house
- * rules on, by id ([GameRules.houseRules], from [VERSION] 2), the pawns each where a house rule says, the teams, and [GameRules.stopAtFirstWinner] when on. A
+ * rules on, by id ([GameRules.houseRules], from [VERSION] 2; a retired one, [RETIRED_HOUSE_RULE_IDS], is read as off), the pawns each where a house rule says, the teams, and [GameRules.stopAtFirstWinner] when on. A
  * roll waiting for a move is written as the roll alone; its moves are worked out again.
  * Anything that doesn't make a playable game fails [decode] with an [IllegalArgumentException] (a [JsonParseException]
  * for JSON that can't be read). Its move log ([StartedGame.log]) isn't needed to play: one that can't be read is dropped, and so
@@ -126,7 +127,7 @@ object SavedGameJson {
             teams = teams,
             partnerCaptures = teams != null && obj.boolean("partnerCaptures"),
             rollForPartners = teams == null || obj.boolean("rollForPartners"),
-        ).withHouseRules(obj.stringListOrEmpty("houseRules").map { storedId<HouseRule>(it) }.toSet())
+        ).withHouseRules(obj.stringListOrEmpty("houseRules").filter { it !in RETIRED_HOUSE_RULE_IDS }.map { storedId<HouseRule>(it) }.toSet())
             .withPawns(obj.intOrNull("pawns")?.also { require(it in GameRules.PAWN_CHOICES) { "$it pawns each" } })
         val state = decodeState(obj.obj("state"), mode, rules, players.size)
         val playMillis = obj.long("playMillis")
@@ -308,7 +309,6 @@ object SavedGameJson {
         putIfTrue("swapping", waiting?.swapping == true)
         put("rollAgainRun", state.rollAgainRun)
         putIfTrue("rollingAgain", state.rollingAgain)
-        putIfPositive("yardTriesUsed", state.yardTriesUsed)
         put("finishingOrder", jsonInts(state.finishingOrder))
         // Sudden death's count of rounds, and the players with no pawn left; absent where the rules have neither.
         if (state.rules.suddenDeath) put("roundsPlayed", state.roundsPlayed)
@@ -521,10 +521,8 @@ object SavedGameJson {
             phase = TurnPhase.AwaitingRoll,
             rollAgainRun = obj.int("rollAgainRun"),
             rollingAgain = obj.flag("rollingAgain"),
-            yardTriesUsed = obj.intOrNull("yardTriesUsed") ?: 0,
         )
         require(waiting.rollAgainRun >= 0 && rules.rollAgainLimit?.let { waiting.rollAgainRun < it } != false) { "Rolled again too often" }
-        require(waiting.yardTriesUsed in 0..<rules.yardTries) { "Tried to leave the yard too often" }
         if (obj.flag("free")) {
             val free = LudoEngine.pityMoves(waiting)
             require(free.isNotEmpty() && obj.intOrNull("roll") == null) { "A pawn waiting to come out free that isn't due one" }
@@ -591,7 +589,6 @@ object SavedGameJson {
             is GameEvent.Moved -> null
         }
         second?.let { put("second", it) }
-        if (event is GameEvent.NoMove) putIfPositive("triesLeft", event.triesLeft)
         if (event is GameEvent.Moved) {
             put("pawn", event.move.pawn)
             put("from", event.move.from)
@@ -631,7 +628,7 @@ object SavedGameJson {
         val roll = obj.int("roll")
         return when (val kind = obj.string("kind")) {
             "rolled" -> GameEvent.Rolled(player, roll, obj.intOrNull("second"))
-            "noMove" -> GameEvent.NoMove(player, roll, triesLeft = obj.intOrNull("triesLeft") ?: 0, second = obj.intOrNull("second"))
+            "noMove" -> GameEvent.NoMove(player, roll, second = obj.intOrNull("second"))
             "rollAgainLimit" -> GameEvent.RollAgainLimit(player, roll, obj.intOrNull("second"))
             "moved" -> GameEvent.Moved(
                 player = player,

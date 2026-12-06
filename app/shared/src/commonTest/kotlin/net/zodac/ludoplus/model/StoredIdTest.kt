@@ -3,6 +3,7 @@ package net.zodac.ludoplus.model
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import net.zodac.ludoplus.data.settings.AnimationLevel
 import net.zodac.ludoplus.data.settings.CaptureAnimation
 import net.zodac.ludoplus.data.settings.FrameRate
@@ -30,9 +31,12 @@ class StoredIdTest {
         // Each mode's online boards. Survival has none.
         assertEquals(listOf("classic", "colour_rush", "survival", "chaos", "haunted_house", "portals", "two_dice"), GameMode.entries.map { it.onlineLeaderboardKey })
         assertEquals(
-            listOf("no_capture_roll", "no_home_roll", "endless_sixes", "exit_on_one", "free_start", "three_tries", "blockades", "must_capture", "guarded_starts", "no_pity_release"),
+            listOf("no_capture_roll", "no_home_roll", "endless_sixes", "free_start", "blockades", "must_capture", "guarded_starts", "no_pity_release"),
             ids(HouseRule.entries),
         )
+        // Removed house rules' ids are never taken again.
+        assertEquals(setOf("exit_on_one", "three_tries"), RETIRED_HOUSE_RULE_IDS)
+        assertTrue(ids(HouseRule.entries).none { it in RETIRED_HOUSE_RULE_IDS })
         assertEquals(listOf("off", "two_teams", "pairs"), ids(TeamMode.entries))
         assertEquals(listOf("double", "shield", "roll_again", "call_up", "swap"), ids(PowerUp.entries))
         assertEquals(listOf("HIGH", "MEDIUM", "LOW", "OFF"), ids(AnimationLevel.entries))

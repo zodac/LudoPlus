@@ -31,9 +31,10 @@ class CustomModesJsonTest {
         val json = CustomModesJson.encode(modes)
         // An unknown base drops the mode; an unknown house rule beside a known one is left out.
         assertEquals(listOf(modes[1]), CustomModesJson.decode(json.replace("\"base\":\"classic\"", "\"base\":\"nope\"")))
-        assertEquals(setOf(HouseRule.MUST_CAPTURE), CustomModesJson.decode(json.replace("\"blockades\"", "\"retired\"")).first().houseRules)
+        // Out on a 1 and Three Tries are among them, since they were removed.
+        assertEquals(setOf(HouseRule.MUST_CAPTURE), CustomModesJson.decode(json.replace("\"blockades\"", "\"three_tries\"")).first().houseRules)
         // A mode left with no house rule it knows isn't one.
-        assertEquals(listOf(modes[0]), CustomModesJson.decode(json.replace("\"free_start\"", "\"retired\"")))
+        assertEquals(listOf(modes[0]), CustomModesJson.decode(json.replace("\"free_start\"", "\"exit_on_one\"")))
         assertEquals(emptyList(), CustomModesJson.decode("{"))
         assertEquals(emptyList(), CustomModesJson.decode("{}"))
     }

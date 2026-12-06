@@ -75,6 +75,7 @@ import net.zodac.ludoplus.resources.common_cpu_cd
 import net.zodac.ludoplus.resources.common_default_player_name
 import net.zodac.ludoplus.resources.house_rule_pawns
 import net.zodac.ludoplus.resources.house_rule_pawns_description
+import net.zodac.ludoplus.resources.house_rule_pawns_spoken_title
 import net.zodac.ludoplus.resources.house_rule_pawns_spoken
 import net.zodac.ludoplus.resources.setup_custom_delete
 import net.zodac.ludoplus.resources.setup_custom_delete_message
@@ -386,8 +387,8 @@ private fun HouseRulesPicker(setup: GameSetupState, form: GameSetupForm) {
         description = stringResource(Res.string.setup_house_rules_description),
         activeNote = stringResource(Res.string.setup_house_rules_active_note),
         titled = true,
-        // Pawns first: its numbers open under its switch, which at the list's foot would be out of sight.
-        modifiers = listOf(pawnsModifier(setup, form)) + HouseRule.entries.map { rule ->
+        // Pawns first: its numbers open under its switch, which at the list's foot would be out of sight. The rest by name.
+        modifiers = listOf(pawnsModifier(setup, form)) + houseRulesByTitle().map { rule ->
             val applies = rule.appliesTo(setup.playedMode.rules)
             ModifierSetting(
                 title = stringResource(rule.title),
@@ -407,6 +408,7 @@ private fun pawnsModifier(setup: GameSetupState, form: GameSetupForm): ModifierS
     val choices = GameRules.PAWN_CHOICES.filter { it != setup.playedMode.rules.pawnsPerPlayer }
     return ModifierSetting(
         title = stringResource(Res.string.house_rule_pawns),
+        spokenTitle = stringResource(Res.string.house_rule_pawns_spoken_title),
         description = stringResource(Res.string.house_rule_pawns_description),
         // The mode's own number, picked in another mode, isn't played here; the pick is kept for that one.
         enabled = setup.playedPawns != null,
@@ -416,6 +418,13 @@ private fun pawnsModifier(setup: GameSetupState, form: GameSetupForm): ModifierS
         selectedValue = choices.indexOf(setup.playedPawns).coerceAtLeast(0),
         onValueSelect = { form.setPawns(choices[it]) },
     )
+}
+
+/** The house rules ([HouseRule]) in their names' alphabetical order, as the player reads them. */
+@Composable
+internal fun houseRulesByTitle(): List<HouseRule> {
+    val titles = HouseRule.entries.associateWith { stringResource(it.title) }
+    return HouseRule.entries.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { titles.getValue(it) })
 }
 
 /** Why a house rule that changes nothing in [mode] is locked there: "Changes nothing in Survival". */

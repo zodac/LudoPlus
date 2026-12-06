@@ -64,7 +64,7 @@ and [groupgames101.com](https://groupgames101.com/ludo-game-rules). Common house
     player chooses which pawn.
 - **Leaving the yard.** Only a **6** brings a pawn out of the yard, onto its start square. That move uses the whole
     6.
-- **A free pawn** (the maintainer, 2026-11-26, in every mode; the No Free Pawn house rule turns it off), so one
+- **A free pawn** (the maintainer, 2026-11-26, in every mode; the No Free Release house rule turns it off), so one
     player's early 6 isn't a head start on everyone left in their yards. The game's first pawn out of a yard starts a
     count of each player's own turns (`GameState.pityFrom`, `GameRules.pityRelease`). As a player's 6th turn since then
     starts, if they have never had a pawn out (none out now, and none ever sent back: `PlayerState.haveLeftYard`), one

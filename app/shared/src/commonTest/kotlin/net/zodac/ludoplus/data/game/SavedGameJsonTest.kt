@@ -121,9 +121,8 @@ class SavedGameJsonTest {
     }
 
     @Test
-    fun `every state of random games with house rules comes back as it was saved - tries to leave the yard too`() {
+    fun `every state of random games with house rules comes back as it was saved`() {
         val random = Random(11)
-        var tries = 0
         repeat(15) {
             // A random mix each game, every house rule on in some.
             val houseRules = HouseRule.entries.filter { random.nextBoolean() }.toSet()
@@ -131,14 +130,12 @@ class SavedGameJsonTest {
             while (!state.isFinished) {
                 val saved = game(state)
                 assertEquals(saved, SavedGameJson.decode(SavedGameJson.encode(saved)))
-                if (state.yardTriesUsed > 0) tries++
                 state = when (val phase = state.phase) {
                     is TurnPhase.AwaitingMove -> LudoEngine.move(state, phase.moves.random(random).pawn)
                     else -> LudoEngine.roll(state, random)
                 }
             }
         }
-        assert(tries > 0) { "No try to leave the yard was saved" }
     }
 
     @Test
@@ -396,6 +393,17 @@ class SavedGameJsonTest {
     }
 
     @Test
+    fun `a game saved with a retired house rule on - Out on a 1 or Three Tries - continues without it`() {
+        val rules = GameMode.CLASSIC.rules.withHouseRules(setOf(HouseRule.NO_CAPTURE_ROLL))
+        val json = SavedGameJson.encode(game(GameState.new(GameMode.CLASSIC, 4, rules = rules)))
+        val retired = json.replace("[\"no_capture_roll\"]", "[\"exit_on_one\",\"no_capture_roll\",\"three_tries\"]")
+            // What Three Tries kept: a try used, and the log's tries left.
+            .replace("\"rollAgainRun\":0", "\"rollAgainRun\":0,\"yardTriesUsed\":1")
+        check(retired != json && "yardTriesUsed" in retired)
+        assertEquals(rules, SavedGameJson.decode(retired).state.rules)
+    }
+
+    @Test
     fun `a game stopping at its first winner comes back stopping at it`() {
         val rules = GameMode.CLASSIC.rules.copy(stopAtFirstWinner = true)
         val saved = game(GameState.new(GameMode.CLASSIC, 4, rules = rules))
@@ -449,8 +457,6 @@ class SavedGameJsonTest {
             json.replaceFirst("\"captures\":0", "\"captures\":0,\"rolls\":{\"7\":1}"),
             json.replaceFirst("\"captures\":0", "\"captures\":0,\"rolls\":{\"1\":0}"),
             json.replaceFirst("\"captures\":0", "\"captures\":0,\"rolls\":{\"x\":1}"),
-            // A try to leave the yard, with no house rule giving one.
-            json.replace("\"rollAgainRun\":0", "\"rollAgainRun\":0,\"yardTriesUsed\":1"),
         )
         broken.forEachIndexed { index, text ->
             check(text != json || index == 0) { "Replacement $index didn't match" }

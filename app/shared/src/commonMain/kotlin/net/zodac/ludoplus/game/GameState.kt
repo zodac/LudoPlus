@@ -22,8 +22,6 @@ data class GameState(
     val rollAgainRun: Int = 0,
     /** Whether the current player's next roll carries on their turn: they earned it with their last move. */
     val rollingAgain: Boolean = false,
-    /** How many of [GameRules.yardTries] the current player has rolled this turn without a move, no pawn on the board. */
-    val yardTriesUsed: Int = 0,
     /** The players who have brought every pawn home, by index, first place first. Every player once [TurnPhase.Finished]. */
     val finishingOrder: List<Int> = emptyList(),
     /** How many whole rounds have been played: a turn for every player still in. Counted only where the rules have sudden death. */
@@ -413,10 +411,10 @@ sealed interface GameEvent {
     data class Rolled(override val player: Int, val roll: Int, val second: Int? = null) : GameEvent
 
     /**
-     * [player] rolled [roll] (and [second] on a second die) and had no legal move. With [triesLeft] (of
-     * [GameRules.yardTries]) they roll again; otherwise the turn passed (even on a roll-again roll).
+     * [player] rolled [roll] (and [second] on a second die) and had no legal move, so the turn passed (even on a roll-again
+     * roll).
      */
-    data class NoMove(override val player: Int, val roll: Int, val triesLeft: Int = 0, val second: Int? = null) : GameEvent
+    data class NoMove(override val player: Int, val roll: Int, val second: Int? = null) : GameEvent
 
     /**
      * [player] rolled [roll] (and [second] on a second die), the roll-again roll that ran out [GameRules.rollAgainLimit],

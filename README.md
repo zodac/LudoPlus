@@ -64,17 +64,15 @@ Every mode has its own Leaderboard, its own page in Statistics, and achievements
 Mix any of these into any mode from New Game, once you've finished your first game. A game with house rules doesn't
 go on the Leaderboard or in Statistics, and earns only the house rules' own achievements.
 
-- **Pawns**: one to six pawns each, instead of the mode's own number
-- **No Capture Roll**: capturing a pawn doesn't earn another roll
-- **No Home Roll**: bringing a pawn home doesn't earn another roll
-- **Endless 6s**: three 6s in a row don't end your turn
-- **Out on a 1**: a 1 brings a pawn out of the yard, as well as a 6
-- **Free Start**: while none of your pawns is on the board, any roll brings one out
-- **Three Tries**: while none of your pawns is on the board, roll up to three times to bring one out
-- **Blockades**: two of your pawns on one tile make a blockade that no other player's pawn can pass or land on
-- **Must Capture**: if a move can capture, you have to make a capture
-- **Guarded Starts**: a start tile is safe only for its own colour
-- **No Free Pawn**: a player with no pawn out 5 turns after the first one came out doesn't get one free
+- **# of Pawns**: one to six pawns per player, instead of the mode's own number
+- **Blockades**: two of your pawns on one tile blocks others
+- **Endless 6s**: three 6s doesn't end your turn
+- **Free Start**: pawns can come out on any roll
+- **Guarded Starts**: start tiles only safe for that colour
+- **Must Capture**: you must capture a pawn if possible
+- **No Capture Roll**: no bonus roll on capture
+- **No Free Release**: no early release, player must roll a 6
+- **No Home Roll**: no bonus roll on reaching home
 
 ## At the table
 

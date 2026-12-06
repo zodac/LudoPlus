@@ -23,9 +23,8 @@ object LudoEngine {
     /**
      * The current player rolls [dice], one value a die the rules roll. A run of roll-again rolls (one of the rules'
      * roll-again rolls on one die, or with two, doubles where they roll again) that reaches the rules' limit ends the turn
-     * unmoved, and so does a roll with no legal move, roll-again roll or not, unless the player has none on the board and
-     * tries left to leave the yard ([net.zodac.ludoplus.model.GameRules.yardTries]): then they roll again. Otherwise the game
-     * awaits one of the legal moves, with each die's moved on its own ([TurnPhase.AwaitingMove]).
+     * unmoved, and so does a roll with no legal move, roll-again roll or not. Otherwise the game awaits one of the legal
+     * moves, with each die's moved on its own ([TurnPhase.AwaitingMove]).
      */
     fun applyDice(state: GameState, dice: List<Int>): GameState {
         check(state.phase == TurnPhase.AwaitingRoll) { "Not waiting for a roll: ${state.phase}" }
@@ -51,20 +50,6 @@ object LudoEngine {
         }
         val moves = movesForDice(started, dice)
         if (moves.isEmpty()) {
-            // With no pawn on the board, a player may have tries left to leave the yard: the turn carries on.
-            val triesLeft = if (movers(started).none { owner -> started.players[owner].pawns.any { it.isOnBoard(started) } }) {
-                rules.yardTries - state.yardTriesUsed - 1
-            } else {
-                0
-            }
-            if (triesLeft > 0) {
-                return PowerUps.spendDouble(started).copy(
-                    rollAgainRun = run,
-                    rollingAgain = true,
-                    yardTriesUsed = state.yardTriesUsed + 1,
-                    lastEvent = GameEvent.NoMove(player, roll, triesLeft, second),
-                )
-            }
             return nextPlayer(PowerUps.spendDouble(started)).copy(lastEvent = GameEvent.NoMove(player, roll, second = second))
         }
         return started.copy(
@@ -203,7 +188,7 @@ object LudoEngine {
         val board = state.board
         return when {
             from == PawnPosition.OUT_PROGRESS -> null
-            from == PawnPosition.YARD_PROGRESS -> if (leavesYard(state, owner, roll)) 0 else null
+            from == PawnPosition.YARD_PROGRESS -> if (leavesYard(state, roll)) 0 else null
             from == board.homeProgress -> null
             // A doubled roll, but for one that would take it past home, which counts once.
             from + 2 * roll <= board.homeProgress && isDoubled(state, owner) -> from + 2 * roll
@@ -253,9 +238,8 @@ object LudoEngine {
     fun reach(state: GameState, owner: Int, from: Int, roll: Int): Int? =
         destination(state, owner, from, roll)?.let { throughPortals(state, owner, it) }
 
-    /** Whether [roll] brings a pawn of [owner] out of the yard: one of the rules' exit rolls, or any with a free start. */
-    private fun leavesYard(state: GameState, owner: Int, roll: Int): Boolean =
-        roll in state.rules.yardExitRolls || (state.rules.freeStart && state.players[owner].pawns.none { it.isOnBoard(state) })
+    /** Whether [roll] brings a pawn out of the yard: one of the rules' exit rolls, or any with a free start. */
+    private fun leavesYard(state: GameState, roll: Int): Boolean = roll in state.rules.yardExitRolls || state.rules.freeStart
 
     /** Whether a pawn at [this] progress is on the board: on the track or in its home column, not in the yard or home. */
     private fun Int.isOnBoard(state: GameState): Boolean = this in 0..<state.board.homeProgress
@@ -384,7 +368,6 @@ object LudoEngine {
             val out = knockedOutBy(moved, move.captures)
             return PowerUps.restock(PowerUps.counted(moved.copy(powerUps = moved.powerUps - board.trackSquare(moved.players[whose].seat, move.to)), PowerUp.SWAP)).copy(
                 phase = phase.copy(moves = swaps, earned = phase.earned || (rules.rollAgainOnCapture && move.captures.isNotEmpty()), swapping = true),
-                yardTriesUsed = 0,
                 knockedOut = state.knockedOut + out,
                 lastEvent = GameEvent.Moved(player, used, move, finished = false, knockedOut = out, effect = PowerUpEffect(PowerUp.SWAP), recalled = recalledIn(moved, move.captures)),
             )
@@ -403,7 +386,7 @@ object LudoEngine {
         val finished = players[whose].isFinished(board)
         val knockedOut = knockedOutBy(taken, captures)
         var next = claim(taken, whose, pawn, captured = captures.isNotEmpty())
-            .copy(phase = TurnPhase.AwaitingRoll, yardTriesUsed = 0, knockedOut = state.knockedOut + knockedOut)
+            .copy(phase = TurnPhase.AwaitingRoll, knockedOut = state.knockedOut + knockedOut)
         if (rules.lastStanding) {
             val out = next.teamsOut()
             val standing = players.indices.map(rules::teamOf).distinct() - out.toSet()
@@ -559,7 +542,6 @@ object LudoEngine {
             phase = TurnPhase.AwaitingRoll,
             rollAgainRun = 0,
             rollingAgain = false,
-            yardTriesUsed = 0,
             roundsPlayed = if (state.rules.suddenDeath && next <= state.current) state.roundsPlayed + 1 else state.roundsPlayed,
             // The turn that brings sudden death's second stage isn't one of those in it.
             suddenDeathTurns = if (state.suddenDeathStage >= GameRules.NOWHERE_SAFE_STAGE) state.suddenDeathTurns + 1 else state.suddenDeathTurns,

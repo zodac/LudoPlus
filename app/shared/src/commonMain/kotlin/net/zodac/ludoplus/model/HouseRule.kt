@@ -5,8 +5,6 @@ import net.zodac.ludoplus.resources.house_rule_blockades
 import net.zodac.ludoplus.resources.house_rule_blockades_description
 import net.zodac.ludoplus.resources.house_rule_endless_sixes
 import net.zodac.ludoplus.resources.house_rule_endless_sixes_description
-import net.zodac.ludoplus.resources.house_rule_exit_on_one
-import net.zodac.ludoplus.resources.house_rule_exit_on_one_description
 import net.zodac.ludoplus.resources.house_rule_free_start
 import net.zodac.ludoplus.resources.house_rule_free_start_description
 import net.zodac.ludoplus.resources.house_rule_guarded_starts
@@ -19,8 +17,6 @@ import net.zodac.ludoplus.resources.house_rule_no_home_roll
 import net.zodac.ludoplus.resources.house_rule_no_home_roll_description
 import net.zodac.ludoplus.resources.house_rule_no_pity_release
 import net.zodac.ludoplus.resources.house_rule_no_pity_release_description
-import net.zodac.ludoplus.resources.house_rule_three_tries
-import net.zodac.ludoplus.resources.house_rule_three_tries_description
 import org.jetbrains.compose.resources.StringResource
 
 /**
@@ -47,14 +43,8 @@ enum class HouseRule(
     /** A run of 6s never ends the turn ([GameRules.rollAgainLimit]). */
     ENDLESS_SIXES("endless_sixes", Res.string.house_rule_endless_sixes, Res.string.house_rule_endless_sixes_description, { it.copy(rollAgainLimit = null) }),
 
-    /** A 1 leaves the yard as well as a 6 ([GameRules.yardExitRolls]). */
-    EXIT_ON_ONE("exit_on_one", Res.string.house_rule_exit_on_one, Res.string.house_rule_exit_on_one_description, { it.copy(yardExitRolls = it.yardExitRolls + 1) }),
-
-    /** Any roll leaves the yard while a player has no pawn on the board ([GameRules.freeStart]). */
+    /** Any roll leaves the yard, at any time ([GameRules.freeStart]). */
     FREE_START("free_start", Res.string.house_rule_free_start, Res.string.house_rule_free_start_description, { it.copy(freeStart = true) }),
-
-    /** Three rolls to leave the yard while a player has no pawn on the board ([GameRules.yardTries]). */
-    THREE_TRIES("three_tries", Res.string.house_rule_three_tries, Res.string.house_rule_three_tries_description, { it.copy(yardTries = 3) }),
 
     /** Two pawns of one player on a track square block every other player's ([GameRules.blockades]). */
     BLOCKADES("blockades", Res.string.house_rule_blockades, Res.string.house_rule_blockades_description, { it.copy(blockades = true) }),
@@ -70,11 +60,18 @@ enum class HouseRule(
     ;
 
     /** Whether it changes anything in a game of [rules]: with nothing to bring out of a yard or home, some change nothing. */
-    fun appliesTo(rules: GameRules): Boolean = !rules.lastStanding || this !in setOf(NO_HOME_ROLL, EXIT_ON_ONE, FREE_START, THREE_TRIES, NO_PITY_RELEASE)
+    fun appliesTo(rules: GameRules): Boolean = !rules.lastStanding || this !in setOf(NO_HOME_ROLL, FREE_START, NO_PITY_RELEASE)
 
     /** [rules] with this house rule on. */
     fun applyTo(rules: GameRules): GameRules = change(rules).copy(houseRules = rules.houseRules + this)
 }
+
+/**
+ * The ids of house rules a release shipped, since removed: Out on a 1 and Three Tries (the maintainer, 2026-12-07). A
+ * saved game, saved choices, or a custom mode with one on is read without it; no house rule may take one of these ids
+ * (`StoredIdTest`).
+ */
+val RETIRED_HOUSE_RULE_IDS: Set<String> = setOf("exit_on_one", "three_tries")
 
 /** These rules with every one of [houseRules] on, in [HouseRule]'s order. */
 fun GameRules.withHouseRules(houseRules: Set<HouseRule>): GameRules = HouseRule.entries.filter { it in houseRules }.fold(this) { rules, rule -> rule.applyTo(rules) }

@@ -58,8 +58,6 @@ import net.zodac.ludoplus.resources.game_event_knocked_out
 import net.zodac.ludoplus.resources.game_event_move
 import net.zodac.ludoplus.resources.game_event_no_move
 import net.zodac.ludoplus.resources.game_event_no_move_dice
-import net.zodac.ludoplus.resources.game_event_no_move_dice_tries
-import net.zodac.ludoplus.resources.game_event_no_move_tries
 import net.zodac.ludoplus.resources.game_event_out
 import net.zodac.ludoplus.resources.game_event_out_free
 import net.zodac.ludoplus.resources.game_event_pawn
@@ -283,10 +281,7 @@ private fun eventLine(game: StartedGame, entry: LogEntry): String {
     val name = { index: Int -> game.players[index].name }
     return when (val event = entry.event) {
         is GameEvent.NoMove -> when {
-            event.second != null && event.triesLeft > 0 ->
-                pluralStringResource(Res.plurals.game_event_no_move_dice_tries, event.triesLeft, name(event.player), event.roll, event.second, event.triesLeft)
             event.second != null -> stringResource(Res.string.game_event_no_move_dice, name(event.player), event.roll, event.second)
-            event.triesLeft > 0 -> pluralStringResource(Res.plurals.game_event_no_move_tries, event.triesLeft, name(event.player), event.roll, event.triesLeft)
             else -> stringResource(Res.string.game_event_no_move, name(event.player), event.roll)
         }
         is GameEvent.RollAgainLimit -> if (event.second != null) {

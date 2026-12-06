@@ -645,7 +645,6 @@ class BoardSemanticsTest : UiTest() {
         val rolls = listOf(
             Triple(GameEvent.NoMove(0, 3), 2, "Sam, tap the die to roll.") to "Alex rolled 3 and had no move.",
             Triple(GameEvent.RollAgainLimit(0, 6), 2, "Sam, tap the die to roll.") to "Alex rolled a third 6 in a row, so the turn passed.",
-            Triple(GameEvent.NoMove(0, 3, triesLeft = 1), 0, "Alex, roll again: tap the die.") to "Alex rolled 3 and had no move: 1 more try.",
         )
         for ((roll, line) in rolls) {
             val (event, next, prompt) = roll

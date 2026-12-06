@@ -93,7 +93,7 @@ internal fun CustomModeEditor(editing: CustomMode, existing: List<CustomMode>, o
                     )
                 }
                 EditorCard(stringResource(Res.string.setup_house_rules)) {
-                    HouseRule.entries.forEach { rule ->
+                    houseRulesByTitle().forEach { rule ->
                         val applies = rule.appliesTo(base.rules)
                         val on = rule in houseRules
                         SwitchRow(
