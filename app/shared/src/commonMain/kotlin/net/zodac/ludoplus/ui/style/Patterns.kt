@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageBitmapConfig
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -161,19 +162,20 @@ private data class MarbleSurface(val seed: Int, val vein: Color)
  * times over any other dice. [key] must say everything [paint] depends on besides the size.
  */
 internal fun DrawScope.drawCachedSurface(key: Any, paint: DrawScope.() -> Unit) {
-    cachedSurface(key, paint)?.let { drawImage(it) }
+    cachedSurface(key, paint = paint)?.let { drawImage(it) }
 }
 
 /**
  * The image [drawCachedSurface] stamps - [paint]ed once for [key] at this size - for art that draws
  * it in pieces of its own (the Volcano's cone, its top trembling while its foot stays put). Null
- * for an empty size.
+ * for an empty size. An [ImageBitmapConfig.Alpha8] one keeps only how much [paint] covers each pixel, a mask:
+ * drawn with a paint, it takes the paint's colour or shader.
  */
-internal fun DrawScope.cachedSurface(key: Any, paint: DrawScope.() -> Unit): ImageBitmap? {
+internal fun DrawScope.cachedSurface(key: Any, config: ImageBitmapConfig = ImageBitmapConfig.Argb8888, paint: DrawScope.() -> Unit): ImageBitmap? {
     val width = ceil(size.width).toInt()
     val height = ceil(size.height).toInt()
     if (width <= 0 || height <= 0) return null
-    val sized = SizedSurface(key, width, height)
+    val sized = SizedSurface(key, width, height, config)
     return keptSurface(sized) ?: paintSurface(sized, this, layoutDirection, paint).also { keepSurface(sized, it) }
 }
 
@@ -195,7 +197,7 @@ internal suspend fun paintedSurface(
 
 /** [surface] painted afresh: safe on any thread. */
 private fun paintSurface(surface: SizedSurface, density: Density, direction: LayoutDirection, paint: DrawScope.() -> Unit): ImageBitmap {
-    val image = ImageBitmap(surface.width, surface.height)
+    val image = ImageBitmap(surface.width, surface.height, surface.config)
     CanvasDrawScope().draw(density, direction, Canvas(image), Size(surface.width.toFloat(), surface.height.toFloat()), paint)
     return image
 }
@@ -251,8 +253,8 @@ private val surfacesInHand = HashMap<SizedSurface, Deferred<ImageBitmap>>()
 // The pixel memory of everything in surfaceImages.
 private var surfaceBytes = 0L
 
-internal data class SizedSurface(val key: Any, val width: Int, val height: Int) {
-    val bytes: Long get() = width.toLong() * height * BYTES_PER_PIXEL
+internal data class SizedSurface(val key: Any, val width: Int, val height: Int, val config: ImageBitmapConfig = ImageBitmapConfig.Argb8888) {
+    val bytes: Long get() = width.toLong() * height * if (config == ImageBitmapConfig.Alpha8) 1 else BYTES_PER_PIXEL
 }
 
 private const val BYTES_PER_PIXEL = 4

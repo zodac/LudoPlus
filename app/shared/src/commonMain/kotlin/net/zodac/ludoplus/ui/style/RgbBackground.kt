@@ -1,11 +1,9 @@
 package net.zodac.ludoplus.ui.style
 
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmapConfig
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -14,9 +12,6 @@ import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.sin
-
-/** White light, to be tinted the lighting's colour as it's drawn. */
-private fun tint(colour: Color) = ColorFilter.tint(colour, BlendMode.SrcIn)
 
 /** A lighting effect from a gaming keyboard's software, for the RGB background. */
 enum class RgbEffect {
@@ -59,31 +54,30 @@ private const val RGB_MATRIX_STRENGTH = 0.5f
  * with a faint glow spread between them, lit with one of a gaming keyboard's lighting [effect]s (see [RgbEffect]).
  * Dark, as every background is, for the words on it to read over. Still under reduced motion.
  *
- * Live per frame: the grid's light, painted once in white, stamped and coloured - by a tint (Rainbow, Starlight) or a
- * gradient laid over it in an offscreen layer (Wave, Ripple, Swirl) - and Starlight's few twinkles.
+ * Live per frame: the grid's light, painted once as a mask, stamped in one pass with the lighting's colour (Rainbow,
+ * Starlight) or gradient (Wave, Ripple, Swirl) as its paint - and Starlight's few twinkles.
  */
 class RgbLightBackground(id: String, palette: BackgroundPalette, private val effect: RgbEffect) : TwinklingBackground(id, palette) {
 
+    // Main thread only, as every draw is: set afresh for each.
+    private val lightPaint = Paint()
+
     override fun DrawScope.drawScoreAreaDecoration() {
         val pitch = RGB_MATRIX_PITCH.dp.toPx()
-        val light = cachedSurface("background:rgb_matrix") { paintMatrix(pitch) } ?: return
+        val light = cachedSurface("background:rgb_matrix", ImageBitmapConfig.Alpha8) { paintMatrix(pitch) } ?: return
         val phase = seconds / RGB_CYCLE_SECONDS
+        // The light is a mask, coloured by the paint it's drawn with in one pass: no layer, no colour filter.
+        lightPaint.shader = null
         when (effect) {
             RgbEffect.RAINBOW -> {
                 val breath = 0.5f + 0.5f * sin(2f * PI.toFloat() * seconds / RGB_BREATH_SECONDS)
-                drawImage(light, alpha = RGB_MATRIX_STRENGTH * (0.55f + 0.45f * breath), colorFilter = tint(rgbColour(phase)))
+                lightPaint.color = rgbColour(phase).copy(alpha = RGB_MATRIX_STRENGTH * (0.55f + 0.45f * breath))
             }
-            RgbEffect.STARLIGHT -> {
-                drawImage(light, alpha = RGB_MATRIX_STRENGTH * 0.5f, colorFilter = tint(rgbColour(phase)))
-                drawTwinkles(pitch)
-            }
-            else -> {
-                drawContext.canvas.saveLayer(Rect(Offset.Zero, size), Paint())
-                drawImage(light, alpha = RGB_MATRIX_STRENGTH)
-                drawRect(effectBrush(phase), blendMode = BlendMode.SrcIn)
-                drawContext.canvas.restore()
-            }
+            RgbEffect.STARLIGHT -> lightPaint.color = rgbColour(phase).copy(alpha = RGB_MATRIX_STRENGTH * 0.5f)
+            else -> effectBrush(phase).applyTo(size, lightPaint, RGB_MATRIX_STRENGTH)
         }
+        drawContext.canvas.drawImage(light, Offset.Zero, lightPaint)
+        if (effect == RgbEffect.STARLIGHT) drawTwinkles(pitch)
         // The smoked panel's sheen, across its top.
         drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.04f), Color.Transparent), endY = size.height * 0.35f))
     }
