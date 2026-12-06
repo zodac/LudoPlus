@@ -1155,8 +1155,8 @@ class DiceChoice(val selected: Int? = null, val onSelect: ((Int) -> Unit)? = nul
 
 /**
  * Two dice side by side, each a little smaller than one die, showing the roll: the one awaiting its moves
- * ([TurnPhase.AwaitingMove.rolled]), or the last one rolled, kept until the next. A die is faded once its move is made,
- * and stays faded after the roll's last move, until the next roll; while
+ * ([TurnPhase.AwaitingMove.rolled]), or the last one rolled, kept until the next. A die is faded once its move is made
+ * (of a double, the first die first), and stays faded after the roll's last move, until the next roll; while
  * both are still to move, a tap on one picks it for the next move (ringed in full in [turnColour], the turn's ring
  * faint round the other), and TalkBack hears "First die showing 3,
  * selected". Before a roll, a tap on either rolls both.
@@ -1181,8 +1181,9 @@ private fun TwoDice(state: GameState, canRoll: Boolean, onRoll: () -> Unit, choi
     }
     LaunchedEffect(phase) { if (phase != null) awaited = phase.dice }
     LaunchedEffect(left) { keptLeft = left }
+    // Matched from the second die back, so of a double the first die fades first, as with two different dice.
     val unmoved = left?.toMutableList()
-    val used = List(2) { index -> unmoved != null && shown != null && !unmoved.remove(shown[index]) }
+    val used = listOf(1, 0).map { index -> unmoved != null && shown != null && !unmoved.remove(shown[index]) }.reversed()
     val selectedIndex = shown?.indices?.firstOrNull { !used[it] && shown[it] == choice.selected }
     val tumble = state.lastEvent.takeIf { it !is GameEvent.Moved }
     val names = listOf(Res.string.game_die_first_cd, Res.string.game_die_second_cd)

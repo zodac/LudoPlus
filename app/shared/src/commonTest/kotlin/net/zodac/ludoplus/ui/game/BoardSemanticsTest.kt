@@ -457,6 +457,18 @@ class BoardSemanticsTest : UiTest() {
             compose.onNodeWithContentDescription("First die showing 3, moved").assertExists()
             compose.onNodeWithContentDescription("Second die showing 5, moved").assertExists()
 
+            // Of a double, the first die fades first, as with two different dice.
+            state = rolled(listOf(10, Y, Y, Y), listOf(3, 3))
+            compose.waitForIdle()
+            state = LudoEngine.move(state, Move(0, 10, 13, roll = 3))
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("First die showing 3, moved").assertExists()
+            compose.onNodeWithContentDescription("Second die showing 3").assertExists()
+            state = LudoEngine.move(state, Move(0, 13, 16, roll = 3))
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("First die showing 3, moved").assertExists()
+            compose.onNodeWithContentDescription("Second die showing 3, moved").assertExists()
+
             // The pawn home by the 2, with every other in the yard, leaves the 5 no move: it isn't faded.
             val home = new.board.homeProgress
             state = rolled(listOf(home - 2, Y, Y, Y), listOf(2, 5))
