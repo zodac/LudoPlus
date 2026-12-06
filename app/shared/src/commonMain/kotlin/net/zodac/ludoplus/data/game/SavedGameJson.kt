@@ -304,6 +304,9 @@ object SavedGameJson {
                         if (player.timesHaunted > 0) put("timesHaunted", player.timesHaunted)
                         if (player.shielded.isNotEmpty()) put("shielded", jsonInts(player.shielded.sorted()))
                         if (player.squaresMoved > 0) put("squaresMoved", player.squaresMoved)
+                        if (player.powerUpsTaken.isNotEmpty()) put("powerUpsTaken", jsonInts(player.powerUpsTaken.entries.sortedBy { it.key }.associate { it.key.id to it.value }))
+                        if (player.portalsTaken > 0) put("portalsTaken", player.portalsTaken)
+                        if (player.doubles > 0) put("doubles", player.doubles)
                     }
                 },
             ),
@@ -402,6 +405,9 @@ object SavedGameJson {
                 timesHaunted = player.intOrNull("timesHaunted") ?: 0,
                 shielded = if ("shielded" in player) player.array("shielded").ints().toSet() else emptySet(),
                 squaresMoved = player.intOrNull("squaresMoved") ?: 0,
+                powerUpsTaken = if ("powerUpsTaken" in player) player.obj("powerUpsTaken").ints().mapKeys { storedId<PowerUp>(it.key) } else emptyMap(),
+                portalsTaken = player.intOrNull("portalsTaken") ?: 0,
+                doubles = player.intOrNull("doubles") ?: 0,
             )
         }
         require(players.size == playerCount) { "${players.size} players' states for $playerCount players" }
@@ -420,6 +426,9 @@ object SavedGameJson {
                 "The captures by player don't fit"
             }
             require(player.rolls.all { (face, count) -> face in 1..rules.dieFaces && count > 0 }) { "The rolls by face don't fit" }
+            require(player.powerUpsTaken.values.all { it > 0 } && (rules.powerUps || player.powerUpsTaken.isEmpty())) { "The power-ups taken don't fit" }
+            require(player.portalsTaken >= 0 && (rules.portals || player.portalsTaken == 0)) { "The portals taken don't fit" }
+            require(player.doubles >= 0 && (rules.dice > 1 || player.doubles == 0)) { "The doubles don't fit" }
         }
         val current = obj.int("current")
         require(current in 0..<playerCount) { "No player $current to play" }

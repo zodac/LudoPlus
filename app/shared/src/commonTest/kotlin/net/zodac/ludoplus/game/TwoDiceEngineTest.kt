@@ -57,6 +57,13 @@ class TwoDiceEngineTest {
     }
 
     @Test
+    fun `each double counts for its player - and a roll of two faces doesn't`() {
+        val doubled = game().roll(4, 4)
+        assertEquals(listOf(1, 0), listOf(RED, GREEN).map { doubled.players[it].doubles })
+        assertEquals(0, game(listOf(10, 20, Y, Y)).roll(3, 5).players[RED].doubles)
+    }
+
+    @Test
     fun `a 6 on either die brings a pawn out with that die - the other then moves any pawn - a 6 alone doesn't roll again`() {
         val rolled = game().roll(2, 6)
         assertEquals((0..3).map { Move(it, Y, 0, roll = 6) }, rolled.waiting.moves)

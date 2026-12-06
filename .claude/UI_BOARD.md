@@ -129,6 +129,15 @@ whose turn it is has an outline in their colour.
         down, since a style's pip margins are fixed. TalkBack: "36 rolls", then down each column, "Rolled a 1, 7 times".
     - The rolls are `PlayerState.rolls`, kept in the saved game (`rolls`, absent with none). A game saved before it was kept has
         those since.
+    - **The mode's own counts** (the maintainer, 2026-12-06), each only where the rules have it (by rule, not mode, so a
+        modifier brings its own), always after the counts every game has (the maintainer: those keep their place), each under
+        a divider: "Doubles rolled" with two dice (`PlayerState.doubles`), "Portals taken" (`portalsTaken`, a move through
+        one, free or not), "Caught by ghosts" (`timesHaunted`), then "Power-ups taken" (`powerUpsTaken`): the total, then a
+        row per power-up, its board art, name, and a bar; a Swap counts as it's landed on, picked or not. The three single
+        counts have an icon before their heading (the maintainer, 2026-12-06): two overlapping 6s in the die's style, a
+        portal (`drawPortalIcon`), and a ghost. Each is the mover's, as the tiles travelled are, and kept in the saved game
+        (absent with none). TalkBack: "3 portals taken", "Caught by a ghost 2 times", "7 power-ups taken", then each as
+        "Double, taken 2 times" with its place in the list, and "5 doubles rolled".
     - The card whose popup is up has a dashed outline in its player's colour, as DiceFive's viewed
         tab had (the maintainer, 2026-11-25), in place of the solid one if it's also their turn. Its spoken twin is the name the popup's
         totals start with.

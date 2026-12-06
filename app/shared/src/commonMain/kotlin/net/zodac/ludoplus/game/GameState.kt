@@ -283,6 +283,12 @@ data class PlayerState(
      * before it was kept has only those since.
      */
     val squaresMoved: Int = 0,
+    /** How many of each power-up the pawns they moved have taken, those with none absent. A game saved before it was kept has only those since. */
+    val powerUpsTaken: Map<PowerUp, Int> = emptyMap(),
+    /** How many times the pawns they moved have gone through a portal. A game saved before it was kept has only those since. */
+    val portalsTaken: Int = 0,
+    /** How many of their rolls of more than one die have been doubles, each die the same. A game saved before it was kept has only those since. */
+    val doubles: Int = 0,
 ) {
     /**
      * Whether a pawn of theirs has ever been out of their yard: one is out of it now, or has been sent back to it. Such a

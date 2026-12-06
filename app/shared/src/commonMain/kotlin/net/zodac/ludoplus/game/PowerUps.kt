@@ -53,7 +53,7 @@ internal object PowerUps {
         if (progress !in 0..<state.board.trackSteps) return state to null
         val square = state.board.trackSquare(state.players[owner].seat, progress)
         val powerUp = state.powerUps[square] ?: return state to null
-        val taken = state.copy(powerUps = state.powerUps - square)
+        val taken = counted(state.copy(powerUps = state.powerUps - square), powerUp)
         val (after, effect) = when (powerUp) {
             // The roller's: the one whose rolls are counted.
             PowerUp.DOUBLE -> taken.copy(players = taken.players.replace(state.current) { it.copy(doubledRolls = PowerUp.DOUBLED_ROLLS) }) to PowerUpEffect(powerUp)
@@ -69,6 +69,10 @@ internal object PowerUps {
         }
         return restock(after) to effect
     }
+
+    /** [state] with [powerUp] counted among those the current player has taken ([PlayerState.powerUpsTaken]): theirs, whosever pawn took it. */
+    fun counted(state: GameState, powerUp: PowerUp): GameState =
+        state.copy(players = state.players.replace(state.current) { it.copy(powerUpsTaken = it.powerUpsTaken + (powerUp to (it.powerUpsTaken[powerUp] ?: 0) + 1)) })
 
     private fun callUp(state: GameState, owner: Int): Pair<GameState, PowerUpEffect> {
         val waiting = state.players[owner].pawns.indexOf(PawnPosition.YARD_PROGRESS)

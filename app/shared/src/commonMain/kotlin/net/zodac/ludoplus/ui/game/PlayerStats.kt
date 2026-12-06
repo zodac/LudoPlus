@@ -1,5 +1,6 @@
 package net.zodac.ludoplus.ui.game
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,7 +46,17 @@ import androidx.compose.ui.unit.sp
 import net.zodac.ludoplus.game.GameState
 import net.zodac.ludoplus.game.StartedGame
 import net.zodac.ludoplus.resources.Res
+import net.zodac.ludoplus.model.PowerUp
 import net.zodac.ludoplus.resources.game_captures_captured
+import net.zodac.ludoplus.resources.game_caught_by_ghosts
+import net.zodac.ludoplus.resources.game_caught_by_ghosts_spoken
+import net.zodac.ludoplus.resources.game_doubles
+import net.zodac.ludoplus.resources.game_doubles_spoken
+import net.zodac.ludoplus.resources.game_portals_taken
+import net.zodac.ludoplus.resources.game_portals_taken_spoken
+import net.zodac.ludoplus.resources.game_power_up_taken_spoken
+import net.zodac.ludoplus.resources.game_power_ups_taken
+import net.zodac.ludoplus.resources.game_power_ups_taken_spoken
 import net.zodac.ludoplus.resources.game_captures_captured_spoken
 import net.zodac.ludoplus.resources.game_rolls
 import net.zodac.ludoplus.resources.game_rolls_face_spoken
@@ -70,7 +81,9 @@ internal fun captureOpponents(state: GameState, player: Int): List<Int> =
 /**
  * [player]'s captures and times captured, in all and against each opponent ([captureOpponents]): a bar either side of the
  * opponent's name, in their colour, as long as its count is to the biggest. Under [player]'s own name where it's [named], and
- * over how many squares their moves have walked ([SquaresTravelled]) and how many times they have rolled each face ([RollBars]).
+ * over how many squares their moves have walked ([SquaresTravelled]) and how many times they have rolled each face ([RollBars]), as in
+ * every game. Under those, each where the rules have it: how many doubles they have rolled, with more than one die; how many portals their
+ * pawns have gone through; how many times ghosts have caught them; and the power-ups they have taken ([PowerUpBars]).
  * It scrolls where a large font makes it taller than the screen. A screen reader reads whose it is and the totals as one, then each row as
  * one, with its place in the list: "Alex, 2 captures, captured by 1".
  */
@@ -142,6 +155,35 @@ internal fun PlayerStats(game: StartedGame, player: Int, named: Boolean, modifie
         SquaresTravelled(side.squaresMoved)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         RollBars(side.rolls, state.rules.dieFaces, game.players[player].colour.color)
+        // The rules' own counts, after those every game has.
+        val colour = game.players[player].colour.color
+        val ownCounts = listOfNotNull<@Composable () -> Unit>(
+            if (state.rules.dice > 1) {
+                { HeadedTotal(stringResource(Res.string.game_doubles), side.doubles, pluralStringResource(Res.plurals.game_doubles_spoken, side.doubles, side.doubles), icon = { DoublesIcon(it) }) }
+            } else {
+                null
+            },
+            if (state.rules.portals) {
+                { HeadedTotal(stringResource(Res.string.game_portals_taken), side.portalsTaken, pluralStringResource(Res.plurals.game_portals_taken_spoken, side.portalsTaken, side.portalsTaken), icon = { size ->
+                    Canvas(modifier = Modifier.size(size)) { drawPortalIcon(center, size.toPx() / 2) }
+                }) }
+            } else {
+                null
+            },
+            if (state.rules.ghosts) {
+                { HeadedTotal(stringResource(Res.string.game_caught_by_ghosts), side.timesHaunted, pluralStringResource(Res.plurals.game_caught_by_ghosts_spoken, side.timesHaunted, side.timesHaunted), icon = { size ->
+                    // As it's drawn on the board, its body filling the room and its glow past it.
+                    Canvas(modifier = Modifier.size(size)) { drawGhost(center, size.toPx() / GHOST_ICON_SHARE) }
+                }) }
+            } else {
+                null
+            },
+            if (state.rules.powerUps) { { PowerUpBars(side.powerUpsTaken, colour) } } else null,
+        )
+        for (counts in ownCounts) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            counts()
+        }
     }
 }
 
@@ -187,26 +229,90 @@ private fun RollBars(rolls: Map<Int, Int>, faces: Int, colour: Color) {
     }
 }
 
+/**
+ * How many of each power-up a player has taken, by [taken], and in all: a row for each, its art and name, then a bar in [colour], as
+ * long as its count is to the biggest. A screen reader reads "5 power-ups taken", then each row as one, with its place among them:
+ * "Double, taken 2 times".
+ */
+@Composable
+private fun PowerUpBars(taken: Map<PowerUp, Int>, colour: Color) {
+    val total = taken.values.sum()
+    val most = taken.values.maxOrNull() ?: 0
+    val countWidth = with(LocalDensity.current) { (DIGIT_WIDTH * most.toString().length.coerceAtLeast(2)).toDp() }
+    val density = LocalDensity.current
+    val iconSize = with(density) { ROLL_DIE_SIZE.toDp().coerceAtMost(ROLL_DIE_MAX_SIZE) }
+    val names = PowerUp.entries.map { stringResource(it.title) }
+    val nameStyle = MaterialTheme.typography.bodyMedium
+    val measurer = rememberTextMeasurer()
+    // Every row's bar starts in step, after the widest name.
+    val nameWidth = remember(names, nameStyle, density) {
+        with(density) { names.maxOf { measurer.measure(it, nameStyle, maxLines = 1).size.width }.toDp() }
+    }.coerceAtMost(POWER_UP_NAME_MAX_WIDTH)
+    HeadedTotal(stringResource(Res.string.game_power_ups_taken), total, pluralStringResource(Res.plurals.game_power_ups_taken_spoken, total, total))
+    Column(
+        modifier = Modifier.semantics { collectionInfo = CollectionInfo(rowCount = PowerUp.entries.size, columnCount = 1) },
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        PowerUp.entries.forEachIndexed { row, powerUp ->
+            val count = taken[powerUp] ?: 0
+            val name = names[row]
+            val spoken = joinClauses(listOf(name, pluralStringResource(Res.plurals.game_power_up_taken_spoken, count, count)))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ROLL_GAP),
+                modifier = Modifier.clearAndSetSemantics {
+                    contentDescription = spoken
+                    collectionItemInfo = CollectionItemInfo(rowIndex = row, rowSpan = 1, columnIndex = 0, columnSpan = 1)
+                },
+            ) {
+                // As it's drawn on the board.
+                Canvas(modifier = Modifier.size(iconSize)) { drawPowerUp(powerUp, center, size.minDimension / POWER_UP_ICON_SHARE) }
+                Text(
+                    name,
+                    style = nameStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.width(nameWidth),
+                )
+                Bar(count, most, colour, Alignment.CenterStart, Modifier.weight(1f))
+                Count(count, TextAlign.End, Modifier.width(countWidth))
+            }
+        }
+    }
+}
+
 /** How many squares the pawns a player moved have walked, [squares], under a heading: "142 tiles travelled" to a screen reader. */
 @Composable
 private fun SquaresTravelled(squares: Int) {
     HeadedTotal(stringResource(Res.string.game_squares_travelled), squares, pluralStringResource(Res.plurals.leaderboard_squares_travelled, squares, squares))
 }
 
-/** A [heading] with its [total] at the far end, read as one, [spoken]. */
+/** A [heading] with its [total] at the far end, read as one, [spoken], after any [icon], drawn as big as a power-up's art. */
 @Composable
-private fun HeadedTotal(heading: String, total: Int, spoken: String) {
-    Row(modifier = Modifier.clearAndSetSemantics { contentDescription = spoken }) {
+private fun HeadedTotal(heading: String, total: Int, spoken: String, icon: (@Composable (Dp) -> Unit)? = null) {
+    val iconSize = with(LocalDensity.current) { ROLL_DIE_SIZE.toDp().coerceAtMost(ROLL_DIE_MAX_SIZE) }
+    Row(modifier = Modifier.clearAndSetSemantics { contentDescription = spoken }, horizontalArrangement = Arrangement.spacedBy(ROLL_GAP)) {
+        if (icon != null) Box(modifier = Modifier.align(Alignment.CenterVertically)) { icon(iconSize) }
         Heading(heading, TextAlign.Start, Modifier.weight(1f).alignByBaseline())
         Text(total.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.alignByBaseline())
     }
 }
 
+/** A double: two dice in the die's style, overlapping, each showing a 6, the pair [size] big. */
+@Composable
+private fun DoublesIcon(size: Dp) {
+    val die = size * DOUBLES_DIE_SHARE
+    Box(modifier = Modifier.size(size)) {
+        SmallDie(DOUBLES_FACE, die, Modifier.align(Alignment.TopStart))
+        SmallDie(DOUBLES_FACE, die, Modifier.align(Alignment.BottomEnd))
+    }
+}
+
 /** [face] in the die's style, [size] big and still: drawn at the size its art is made for and scaled down, as its pips' margins don't shrink with it. */
 @Composable
-private fun SmallDie(face: Int, size: Dp) {
+private fun SmallDie(face: Int, size: Dp, modifier: Modifier = Modifier) {
     val scale = size / DIE_ART_SIZE
-    Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
         CompositionLocalProvider(LocalArtFrozen provides true, LocalDieCastsShadow provides false) {
             LocalGameVisualTheme.current.diceStyle.Die(
                 value = face,
@@ -282,6 +388,17 @@ private val DIGIT_WIDTH = 9.sp
 private val ROLL_DIE_SIZE = 22.sp
 private val ROLL_DIE_MAX_SIZE = 30.dp
 private val DIE_ART_SIZE = 44.dp
+
+/** The most room for a power-up's name, past which it's cut, and how big its art is drawn, its radius a share of the room for it. */
+private val POWER_UP_NAME_MAX_WIDTH = 160.dp
+private const val POWER_UP_ICON_SHARE = 2.2f
+
+/** How big a ghost's square is, of the room for its art: as big as its body. */
+private const val GHOST_ICON_SHARE = 1.05f
+
+/** A double's dice: their face, and how big each is, of the room for the pair. */
+private const val DOUBLES_FACE = 6
+private const val DOUBLES_DIE_SHARE = 0.7f
 
 /** How faint a count of none is. */
 private const val NONE_ALPHA = 0.6f

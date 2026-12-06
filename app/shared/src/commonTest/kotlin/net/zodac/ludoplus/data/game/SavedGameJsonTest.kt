@@ -12,6 +12,7 @@ import net.zodac.ludoplus.game.GameState
 import net.zodac.ludoplus.game.LogEntry
 import net.zodac.ludoplus.game.LudoEngine
 import net.zodac.ludoplus.game.MoveLog
+import net.zodac.ludoplus.game.PlayerState
 import net.zodac.ludoplus.game.Portals
 import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.model.BoardGeometry
@@ -485,6 +486,22 @@ class SavedGameJsonTest {
         val older = json.replace(",\"capturesOf\":{\"0\":2,\"3\":1}", "")
         check(older != json)
         assertEquals(3 to emptyMap<Int, Int>(), SavedGameJson.decode(older).state.players[2].let { it.captures to it.capturesOf })
+    }
+
+    @Test
+    fun `power-ups - portals - and doubles taken come back as they were saved - and a save from before they were kept has none`() {
+        fun roundTrip(mode: GameMode, change: (PlayerState) -> PlayerState, field: String): PlayerState {
+            val new = GameState.new(mode, 4, first = 1)
+            val saved = game(new.copy(players = new.players.mapIndexed { i, it -> if (i == 2) change(it) else it })).copy(mode = mode)
+            val json = SavedGameJson.encode(saved)
+            assertEquals(saved, SavedGameJson.decode(json))
+            val older = json.replace(field, "")
+            check(older != json)
+            return SavedGameJson.decode(older).state.players[2]
+        }
+        assertEquals(emptyMap(), roundTrip(GameMode.CHAOS, { it.copy(powerUpsTaken = mapOf(PowerUp.SWAP to 1, PowerUp.DOUBLE to 3)) }, ",\"powerUpsTaken\":{\"double\":3,\"swap\":1}").powerUpsTaken)
+        assertEquals(0, roundTrip(GameMode.PORTALS, { it.copy(portalsTaken = 4) }, ",\"portalsTaken\":4").portalsTaken)
+        assertEquals(0, roundTrip(GameMode.TWO_DICE, { it.copy(doubles = 2) }, ",\"doubles\":2").doubles)
     }
 
     @Test

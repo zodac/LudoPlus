@@ -32,6 +32,7 @@ import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PawnPosition
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
+import net.zodac.ludoplus.model.PowerUp
 import net.zodac.ludoplus.platform.LocalPlatformServices
 import net.zodac.ludoplus.game.StartedGame
 import net.zodac.ludoplus.ui.theme.LudoPlusTheme
@@ -208,6 +209,43 @@ class PlayerCardTest : UiTest() {
         tap("Ace")
         assertEquals(1, says("0 tiles travelled"))
     }
+
+    @Test
+    fun `a card's popup shows only the counts its game's rules have`() = uiTest(TestScreen(411, 891)) {
+        show(game(listOf(6, 6, 6, 6), names))
+        tap("Lucky")
+        assertEquals(listOf(0, 0, 0, 0), listOf("Portals taken", "Caught by ghosts", "Power-ups taken", "Doubles rolled").map(::drawn))
+    }
+
+    @Test
+    fun `a card's popup shows the portals taken - times caught by ghosts - each power-up taken - and doubles rolled - where the rules have them`() =
+        uiTest(TestScreen(411, 891)) {
+            show(
+                game(listOf(6, 6, 6, 6), names) { state ->
+                    state.copy(
+                        rules = state.rules.copy(portals = true, ghosts = true, powerUps = true, dice = 2),
+                        players = state.players.mapIndexed { i, it ->
+                            if (i == 1) it.copy(portalsTaken = 3, timesHaunted = 1, powerUpsTaken = mapOf(PowerUp.DOUBLE to 2, PowerUp.SWAP to 1), doubles = 4) else it
+                        },
+                    )
+                },
+            )
+            tap("Lucky")
+            assertEquals(listOf(1, 1, 1, 1), listOf("Portals taken", "Caught by ghosts", "Power-ups taken", "Doubles rolled").map(::drawn))
+            val spoken = listOf(
+                "3 portals taken", "Caught by a ghost 1 time", "3 power-ups taken",
+                "Double, taken 2 times", "Shield, taken 0 times", "Roll Again, taken 0 times", "Call Up, taken 0 times", "Swap, taken 1 time",
+                "4 doubles rolled",
+            )
+            assertEquals(List(spoken.size) { 1 }, spoken.map(::says))
+            listOf("Double", "Shield", "Roll Again", "Call Up", "Swap").forEachIndexed { index, name ->
+                val node = compose.onNodeWithContentDescription(spoken[3 + index]).fetchSemanticsNode()
+                assertEquals(index, node.config[SemanticsProperties.CollectionItemInfo].rowIndex, name)
+            }
+            show(game(listOf(6, 6, 6, 6), names) { it.copy(rules = it.rules.copy(portals = true, ghosts = true, powerUps = true, dice = 2)) })
+            tap("Ace")
+            assertEquals(List(4) { 1 }, listOf("0 portals taken", "Caught by a ghost 0 times", "0 power-ups taken", "0 doubles rolled").map(::says))
+        }
 
     @Test
     fun `captures by opponent leave out a partner - unless partners capture each other`() = uiTest(TestScreen(411, 891)) {

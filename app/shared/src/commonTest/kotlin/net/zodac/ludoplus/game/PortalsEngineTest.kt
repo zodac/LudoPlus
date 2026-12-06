@@ -159,6 +159,13 @@ class PortalsEngineTest {
     }
 
     @Test
+    fun `each portal a pawn goes through counts for its player - and a move through none doesn't`() {
+        val through = LudoEngine.move(LudoEngine.applyRoll(game(listOf(1, Y, Y, Y)), 2), 0)
+        assertEquals(listOf(1, 0), listOf(RED, GREEN).map { through.players[it].portalsTaken })
+        assertEquals(0, LudoEngine.move(LudoEngine.applyRoll(game(listOf(1, Y, Y, Y)), 1), 0).players[RED].portalsTaken)
+    }
+
+    @Test
     fun `a capture is only where the pawn comes out - never where it goes in`() {
         // Green's progress 42 is square 3 (13 + 42 = 55), and 49 is square 10.
         assertEquals(listOf(Move(0, 1, 10, via = 3)), game(listOf(1, Y, Y, Y), listOf(42, Y, Y, Y)).movesFor(2))

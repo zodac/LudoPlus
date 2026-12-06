@@ -35,7 +35,10 @@ object LudoEngine {
         val roll = dice.first()
         val second = dice.getOrNull(1)
         val player = state.current
-        val counted = state.players.replace(player) { it.copy(rolls = dice.fold(it.rolls) { counts, face -> counts + (face to (counts[face] ?: 0) + 1) }) }
+        val double = dice.size > 1 && dice.distinct().size == 1
+        val counted = state.players.replace(player) {
+            it.copy(rolls = dice.fold(it.rolls) { counts, face -> counts + (face to (counts[face] ?: 0) + 1) }, doubles = it.doubles + if (double) 1 else 0)
+        }
         // The first roll of a turn starts it; a roll again continues it.
         val started = state.copy(ghostMove = null, justLost = emptyList(), players = counted).let { next ->
             if (state.rollingAgain) next else PowerUps.tick(next).let { ticked -> ticked.copy(players = ticked.players.replace(player) { it.copy(turns = it.turns + 1) }) }
@@ -356,7 +359,11 @@ object LudoEngine {
             fresh
         } else {
             place(if (move.free) fresh else PowerUps.spendDouble(fresh), whose, pawn, Landing(move.to, move.captures, move.brokenShields))
-                .let { placed -> placed.copy(players = placed.players.replace(player) { it.copy(squaresMoved = it.squaresMoved + if (move.free) 0 else move.walked) }) }
+                .let { placed ->
+                    placed.copy(players = placed.players.replace(player) {
+                        it.copy(squaresMoved = it.squaresMoved + if (move.free) 0 else move.walked, portalsTaken = it.portalsTaken + if (move.via != null) 1 else 0)
+                    })
+                }
                 // The game's first pawn out of a yard starts every player's count of turns towards a free one.
                 .let { placed -> if (move.from == PawnPosition.YARD_PROGRESS && placed.pityFrom == null) placed.copy(pityFrom = placed.players.map { it.turns }) else placed }
                 // The pair it went through closes, and opens somewhere else.
@@ -374,7 +381,7 @@ object LudoEngine {
         val swaps = if (chances && !phase.swapping && isOnSwap(state, whose, move.to)) swapMoves(moved, whose, pawn, move.roll) else emptyList()
         if (swaps.isNotEmpty()) {
             val out = knockedOutBy(moved, move.captures)
-            return PowerUps.restock(moved.copy(powerUps = moved.powerUps - board.trackSquare(moved.players[whose].seat, move.to))).copy(
+            return PowerUps.restock(PowerUps.counted(moved.copy(powerUps = moved.powerUps - board.trackSquare(moved.players[whose].seat, move.to)), PowerUp.SWAP)).copy(
                 phase = phase.copy(moves = swaps, earned = phase.earned || (rules.rollAgainOnCapture && move.captures.isNotEmpty()), swapping = true),
                 yardTriesUsed = 0,
                 knockedOut = state.knockedOut + out,

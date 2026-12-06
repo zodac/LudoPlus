@@ -281,6 +281,34 @@
         <item quantity="one">Rolled a %1$d, %2$d time</item>
         <item quantity="other">Rolled a %1$d, %2$d times</item>
     </plurals>
+    <!-- Portals: under the tiles travelled, the heading over how many times the pawns the player moved have gone through a portal, as a screen reader says it. -->
+    <string name="game_portals_taken">Portals taken</string>
+    <plurals name="game_portals_taken_spoken">
+        <item quantity="one">%1$d portal taken</item>
+        <item quantity="other">%1$d portals taken</item>
+    </plurals>
+    <!-- Haunted House: under the tiles travelled, the heading over how many of the player's pawns ghosts have caught, as a screen reader says it. -->
+    <string name="game_caught_by_ghosts">Caught by ghosts</string>
+    <plurals name="game_caught_by_ghosts_spoken">
+        <item quantity="one">Caught by a ghost %1$d time</item>
+        <item quantity="other">Caught by a ghost %1$d times</item>
+    </plurals>
+    <!-- Power-ups: the heading over how many of each power-up the pawns the player moved have taken, as a screen reader says its total, and each power-up's count, after its name (power_up_double...). -->
+    <string name="game_power_ups_taken">Power-ups taken</string>
+    <plurals name="game_power_ups_taken_spoken">
+        <item quantity="one">%1$d power-up taken</item>
+        <item quantity="other">%1$d power-ups taken</item>
+    </plurals>
+    <plurals name="game_power_up_taken_spoken">
+        <item quantity="one">taken %1$d time</item>
+        <item quantity="other">taken %1$d times</item>
+    </plurals>
+    <!-- With two dice: under the rolls, the heading over how many of the player's rolls were doubles, as a screen reader says it. -->
+    <string name="game_doubles">Doubles rolled</string>
+    <plurals name="game_doubles_spoken">
+        <item quantity="one">%1$d double rolled</item>
+        <item quantity="other">%1$d doubles rolled</item>
+    </plurals>
     <string name="game_player_turn_spoken">playing now</string>
     <string name="game_player_place">%1$s place</string>
     <!-- While a player is still playing: their rank as the game stands (%1$s is "1st", "2nd"...), alone in it or level with another. Shown on their card as the number, on their colour; level with another, with an "=" (game_player_rank_tied, %1$d the number), which is only drawn: spoken, it would be read as "equals". -->

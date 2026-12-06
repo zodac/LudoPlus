@@ -373,6 +373,21 @@ class ChaosEngineTest {
     }
 
     @Test
+    fun `each power-up taken counts for its player by kind - a Swap once - as it's landed on - picked or not`() {
+        val doubled = game(listOf(1, Y, Y, Y), powerUps = mapOf(3 to PowerUp.DOUBLE)).play(2)
+        assertEquals(listOf(mapOf(PowerUp.DOUBLE to 1), emptyMap()), listOf(RED, GREEN).map { doubled.players[it].powerUpsTaken })
+        val landed = game(listOf(1, Y, Y, Y), listOf(5, Y, Y, Y), powerUps = mapOf(3 to PowerUp.SWAP)).play(2)
+        assertTrue(landed.awaiting.swapping)
+        assertEquals(mapOf(PowerUp.SWAP to 1), landed.players[RED].powerUpsTaken)
+        assertEquals(mapOf(PowerUp.SWAP to 1), LudoEngine.move(landed, 0, swap = PawnRef(GREEN, 0)).players[RED].powerUpsTaken)
+        val alone = game(listOf(1, Y, Y, Y), powerUps = mapOf(3 to PowerUp.SWAP)).play(2)
+        assertEquals(mapOf(PowerUp.SWAP to 1), alone.players[RED].powerUpsTaken)
+        // And another adds to them.
+        val again = doubled.copy(current = RED, powerUps = mapOf(5 to PowerUp.DOUBLE)).doubled(RED, rolls = 0).play(2)
+        assertEquals(mapOf(PowerUp.DOUBLE to 2), again.players[RED].powerUpsTaken)
+    }
+
+    @Test
     fun `Swap leaves no rivals sharing a square that isn't safe - nor a pawn where its way never goes`() {
         // Two of yellow's on square 14: one would be left with red's. On a safe square, the star on 8, it's no matter.
         assertEquals(emptyList(), game(listOf(1, Y, Y, Y), emptyYard(), listOf(40, 40, Y, Y)).swaps())

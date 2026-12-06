@@ -55,9 +55,15 @@ private fun DrawScope.drawPair(layout: BoardLayout, unit: Float, portal: Portal,
     for (square in listOf(portal.first, portal.second)) drawPortal(layout.trackSquare(square).centre * unit, unit * radius, symbol, portal.long)
 }
 
+/** A portal standing for them all, [radius] across from [centre], white edge and all: the first pair's, a short one. */
+internal fun DrawScope.drawPortalIcon(centre: Offset, radius: Float) = drawPortal(centre, radius / EDGE, symbol = 0, long = false)
+
+/** How far a portal's white edge is out, of its radius. */
+private const val EDGE = 1.06f
+
 private fun DrawScope.drawPortal(centre: Offset, radius: Float, symbol: Int, long: Boolean) {
     val tone = PortalColours[symbol]
-    drawCircle(Color.White, radius * 1.06f, centre)
+    drawCircle(Color.White, radius * EDGE, centre)
     drawCircle(BoardInk, radius, centre)
     drawCircle(Brush.radialGradient(listOf(lerp(tone, Color.Black, 0.75f), tone), centre, radius * 0.92f), radius * 0.92f, centre)
     if (long) {
