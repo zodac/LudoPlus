@@ -77,6 +77,24 @@ class StarBoardLayoutTest {
     }
 
     @Test
+    fun `a stretched square shares a side with the squares before and after it on the track - and no other`() {
+        val layout = layouts.first()
+        val track = (0..<layout.geometry.trackLength).map { layout.trackSquare(it) }
+        val columns = (0..<layout.geometry.seats).flatMap { seat -> (0..4).map { layout.homeColumnSquare(seat, it) } }
+        fun onSide(square: BoardSquare, point: Offset) = square.corners.indices.any { i ->
+            val (from, to) = square.corners[i] to square.corners[(i + 1) % square.corners.size]
+            abs((to - from).getDistance() - (point - from).getDistance() - (to - point).getDistance()) < 0.001f
+        }
+        for (i in track.indices.filter { !track[it].isUnit }) {
+            val neighbours = setOf((i - 1).mod(track.size), (i + 1) % track.size)
+            val others = track.indices.filter { it != i && it !in neighbours }.map { track[it] } + columns
+            // Two corners on its sides would be a side, or part of one, shared.
+            others.forEach { other -> assertTrue(other.corners.count { onSide(track[i], it) } <= 1, "square $i: $other") }
+            neighbours.forEach { assertTrue(track[it].corners.count { onSide(track[i], it) } >= 2, "square $i to $it") }
+        }
+    }
+
+    @Test
     fun `each seat's start square is on its own arm next to its yard - its star 3 up the next arm`() {
         for (layout in layouts) {
             val board = layout.geometry
@@ -99,7 +117,7 @@ class StarBoardLayoutTest {
                 val spots = (0..3).map { layout.yardSpot(seat, it) }
                 // Each spot in the court, and the whole pawn on it in the yard.
                 spots.forEach { assertTrue(inside(layout.yardCourt(seat), it), "${layout.geometry.seats} seats, seat $seat: $it") }
-                spots.forEach { assertTrue(inside(layout.yard(seat), it, layout.yardPawnRadiusOf(4)), "${layout.geometry.seats} seats, seat $seat: $it") }
+                spots.forEach { assertTrue(inside(layout.yardHull(seat), it, layout.yardPawnRadiusOf(4)), "${layout.geometry.seats} seats, seat $seat: $it") }
                 val gaps = spots.indices.flatMap { i -> (i + 1..<4).map { j -> (spots[i] - spots[j]).getDistance() } }
                 assertTrue(gaps.min() >= 2 * layout.yardSpotRadiusOf(4), "${layout.geometry.seats} seats: spots overlap")
                 assertTrue(layout.yardPawnRadiusOf(4) >= PAWN_RADIUS, "${layout.geometry.seats} seats: yard pawns smaller than a track pawn")
@@ -160,7 +178,7 @@ class StarBoardLayoutTest {
             val middle = Offset(layout.size / 2, layout.size / 2)
             for (seat in 0..<layout.geometry.seats) {
                 val corners = layout.yardCorners(seat)
-                val yard = layout.yard(seat)
+                val yard = layout.yardHull(seat)
                 val about = "${layout.geometry.seats} seats, seat $seat"
                 for (outline in listOf(yard, layout.yardCourt(seat))) {
                     val sides = strokes(outline)
@@ -185,7 +203,7 @@ class StarBoardLayoutTest {
     fun `a yard's court is as far from every one of its sides`() {
         for (layout in layouts) {
             for (seat in 0..<layout.geometry.seats) {
-                val (yard, court) = strokes(layout.yard(seat)) to strokes(layout.yardCourt(seat))
+                val (yard, court) = strokes(layout.yardHull(seat)) to strokes(layout.yardCourt(seat))
                 val middle = Offset(layout.size / 2, layout.size / 2)
                 val gaps = yard.zip(court) { outer, inner ->
                     val (from, to) = outer.first() to outer.last()
@@ -207,7 +225,10 @@ class StarBoardLayoutTest {
             val board = layout.geometry
             val centres = (0..<board.trackLength).map { layout.trackSquare(it).centre }
             for (seat in 0..<board.seats) {
-                assertTrue(centres.none { inside(layout.yard(seat), it) }, "${board.seats} seats, seat $seat")
+                assertTrue(centres.none { inside(layout.yardHull(seat), it) }, "${board.seats} seats, seat $seat")
+                // Nor do the corners it fills by the arms, past its hull: none is a track square's.
+                val filled = layout.yard(seat).filter { corner -> layout.yardHull(seat).none { (it - corner).getDistance() < 0.001f } }
+                assertTrue(centres.none { centre -> filled.any { (it - centre).getDistance() < 0.5f } }, "${board.seats} seats, seat $seat")
             }
         }
     }

@@ -583,9 +583,12 @@ private class MoveMotion(val moving: MovingPawn?, private val clock: State<Float
     }
 }
 
-/** A ring round the inside edge of [seat]'s yard, on a board of [unit] per square: whose turn it is. */
+/**
+ * A ring round the inside edge of [seat]'s yard, on a board of [unit] per square: whose turn it is. It follows the yard's hull,
+ * so a corner the yard fills by an arm keeps its colour between the ring and the square beside it.
+ */
 private fun DrawScope.drawTurnYard(layout: BoardLayout, unit: Float, seat: Int) {
-    val outline = layout.yard(seat)
+    val outline = layout.yardHull(seat)
     val path = Path().apply {
         outline.forEachIndexed { i, corner -> if (i == 0) moveTo(corner.x * unit, corner.y * unit) else lineTo(corner.x * unit, corner.y * unit) }
         close()

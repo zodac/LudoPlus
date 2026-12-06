@@ -35,6 +35,10 @@ The board, the player cards, the die, and the move log. The general rules are in
 - **`BoardLayout`** (`BoardLayout.kt`) places every square, yard, and home column: the classic 15x15 cross for 2 and 4
     players, a hexagon-like board for 3, and a star of arms for 5 to 8 (`BoardGeometry.forPlayers`). `BoardLayoutTest` and
     `StarBoardLayoutTest` hold it.
+- **The 3-player board's yard sides** have three tiles each. The two at the ends reach to the arm beside them, each along
+    the one arm tile it joins, never the next one out, so it's clear which tile leads to it (the maintainer, 2026-12-06).
+    The yard fills the corner each leaves by its arm, so `yard` isn't convex there: its court, spots, taps, and turn ring
+    are measured by `yardHull`, so the corner keeps the yard's colour between the ring and the tile.
 - **A round board's yards are round too**: the outer side of each, and of its court, is an arc about the board's middle (the
     maintainer, 2026-11-25). `BoardLayout.yard` gives it as many short sides, so a style that draws a yard side by side takes
     them from `strokes`, where an arc is one; `yardCorners` is its corners alone.

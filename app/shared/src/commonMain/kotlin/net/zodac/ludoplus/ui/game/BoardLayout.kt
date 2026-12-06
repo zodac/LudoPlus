@@ -41,11 +41,14 @@ sealed interface BoardLayout {
     /** The square of [seat]'s home column square [index] (0 nearest the track). */
     fun homeColumnSquare(seat: Int, index: Int): BoardSquare
 
-    /** The outline of [seat]'s yard, convex: a round side is many short ones. */
+    /** The outline of [seat]'s yard: a round side is many short ones. */
     fun yard(seat: Int): List<Offset>
 
+    /** [seat]'s yard as its court, spots, taps, and turn ring are measured by: convex, so [yard] itself where that is. */
+    fun yardHull(seat: Int): List<Offset> = yard(seat)
+
     /** Whether [point] is in [seat]'s yard. */
-    fun isInYard(seat: Int, point: Offset): Boolean = insideSides(yard(seat)).all { it.distanceTo(point) >= 0f }
+    fun isInYard(seat: Int, point: Offset): Boolean = insideSides(yardHull(seat)).all { it.distanceTo(point) >= 0f }
 
     /** The outline of [seat]'s yard's court, the plain inside round its pawns' spots; round where the yard is. */
     fun yardCourt(seat: Int): List<Offset>
@@ -208,7 +211,7 @@ sealed interface BoardLayout {
 
 /**
  * One square of a board, its [corners] in order round it. A track or home-column square is a unit square turned to its
- * arm, but for the yard-side squares of the three-seat board, which are stretched to meet the arms.
+ * arm, but for the end squares of the three-seat board's yard sides, which reach to the arms, each along the one arm square it joins.
  */
 data class BoardSquare(val corners: List<Offset>) {
     val centre: Offset = corners.reduce { a, b -> a + b } / corners.size.toFloat()
@@ -444,10 +447,10 @@ class StarBoardLayout(override val geometry: BoardGeometry) : BoardLayout {
         val out = yardSideOut(seat)
         return BoardSquare(
             when (index) {
-                // The end squares reach the arms, which lean away from the side.
-                0 -> listOf(from, from + step, from + step + out, from + out(seat) * 2f)
+                // The end squares reach the arms, which lean away from the side, along one arm square: the one they join.
+                0 -> listOf(from, from + step, from + step + out, from + out, from + out(seat))
                 1 -> listOf(from + step, from + step * 2f, from + step * 2f + out, from + step + out)
-                else -> listOf(from + step * 2f, to, to + out(seat + 1) * 2f, from + step * 2f + out)
+                else -> listOf(from + step * 2f, to, to + out(seat + 1), to + out, from + step * 2f + out)
             },
         )
     }
@@ -480,7 +483,19 @@ class StarBoardLayout(override val geometry: BoardGeometry) : BoardLayout {
         }
     }
 
-    override fun yard(seat: Int): List<Offset> = yardWithin(seat, 0f)
+    /**
+     * Its outline as drawn. On the three-seat board, it also fills the corners its yard side's end squares leave by each arm,
+     * so it isn't convex: [yardHull] is the outline its court, spots, taps, and turn ring are measured by.
+     */
+    override fun yard(seat: Int): List<Offset> = yardHull(seat).let { outline ->
+        if (!hexagon) return@let outline
+        val sideOut = yardSideOut(seat)
+        listOf(innerCorner(seat) + sideOut, innerCorner(seat) + out(seat)) + outline.drop(1).dropLast(1) +
+            listOf(nextInnerCorner(seat) + out(seat + 1), nextInnerCorner(seat) + sideOut)
+    }
+
+    /** Without the corners [yard] fills by the arms on the three-seat board. */
+    override fun yardHull(seat: Int): List<Offset> = yardWithin(seat, 0f)
 
     /** The outline of [seat]'s yard, shrunk by [by] on every side: its straight sides, and the arc between its arms' ends. */
     private fun yardWithin(seat: Int, by: Float): List<Offset> {
@@ -502,7 +517,7 @@ class StarBoardLayout(override val geometry: BoardGeometry) : BoardLayout {
 
     /** Each yard's widest circle, along the line through its middle: its court and spots are set round it. */
     private val yardCircles: List<Pair<Offset, Float>> = List(seats) { seat ->
-        val outline = yard(seat)
+        val outline = yardHull(seat)
         val corners = yardCorners(seat)
         val start = if (hexagon) (corners.first() + corners.last()) / 2f else corners.first()
         val direction = (corners[2] - start).let { it / it.getDistance() }
