@@ -250,11 +250,16 @@ sentence ("Alex swapped places with Sam.").
 **Haunted House** (`GameRules.ghosts`, `game/Ghosts.kt`; the maintainer, 2026-11-24). A ghost for every two players,
 nobody's. After every second turn a random one moves a die's roll of squares, either way, never onto another, and what it
 will do isn't shown. It sends every pawn on the square it lands on back to its yard, but for one safe there or in a
-blockade; it passes over the rest, and a pawn landing on it comes to no harm. A catch is nobody's capture: it counts in
-`PlayerState.timesHaunted`, not `timesCaptured`. Its chances are drawn from the seed, as Chaos's are. The move is
-`GameState.ghostMove`, shown after the turn it came after, at half a pawn's speed (`GHOST_STEP_MILLIS`, `GhostArt.kt`). Games
-run about 10% longer than Classic with two players, 25% with four, 50% with six, and 70% with eight (a simulation).
-TalkBack: "Tile 2, ghost, empty"; the log adds "A ghost caught Sam!" to the turn's line.
+blockade; it passes over the rest. A pawn ending a move on a ghost comes to no harm, and pushes it back (`Ghosts.pushed`;
+the maintainer, 2026-12-06): to a random tile of the sections (a seat's start square up to the next's) before its own, up
+to half the board's (`pushSections`, at least 1: 2 with two or four players, 1 with three, 4 with eight), never a safe
+tile, a pawn's, or another ghost's, catching nobody; with no such tile it stays. A catch is nobody's capture: it counts in
+`PlayerState.timesHaunted`, not `timesCaptured`. Its chances are drawn from the seed, as Chaos's are, and the CPU weighs a
+move with no push (`moveWithoutChances`). The move is `GameState.ghostMove`, shown after the turn it came after, at half a
+pawn's speed (`GHOST_STEP_MILLIS`, `GhostArt.kt`); the push is `GameState.ghostPush`, shown before it, after the move that
+landed, at twice a pawn's speed (`GHOST_PUSH_STEP_MILLIS`). Games ran about 10% longer than Classic with two players, 25%
+with four, 50% with six, and 70% with eight (a simulation, before pushes). TalkBack: "Tile 2, ghost, empty"; the log adds
+"A ghost fled 18 tiles back." and "A ghost caught Sam!" to the turn's line.
 
 **Custom modes** (`model/CustomMode.kt`, the maintainer, 2026-11-18). A name (unique among the player's and the
 built-in modes', whatever its case; at most 24 characters), a base mode, and at least one house rule (without one it

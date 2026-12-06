@@ -352,18 +352,12 @@ object SavedGameJson {
         }
         // The squares claimed, as (square, player) pairs.
         if (state.claimed.isNotEmpty()) put("claimed", JsonArray(state.claimed.entries.sortedBy { it.key }.map { (square, player) -> jsonInts(listOf(square, player)) }))
-        // The ghosts, and the move one has just made, for an online guest to see it made.
+        // The ghosts, and the push and move they have just made, for an online guest to see them made.
         if (state.rules.ghosts) {
             put("ghosts", jsonInts(state.ghosts))
             put("turnsSinceGhost", state.turnsSinceGhost)
-            state.ghostMove?.let { move ->
-                put("ghostMove", buildJsonObject {
-                    put("ghost", move.ghost)
-                    put("from", move.from)
-                    put("steps", move.steps)
-                    put("caught", encodePawns(move.caught))
-                })
-            }
+            state.ghostPush?.let { put("ghostPush", encodeGhostMove(it)) }
+            state.ghostMove?.let { put("ghostMove", encodeGhostMove(it)) }
         }
         // Each player's turns as the first pawn came out, which their turns towards a pawn out free count from.
         state.pityFrom?.let { put("pityFrom", jsonInts(it)) }
@@ -477,11 +471,14 @@ object SavedGameJson {
         require(ghosts.size == (if (rules.ghosts) Ghosts.count(playerCount) else 0) && ghosts.all { it in 0..<board.trackLength }) { "The ghosts aren't on the track" }
         val turnsSinceGhost = if (rules.ghosts) obj.int("turnsSinceGhost") else 0
         require(turnsSinceGhost >= 0) { "Negative turns" }
-        val ghostMove = obj.objOrNull("ghostMove")?.takeIf { rules.ghosts }?.let { move ->
+        fun ghostMoveAt(key: String) = obj.objOrNull(key)?.takeIf { rules.ghosts }?.let { move ->
             GhostMove(move.int("ghost"), move.int("from"), move.int("steps"), decodePawns(move.array("caught"))).also {
                 require(it.ghost in ghosts.indices && it.steps != 0) { "A ghost's move doesn't fit" }
             }
         }
+        val ghostMove = ghostMoveAt("ghostMove")
+        // Absent in a game saved before a pawn pushed a ghost.
+        val ghostPush = ghostMoveAt("ghostPush")
         // Absent before the first pawn came out, and in a game saved before it was kept: counted from the next to come out.
         val pityFrom = if ("pityFrom" in obj) obj.array("pityFrom").ints() else null
         require(pityFrom == null || (pityFrom.size == playerCount && pityFrom.indices.all { pityFrom[it] in 0..players[it].turns })) { "The turns a free pawn counts from don't fit" }
@@ -511,10 +508,11 @@ object SavedGameJson {
                 portalOpenings = portalOpenings,
                 powerUps = powerUps,
                 turnsToPowerUp = turnsToPowerUp,
-                claimed = claimed,
+            claimed = claimed,
                 ghosts = ghosts,
                 turnsSinceGhost = turnsSinceGhost,
                 ghostMove = ghostMove,
+                ghostPush = ghostPush,
                 pityFrom = pityFrom,
                 lostSquares = lostSquares,
                 justLost = justLost,
@@ -552,10 +550,11 @@ object SavedGameJson {
             portalOpenings = portalOpenings,
             powerUps = powerUps,
             turnsToPowerUp = turnsToPowerUp,
-                claimed = claimed,
+            claimed = claimed,
             ghosts = ghosts,
             turnsSinceGhost = turnsSinceGhost,
             ghostMove = ghostMove,
+            ghostPush = ghostPush,
             pityFrom = pityFrom,
             lostSquares = lostSquares,
             justLost = justLost,
@@ -601,6 +600,7 @@ object SavedGameJson {
         entry.place?.let { put("place", it) }
         if (entry.haunted.isNotEmpty()) put("haunted", encodePawns(entry.haunted))
         if (entry.vanished > 0) put("vanished", entry.vanished)
+        if (entry.ghostPushed > 0) put("ghostPushed", entry.ghostPushed)
         entry.turn?.let { put("turn", it) }
     }
 
@@ -610,6 +610,7 @@ object SavedGameJson {
         place = obj.intOrNull("place")?.also { require(it in 1..playerCount) { "No place $it" } },
         haunted = decodePawnsIn(obj, "haunted").also { pawns -> require(pawns.all { it.player in 0..<playerCount }) { "No player in $pawns" } },
         vanished = obj.intOrNull("vanished") ?: 0,
+        ghostPushed = obj.intOrNull("ghostPushed")?.also { require(it >= 0) { "A ghost pushed $it tiles" } } ?: 0,
         turn = obj.intOrNull("turn")?.also { require(it > 0) { "No turn $it" } },
     )
 
@@ -713,6 +714,13 @@ object SavedGameJson {
 
     /** Pawns as (player, pawn) pairs. */
     private fun encodePawns(pawns: List<PawnRef>): JsonArray = JsonArray(pawns.map { jsonInts(listOf(it.player, it.pawn)) })
+
+    private fun encodeGhostMove(move: GhostMove): JsonObject = buildJsonObject {
+        put("ghost", move.ghost)
+        put("from", move.from)
+        put("steps", move.steps)
+        put("caught", encodePawns(move.caught))
+    }
 
     private fun decodePawns(array: JsonArray): List<PawnRef> = array.items.map { item ->
         val pair = (item as? JsonArray)?.ints()?.takeIf { it.size == 2 } ?: throw JsonParseException("A pawn isn't a pair")

@@ -44,6 +44,8 @@ data class GameState(
     val turnsSinceGhost: Int = 0,
     /** The ghost's move that came after the last action, or null where it ended no turn or none was due. */
     val ghostMove: GhostMove? = null,
+    /** The ghost the last action's pawn landed on, pushed back ([Ghosts.pushed]) before any [ghostMove]: null where it landed on none. */
+    val ghostPush: GhostMove? = null,
     /** Where the rules have sudden death, the absolute track squares its last stage has taken: pawns step over them ([stepOn]). */
     val lostSquares: Set<Int> = emptySet(),
     /** The squares of [lostSquares] lost as the last action ended a turn: empty where it ended none, or took none. */

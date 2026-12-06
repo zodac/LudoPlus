@@ -169,6 +169,8 @@ lists them). **Easier:** Revenge Is Sweet (29%, against 16%), We're All Friends 
 ## Haunted House (a mode)
 
 A ghost's catch is nobody's capture (`timesHaunted`), so Untouchable, Stop Hitting Yourself, and the rest are of rivals' alone.
+A ghost a pawn lands on and pushes back (`Ghosts.pushed`) catches nobody, so it is no catch for any achievement; the rates
+here were simulated before pushes (2026-12-06).
 **Easier**, for the longer games: Six Pack (40%, against 7.3%), On The Warpath (21%, against 13%), and Time Flies.
 
 ## Custom modes (New Game)

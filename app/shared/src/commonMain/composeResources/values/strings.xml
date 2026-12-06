@@ -421,6 +421,11 @@
     <string name="game_event_swap_nobody">%1$s took Swap, but there was no pawn to swap with.</string>
     <!-- %1$s took a Roll Again after rolling a 6 before the roll that took it, so those no longer count towards the third that passes the turn. -->
     <string name="game_event_roll_again_sixes">%1$s took Roll Again, so their count of 6s in a row starts over.</string>
+    <!-- Haunted House: the pawn that moved landed on a ghost, which fled %1$d tiles back round the track. -->
+    <plurals name="game_event_ghost_pushed">
+        <item quantity="one">A ghost fled %1$d tile back.</item>
+        <item quantity="other">A ghost fled %1$d tiles back.</item>
+    </plurals>
     <!-- Haunted House: as the turn ended, a ghost landed on %1$s, a pawn or a list of them, so they went back to their yards. -->
     <string name="game_event_haunted">A ghost caught %1$s!</string>
     <!-- A heading in the move log, over the moves of one round (a turn for every player still in): %1$d counts the rounds from 1. -->
@@ -1314,7 +1319,7 @@
     <string name="rules_chaos_2">Only one power-up works in a move: a pawn moved onto another leaves it there. When the last of a kind is taken, another appears somewhere random at once. A random power-up also appears every one to five turns, up to two for each player, or seven with two or three players.</string>
     <string name="rules_chaos_3">Bouncing off a shield earns no roll unless your pawn captures where it settles. A pawn brought out of the yard can't bounce, so a shield doesn't stop it.</string>
     <string name="rules_haunted_house_1">In Haunted House, ghosts haunt the track, one for every two players. After every second turn one of them drifts up to 6 tiles, forwards or back, and you won't know which one or how far until it does.</string>
-    <string name="rules_haunted_house_2">A ghost sends every pawn on the tile it lands on back to its yard, whoever's they are, unless the tile is safe. Landing on a ghost yourself does no harm: it only catches pawns when it moves.</string>
+    <string name="rules_haunted_house_2">A ghost sends every pawn on the tile it lands on back to its yard, whoever's they are, unless the tile is safe. Land on a ghost yourself and it does you no harm, but flees back round the track into one of the stretches behind it, up to half the board away. It never stops on a safe tile, a pawn, or another ghost, and catches nobody as it flees.</string>
     <string name="rules_modes_records">Each mode has its own Leaderboard, its own page in Statistics, and achievements of its own.</string>
     <!-- The House Rules pages: an introduction, then each house rule (house_rule_*) as a line of its own (rules_house_rule_line), grouped by what they change. -->
     <string name="rules_house_rules_title">House Rules</string>

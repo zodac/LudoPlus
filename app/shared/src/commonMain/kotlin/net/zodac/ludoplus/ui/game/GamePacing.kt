@@ -105,6 +105,12 @@ fun travelMillis(move: Move, effect: PowerUpEffect? = null): Int =
 fun moveMillis(event: GameEvent.Moved, homeProgress: Int, flightMillis: Int = CAPTURE_FLIGHT_MILLIS): Int =
     travelMillis(event.move, event.effect) + afterLandingMillis(event.move, homeProgress, event.effect, recalled = event.recalled.isNotEmpty(), flightMillis)
 
+/** How long a ghost a pawn landed on takes to drift back a square ([GameState.ghostPush]): quicker than its own moves, as it flees. */
+const val GHOST_PUSH_STEP_MILLIS = PAWN_STEP_MILLIS / 2
+
+/** How long [push], a ghost pushed back by a pawn landing on it, drifts for. */
+fun ghostPushMillis(push: GhostMove): Int = abs(push.steps) * GHOST_PUSH_STEP_MILLIS
+
 /** How long [move]'s ghost drifts for, before any pawn it caught goes back. */
 fun ghostDriftMillis(move: GhostMove): Int = abs(move.steps) * GHOST_STEP_MILLIS
 
@@ -153,8 +159,8 @@ data class GamePacing(
 
     /**
      * How long the screen animates [event] for, on a board whose home is [homeProgress]: the roll's showing ([rollMillis]), or a move's
-     * travel and what follows its landing, then the [ghostMove] that came after it, or squares [vanishing], captured pawns
-     * going back for their [flights].
+     * travel and what follows its landing, then the [ghostPush] of a ghost it landed on and the [ghostMove] that came after it, or squares
+     * [vanishing], captured pawns going back for their [flights].
      */
     fun playOutMillis(
         event: GameEvent?,
@@ -162,7 +168,8 @@ data class GamePacing(
         ghostMove: GhostMove? = null,
         vanishing: Boolean = false,
         flights: CaptureFlights = CaptureFlights(),
-    ): Long = afterTurnMillis(ghostMove, vanishing, flights) + when (event) {
+        ghostPush: GhostMove? = null,
+    ): Long = afterTurnMillis(ghostPush, ghostMove, vanishing, flights) + when (event) {
         null -> 0L
         is GameEvent.Moved -> if (pawnsAnimated) moveMillis(event, homeProgress, flights.move).toLong() else 0L
         is GameEvent.Rolled, is GameEvent.NoMove, is GameEvent.RollAgainLimit -> rollShownMillis(event)
@@ -180,10 +187,14 @@ data class GamePacing(
 
     /** [playOutMillis] for the last action of [state], and what came after it. */
     fun playOutMillis(state: GameState): Long =
-        playOutMillis(state.lastEvent, state.board.homeProgress, state.ghostMove, state.justLost.isNotEmpty(), flights(state))
+        playOutMillis(state.lastEvent, state.board.homeProgress, state.ghostMove, state.justLost.isNotEmpty(), flights(state), state.ghostPush)
 
-    private fun afterTurnMillis(ghostMove: GhostMove?, vanishing: Boolean, flights: CaptureFlights): Long =
-        if (!pawnsAnimated) 0 else (ghostMove?.let { ghostMillis(it, flights.ghost) } ?: 0) + if (vanishing) VANISH_MILLIS.toLong() else 0
+    private fun afterTurnMillis(ghostPush: GhostMove?, ghostMove: GhostMove?, vanishing: Boolean, flights: CaptureFlights): Long =
+        if (!pawnsAnimated) {
+            0
+        } else {
+            (ghostPush?.let(::ghostPushMillis) ?: 0) + (ghostMove?.let { ghostMillis(it, flights.ghost) } ?: 0) + if (vanishing) VANISH_MILLIS.toLong() else 0
+        }
 
     companion object {
         /** How long a CPU pauses before each roll and move, so each can be followed. */

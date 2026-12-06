@@ -203,7 +203,7 @@ class RulesTextTest : UiTest() {
             "Haunted House",
             listOf(
                 "In Haunted House, ghosts haunt the track, one for every two players. After every second turn one of them drifts up to 6 tiles, forwards or back, and you won't know which one or how far until it does.",
-                "A ghost sends every pawn on the tile it lands on back to its yard, whoever's they are, unless the tile is safe. Landing on a ghost yourself does no harm: it only catches pawns when it moves.",
+                "A ghost sends every pawn on the tile it lands on back to its yard, whoever's they are, unless the tile is safe. Land on a ghost yourself and it does you no harm, but flees back round the track into one of the stretches behind it, up to half the board away. It never stops on a safe tile, a pawn, or another ghost, and catches nobody as it flees.",
                 "Each mode has its own Leaderboard, its own page in Statistics, and achievements of its own.",
             ),
             diagram = "Board: a game of Haunted House, with its two ghosts on the track, one 2 tiles ahead of a red pawn.",

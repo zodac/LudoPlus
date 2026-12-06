@@ -345,12 +345,16 @@ class BoardSemanticsTest : UiTest() {
             log = listOf(
                 LogEntry(GameEvent.NoMove(0, 3), haunted = listOf(PawnRef(1, 0), PawnRef(1, 1))),
                 LogEntry(GameEvent.Moved(0, 2, Move(0, 1, 3), finished = false), haunted = listOf(PawnRef(0, 0), PawnRef(2, 1))),
+                LogEntry(GameEvent.Moved(0, 2, Move(1, 1, 3), finished = false), ghostPushed = 1),
+                LogEntry(GameEvent.Moved(0, 2, Move(2, 1, 3), finished = false), ghostPushed = 18, haunted = listOf(PawnRef(2, 0))),
             ),
         )
         compose.onNodeWithContentDescription("Tile 2, ghost, Red pawn 1, 55 tiles from home").assertExists()
         compose.onNodeWithContentDescription("Tile 41, ghost, empty").assertExists()
         compose.onNodeWithContentDescription("Alex rolled 3 and had no move. A ghost caught Gambit's Pawn 1 and Pawn 2!").assertExists()
         compose.onNodeWithContentDescription("Alex's Pawn 1 moved 2 tiles. A ghost caught Alex's Pawn 1 and Sam's Pawn 2!").assertExists()
+        compose.onNodeWithContentDescription("Alex's Pawn 2 moved 2 tiles. A ghost fled 1 tile back.").assertExists()
+        compose.onNodeWithContentDescription("Alex's Pawn 3 moved 2 tiles. A ghost fled 18 tiles back. A ghost caught Sam's Pawn 1!").assertExists()
     }
 
     @Test

@@ -51,6 +51,7 @@ import net.zodac.ludoplus.resources.game_event_capture
 import net.zodac.ludoplus.resources.game_event_double
 import net.zodac.ludoplus.resources.game_event_finished
 import net.zodac.ludoplus.resources.game_event_first
+import net.zodac.ludoplus.resources.game_event_ghost_pushed
 import net.zodac.ludoplus.resources.game_event_haunted
 import net.zodac.ludoplus.resources.game_event_home
 import net.zodac.ludoplus.resources.game_event_knocked_out
@@ -247,10 +248,14 @@ private fun colourOf(game: StartedGame, seatColours: List<PlayerColour?>, player
     return seatColours.getOrNull(seat) ?: PlayerColour.defaultFor(seat)
 }
 
-/** What [entry] says in the log: "Alex rolled 3 and had no move.", "Alex's Pawn 2 moved 4 tiles.", "Alex captured Sam's Pawn 1 with Pawn 2." */
+/**
+ * What [entry] says in the log: "Alex rolled 3 and had no move.", "Alex's Pawn 2 moved 4 tiles.", "Alex captured Sam's Pawn 1 with Pawn 2.",
+ * then what a ghost did: "A ghost fled 18 tiles back.", "A ghost caught Sam's Pawn 1!"
+ */
 @Composable
 internal fun logLine(game: StartedGame, entry: LogEntry): String {
-    val line = eventLine(game, entry)
+    val moved = eventLine(game, entry)
+    val line = if (entry.ghostPushed == 0) moved else stringResource(Res.string.game_event_and, moved, pluralStringResource(Res.plurals.game_event_ghost_pushed, entry.ghostPushed, entry.ghostPushed))
     if (entry.vanished > 0) return stringResource(Res.string.game_event_and, line, pluralStringResource(Res.plurals.game_event_vanished, entry.vanished, entry.vanished))
     if (entry.haunted.isEmpty()) return line
     return stringResource(Res.string.game_event_and, line, stringResource(Res.string.game_event_haunted, pawnsNamed(game, entry.haunted)))

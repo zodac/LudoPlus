@@ -74,6 +74,19 @@ class GamePacingTest {
     }
 
     @Test
+    fun `a ghost a pawn lands on flees at twice a pawn's speed - after the move - and before the ghost due moves`() {
+        assertEquals(PAWN_STEP_MILLIS / 2, GHOST_PUSH_STEP_MILLIS)
+        assertEquals(18 * GHOST_PUSH_STEP_MILLIS, ghostPushMillis(GhostMove(0, 30, -18)))
+        val landing = GameEvent.Moved(1, 2, Move(0, 10, 12), finished = false)
+        assertEquals(2L * PAWN_STEP_MILLIS + 18 * GHOST_PUSH_STEP_MILLIS, pacing.playOutMillis(landing, HOME, ghostPush = GhostMove(0, 30, -18)))
+        assertEquals(
+            2L * PAWN_STEP_MILLIS + 18 * GHOST_PUSH_STEP_MILLIS + 3 * GHOST_STEP_MILLIS,
+            pacing.playOutMillis(landing, HOME, GhostMove(1, 5, -3), ghostPush = GhostMove(0, 30, -18)),
+        )
+        assertEquals(0, GamePacing(pawnsAnimated = false).playOutMillis(landing, HOME, ghostPush = GhostMove(0, 30, -18)))
+    }
+
+    @Test
     fun `with the motion off there is nothing to wait for but the think`() {
         val still = GamePacing(thinkMillis = 500, pawnsAnimated = false, dieAnimated = false)
         assertEquals(500, still.waitAfter(GameEvent.Rolled(1, 4), HOME))

@@ -178,7 +178,7 @@ fun LudoBoard(
     var held by remember { mutableStateOf<Int?>(null) }
     var tip by remember { mutableStateOf<PowerUpTip?>(null) }
     val motion = rememberMoveMotion(state, theme.pawns.lift, LocalCaptureAnimation.current)
-    val ghostMotion = rememberGhostMotion(state, LocalCaptureAnimation.current, theme.pawns.lift)
+    val ghostMotion = rememberGhostMotions(state, LocalCaptureAnimation.current, theme.pawns.lift)
     val vanish = rememberVanishMotion(state)
     val layout = BoardLayout.of(state.board)
     // Read here, so the board's layer below holds a number rather than the state, which changes every move.
@@ -334,7 +334,7 @@ fun LudoBoard(
             // The ghosts over the pawns, the drifting one and any it's catching on a layer of their own.
             if (state.rules.ghosts) {
                 Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { }) { with(ghostMotion) { drawStill(state, layout, size.minDimension / layout.size) } }
-                if (ghostMotion.drifting != null) {
+                if (ghostMotion.drifting) {
                     BoundedArt(modifier = Modifier.fillMaxSize()) {
                         with(ghostMotion) { drawDrift(size.minDimension / layout.size, theme.pawns, { pawnColours[it] }, moving = animating?.let { PawnRef(it.player, it.pawn) }) }
                     }

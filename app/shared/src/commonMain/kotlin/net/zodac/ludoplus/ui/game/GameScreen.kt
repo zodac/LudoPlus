@@ -389,7 +389,7 @@ private fun GameFeedback(state: GameState) {
     LaunchedEffect(ghostMove) {
         if (ghostMove == null || ghostMove === firstGhostMove || ghostMove.caught.isEmpty()) return@LaunchedEffect
         // As the ghost reaches them, once the turn before it has played out.
-        if (animated) lifecycle.delayWhileResumed(turnMillis(state, dieAnimated, capture) + ghostDriftMillis(ghostMove).toLong())
+        if (animated) lifecycle.delayWhileResumed(turnMillis(state, dieAnimated, capture) + (state.ghostPush?.let(::ghostPushMillis) ?: 0) + ghostDriftMillis(ghostMove).toLong())
         haptics.playCaptureBuzz()
         sounds.playCapture()
     }

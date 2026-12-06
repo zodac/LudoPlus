@@ -1,13 +1,24 @@
 package net.zodac.ludoplus.game
 
+import kotlin.math.abs
+
 /**
  * One line of a game's move log: an [event] that changed the game (a move, a roll with no move, or a turn ended by a run of
  * roll-again rolls), when it happened ([atEpochMillis], on the phone's clock), and for a move that brought its owner's
- * last pawn home, the [place] they had then (null while their team wasn't yet placed). [haunted] are the pawns a ghost caught as the turn
- * ended, and [vanished] how many squares were lost then. [turn] is which of its player's turns it was in, counted from 1, and so the
+ * last pawn home, the [place] they had then (null while their team wasn't yet placed). [ghostPushed] is how many squares back the ghost
+ * its pawn landed on was pushed (0 for none), [haunted] the pawns a ghost caught as the turn ended, and [vanished] how many squares were
+ * lost then. [turn] is which of its player's turns it was in, counted from 1, and so the
  * round of the table's turns (null where it isn't known).
  */
-data class LogEntry(val event: GameEvent, val atEpochMillis: Long = 0, val place: Int? = null, val haunted: List<PawnRef> = emptyList(), val vanished: Int = 0, val turn: Int? = null)
+data class LogEntry(
+    val event: GameEvent,
+    val atEpochMillis: Long = 0,
+    val place: Int? = null,
+    val haunted: List<PawnRef> = emptyList(),
+    val vanished: Int = 0,
+    val turn: Int? = null,
+    val ghostPushed: Int = 0,
+)
 
 /** The game screen's log of every move in a game, built up one state at a time. */
 object MoveLog {
@@ -23,7 +34,7 @@ object MoveLog {
         val place = (event as? GameEvent.Moved)?.takeIf { it.finished }?.let { after.placeOf(it.move.owner ?: it.player) }
         // A pawn out free comes as its player's turn starts, before the roll that counts it.
         val turn = after.players[event.player].turns + if (event is GameEvent.Moved && event.move.free) 1 else 0
-        return log + LogEntry(event, at, place, after.ghostMove?.caught.orEmpty(), after.justLost.size, turn)
+        return log + LogEntry(event, at, place, after.ghostMove?.caught.orEmpty(), after.justLost.size, turn, after.ghostPush?.steps?.let(::abs) ?: 0)
     }
 
     /**

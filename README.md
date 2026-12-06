@@ -51,7 +51,7 @@ Every mode has its own Leaderboard, its own page in Statistics, and achievements
     brings a pawn out of the yard (or saves one for the next pawn captured), and **Swap** trades places with any other
     pawn on the track.
 - **Haunted House**: ghosts drift round the track, a die's roll at a time and in either direction, and send any pawn
-    they land on back to its yard, unless it's safe.
+    they land on back to its yard, unless it's safe. Land on a ghost yourself and it flees back round the track.
 - **Portals**: one pair of portals on the track, open to every colour. End a move on one and come out at the other
     end, 7 tiles on or back. Then the pair closes and opens again somewhere else. Its first few places keep it between
     two players' start tiles; later, it can open across your own start tile, and take you most of the way round the

@@ -7,6 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import net.zodac.ludoplus.model.BoardGeometry
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.HouseRule
 import net.zodac.ludoplus.model.PawnPosition.Companion.YARD_PROGRESS
@@ -113,10 +114,63 @@ class HauntedHouseEngineTest {
     }
 
     @Test
-    fun `landing on a ghost does no harm`() {
-        val state = LudoEngine.move(LudoEngine.applyRoll(game(listOf(28, Y, Y, Y), due = false), 2), 0)
-        assertEquals(30, state.players[RED].pawns[0])
-        assertEquals(listOf(30, 45), state.ghosts)
+    fun `landing on a ghost does no harm - and pushes it back into the 2 sections before its own - never onto a safe square - a pawn - or a ghost`() {
+        // Red's 28 is square 28 and lands on the ghost on 30, in the section from 26; green's 3 is square 16 and 10 is 23.
+        val states = (0L..300L).map { seed ->
+            LudoEngine.move(LudoEngine.applyRoll(game(listOf(28, Y, Y, Y), listOf(3, 10, Y, Y), ghosts = listOf(30, 5), seed = seed, due = false), 2), 0)
+        }
+        for (state in states) {
+            assertEquals(30, state.players[RED].pawns[0])
+            assertEquals(listOf(3, 10, Y, Y), state.players[GREEN].pawns)
+            assertEquals(0, state.players.sumOf { it.timesHaunted })
+            val push = assertNotNull(state.ghostPush)
+            assertEquals(GhostMove(0, 30, push.steps), push)
+            assertEquals((30 + push.steps).mod(52), state.ghosts[0])
+            assertEquals(5, state.ghosts[1])
+            // Not due: the push is no ghost's move.
+            assertNull(state.ghostMove)
+        }
+        // Squares 0 to 25, but for the safe 0, 8, 13, and 21, green's 16 and 23, and the other ghost's 5.
+        assertEquals((0..25).toSet() - setOf(0, 8, 13, 21, 16, 23, 5), states.map { it.ghosts[0] }.toSet())
+        // The next action pushes nothing of its own.
+        assertNull(LudoEngine.applyRoll(states.first(), 1).ghostPush)
+    }
+
+    @Test
+    fun `a push goes back over half the board's sections - at least 1`() {
+        assertEquals(mapOf(2 to 2, 3 to 1, 4 to 2, 5 to 2, 6 to 3, 7 to 3, 8 to 4), (2..8).associateWith { Ghosts.pushSections(BoardGeometry.forPlayers(it).seats) })
+        for ((players, sections) in listOf(2 to 2, 3 to 1, 5 to 2, 8 to 4)) {
+            val board = BoardGeometry.forPlayers(players)
+            val rules = GameMode.HAUNTED_HOUSE.rules.forPlayers(players)
+            val landed = (0L..400L).mapNotNull { seed ->
+                val new = GameState.new(GameMode.HAUNTED_HOUSE, players, rules = rules, seed = seed)
+                // Red's pawn 2 squares short of a ghost a section and a half on, past its start, the rest in their yards.
+                val ghost = board.seatSpacing * 3 / 2
+                val state = new.copy(
+                    players = new.players.mapIndexed { i, side -> side.copy(pawns = if (i == 0) listOf(ghost - 2, Y, Y, Y) else listOf(Y, Y, Y, Y)) },
+                    ghosts = listOf(ghost) + List(new.ghosts.size - 1) { board.trackLength - 2 - it },
+                    turnsSinceGhost = 0,
+                )
+                LudoEngine.move(LudoEngine.applyRoll(state, 2), 0).ghosts[0]
+            }
+            // Each section back from the ghost's, the second, its own, counted from 0.
+            fun section(back: Int) = ((1 - back).mod(board.seats) * board.seatSpacing).let { it..<it + board.seatSpacing }
+            assertTrue(landed.all { square -> (1..sections).any { square in section(it) } && !board.isSafe(square) }, "$players players: $landed")
+            // As far back as the last of them.
+            assertTrue(landed.any { it in section(sections) }, "$players players: $landed")
+        }
+    }
+
+    @Test
+    fun `a pawn landing on a ghost as a turn ends pushes it - before the ghost due moves`() {
+        val states = (0L..100L).map { seed -> LudoEngine.move(LudoEngine.applyRoll(game(listOf(28, Y, Y, Y), seed = seed), 2), 0) }
+        for (state in states) {
+            val push = assertNotNull(state.ghostPush)
+            val moved = state.haunt
+            // The move that came after starts where the push left its ghost.
+            if (moved.ghost == push.ghost) assertEquals((30 + push.steps).mod(52), moved.from)
+            assertTrue(moved.ghost != 0 || moved.from != 30)
+        }
     }
 
     @Test
@@ -126,6 +180,11 @@ class HauntedHouseEngineTest {
             ExpectimaxStrategy().value(state, (state.phase as TurnPhase.AwaitingMove).moves.single())
         }
         assertEquals(1, values.distinct().size)
+        // Nor where one it lands on is pushed.
+        val landing = LudoEngine.applyRoll(game(listOf(28, Y, Y, Y)), 2)
+        val weighed = LudoEngine.moveWithoutChances(landing, (landing.phase as TurnPhase.AwaitingMove).moves.single())
+        assertEquals(listOf(30, 45), weighed.ghosts)
+        assertNull(weighed.ghostPush)
     }
 
     @Test
@@ -142,6 +201,7 @@ class HauntedHouseEngineTest {
                 }
                 assertEquals(players / 2, state.ghosts.toSet().size)
                 state.ghostMove?.let { assertTrue(abs(it.steps) in 1..6) }
+                state.ghostPush?.let { assertTrue(it.steps < 0 && it.caught.isEmpty()) }
             }
             return state
         }

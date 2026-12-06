@@ -40,7 +40,7 @@ object LudoEngine {
             it.copy(rolls = dice.fold(it.rolls) { counts, face -> counts + (face to (counts[face] ?: 0) + 1) }, doubles = it.doubles + if (double) 1 else 0)
         }
         // The first roll of a turn starts it; a roll again continues it.
-        val started = state.copy(ghostMove = null, justLost = emptyList(), players = counted).let { next ->
+        val started = state.copy(ghostMove = null, ghostPush = null, justLost = emptyList(), players = counted).let { next ->
             if (state.rollingAgain) next else PowerUps.tick(next).let { ticked -> ticked.copy(players = ticked.players.replace(player) { it.copy(turns = it.turns + 1) }) }
         }
         val rollsAgain = if (dice.size == 1) roll in rules.rollAgainRolls else rules.rollAgainOnDoubles && dice.distinct().size == 1
@@ -317,13 +317,14 @@ object LudoEngine {
      * A player with every pawn home is placed then, or in a team game with their team once every partner's are too. Where
      * the last standing wins, the game ends with one team left; where squares are claimed, the pawn may claim the one it
      * ends on, and the game ends with the last of them, or the first team home. A pair of portals the pawn goes through opens again
-     * somewhere else ([Portals.reopen]). A power-up the pawn ends on is taken ([PowerUps.take]). Landed on a Swap
+     * somewhere else ([Portals.reopen]). A power-up the pawn ends on is taken ([PowerUps.take]), and a ghost it ends on pushed back
+     * ([Ghosts.pushed]). Landed on a Swap
      * with a pawn to swap with, it waits there for the player to pick one, or none ([swap], [Move.swap]): the rest of the turn follows that pick.
      */
     fun move(state: GameState, pawn: Int, owner: Int? = null, die: Int? = null, swap: PawnRef? = null): GameState = move(state, pawn, owner, die, swap, chances = true)
 
     /**
-     * [move], with a power-up it ends on left alone, a portal it goes through opening nowhere again, and no ghost moving after it:
+     * [move], with a power-up it ends on left alone, a portal it goes through opening nowhere again, and no ghost pushed by it or moving after it:
      * for weighing a move by, whose chances nobody knows. A swap is no chance: one it could be followed by ([swapsAfter]) is made where [move] has it ([Move.swap]).
      */
     internal fun moveWithoutChances(state: GameState, move: Move): GameState = move(state, move.pawn, move.owner, move.roll, move.swap, chances = false)
@@ -354,7 +355,7 @@ object LudoEngine {
         val whose = move.ownerIn(state)
         val rules = state.rules
         val board = state.board
-        val fresh = state.copy(ghostMove = null, justLost = emptyList())
+        val fresh = state.copy(ghostMove = null, ghostPush = null, justLost = emptyList())
         val moved = if (phase.swapping) {
             fresh
         } else {
@@ -372,7 +373,7 @@ object LudoEngine {
         if (move.free) {
             // Out free as the turn starts: the player rolls next, their turn not yet begun.
             val out = knockedOutBy(moved, move.captures)
-            return claim(moved, whose, pawn, captured = move.captures.isNotEmpty()).copy(
+            return claim(if (chances) Ghosts.pushed(moved, whose, pawn) else moved, whose, pawn, captured = move.captures.isNotEmpty()).copy(
                 phase = TurnPhase.AwaitingRoll,
                 knockedOut = state.knockedOut + out,
                 lastEvent = GameEvent.Moved(player, used, move, finished = false, knockedOut = out),
@@ -388,11 +389,13 @@ object LudoEngine {
                 lastEvent = GameEvent.Moved(player, used, move, finished = false, knockedOut = out, effect = PowerUpEffect(PowerUp.SWAP), recalled = recalledIn(moved, move.captures)),
             )
         }
-        val (taken, effect) = when {
+        val (landed, effect) = when {
             phase.swapping || (!chances && swap != null) -> PowerUps.swap(moved, whose, pawn, checkNotNull(swap))
             chances -> PowerUps.take(moved, whose, pawn)
             else -> moved to null
         }
+        // A ghost where it comes to rest is pushed back.
+        val taken = if (chances) Ghosts.pushed(landed, whose, pawn) else landed
         val players = taken.players
         val captures = move.captures + effect?.captures.orEmpty()
         val recalled = recalledIn(taken, captures)

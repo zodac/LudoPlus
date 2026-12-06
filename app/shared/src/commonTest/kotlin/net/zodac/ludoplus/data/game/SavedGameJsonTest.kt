@@ -353,6 +353,7 @@ class SavedGameJsonTest {
     fun `every state of random Haunted House games comes back as it was saved - ghosts and the moves they make - and plays on the same`() {
         val random = Random(31)
         var caught = 0
+        var pushed = 0
         repeat(4) { index ->
             var state = GameState.new(GameMode.HAUNTED_HOUSE, 4, seed = index.toLong())
             while (!state.isFinished) {
@@ -360,6 +361,7 @@ class SavedGameJsonTest {
                 val back = SavedGameJson.decode(SavedGameJson.encode(saved))
                 assertEquals(saved, back)
                 caught += state.ghostMove?.caught?.size ?: 0
+                if (state.ghostPush != null) pushed++
                 state = when (val phase = state.phase) {
                     is TurnPhase.AwaitingMove -> phase.moves.random(random).let { move ->
                         LudoEngine.move(state, move).also { assertEquals(it, LudoEngine.move(back.state, move)) }
@@ -369,6 +371,7 @@ class SavedGameJsonTest {
             }
         }
         assert(caught > 0) { "No ghost caught a pawn" }
+        assert(pushed > 0) { "No pawn pushed a ghost" }
     }
 
     @Test

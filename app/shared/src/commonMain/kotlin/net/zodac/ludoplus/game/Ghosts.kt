@@ -13,7 +13,8 @@ data class GhostMove(val ghost: Int, val from: Int, val steps: Int, val caught: 
 /**
  * The ghosts that haunt the track ([net.zodac.ludoplus.model.GameRules.ghosts]): one for every two players. After every
  * second turn a random one of them moves, a die's roll of squares, either way. Only a ghost's move catches a pawn: one that
- * lands where a ghost is is none the worse. Pure, drawing from the state's seed, as [PowerUps] does.
+ * lands where a ghost is is none the worse, and pushes the ghost back ([pushed]). Pure, drawing from the state's seed, as
+ * [PowerUps] does.
  */
 internal object Ghosts {
 
@@ -58,6 +59,34 @@ internal object Ghosts {
             turnsSinceGhost = 0,
             ghostMove = GhostMove(ghost, from, steps, caught),
         )
+    }
+
+    /** How many sections of a board of [seats] a pushed ghost may go back over: half the board's, and at least 1. */
+    fun pushSections(seats: Int): Int = maxOf(1, seats / 2)
+
+    /**
+     * [state] with [owner]'s pawn [pawn] come to rest: where it's on a ghost's track square, that ghost pushed back against
+     * the direction of play, to a random square of the [pushSections] sections (a seat's start square up to the next's)
+     * before its own, but never one that's safe, or holds a pawn or another ghost. It catches nobody. Where there's no
+     * such square, it stays.
+     */
+    fun pushed(state: GameState, owner: Int, pawn: Int): GameState {
+        if (!state.rules.ghosts) return state
+        val board = state.board
+        val progress = state.players[owner].pawns[pawn]
+        if (progress !in 0..<board.trackSteps) return state
+        val from = board.trackSquare(state.players[owner].seat, progress)
+        val ghost = state.ghosts.indexOf(from).takeIf { it >= 0 } ?: return state
+        val section = from / board.seatSpacing
+        val taken = state.players.flatMap { side -> side.pawns.filter { it in 0..<board.trackSteps }.map { board.trackSquare(side.seat, it) } }.toSet() + state.ghosts
+        val squares = (1..pushSections(board.seats)).flatMap { back ->
+            val start = (section - back).mod(board.seats) * board.seatSpacing
+            start..<start + board.seatSpacing
+        }.filterNot { board.isSafe(it) || it in taken }
+        if (squares.isEmpty()) return state
+        val (random, drawn) = draw(state)
+        val to = squares.random(random)
+        return drawn.copy(ghosts = state.ghosts.replace(ghost) { to }, ghostPush = GhostMove(ghost, from, -(from - to).mod(board.trackLength)))
     }
 
     /** What to draw a chance from, and [state] with its seed moved on. */
