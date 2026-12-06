@@ -101,6 +101,11 @@ object BoardStyles : StyleCatalog<BoardStyle>(
             colour(OceanBoardStyle("ocean_deep", sand = Color(0xFFD3E9F2), shore = Color(0xFF0D3B66), water = Color(0xFF15507E), starfish = Color(0xFFFFB74D))),
         ),
         listOf(
+            colour(MetalBoardStyle("metal_silver", plate = Color(0xFFBAC1C8), seam = Color(0xFF3B4249))),
+            colour(MetalBoardStyle("metal_gold", plate = Color(0xFFD6B260), seam = Color(0xFF5A410E))),
+            colour(MetalBoardStyle("metal_gunmetal", plate = Color(0xFF555C64), seam = Color(0xFF1B1E22))),
+        ),
+        listOf(
             colour(ComicBoardStyle("comic_pop", paper = Color(0xFFFFF8E1), ink = Color(0xFF15151F), dots = Color(0xFF7FD3F0), burst = Color(0xFFFFE23D))),
             colour(ComicBoardStyle("comic_noir", paper = Color(0xFFF3F3F0), ink = Color(0xFF0D0D10), dots = Color(0xFFB4B4B8), burst = Color(0xFFFFFFFF))),
         ),

@@ -120,7 +120,7 @@ Play Games (`PLAY_GAMES.md`) and Google's list for the SDK
     - the house rules under "House rules", all eleven;
     - "Play together online" (the play app's online games, `NETPLAY.md`);
     - "Over 100 achievements" (110 today: 100 count towards completion, plus 10 Easter Eggs);
-    - the style counts (17 boards, 18 sets of pawns, 35 dice, and 20 backgrounds), as `README.md` gives them;
+    - the style counts (18 boards, 18 sets of pawns, 35 dice, and 20 backgrounds), as `README.md` gives them;
     - what "Google Play Games" says sign-in brings (`PLAY_GAMES.md`);
     - the purchases ("Unlock all styles", "Remove ads"; `PURCHASES.md`) and the ad banner (`ADS.md`).
 - **The banned-word rule applies.** Play also rejects listings that lean on another product's trademark.

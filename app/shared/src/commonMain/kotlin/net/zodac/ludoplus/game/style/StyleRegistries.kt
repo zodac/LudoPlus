@@ -42,6 +42,7 @@ import net.zodac.ludoplus.resources.style_colour_emerald
 import net.zodac.ludoplus.resources.style_colour_forestry
 import net.zodac.ludoplus.resources.style_colour_gift
 import net.zodac.ludoplus.resources.style_colour_gold
+import net.zodac.ludoplus.resources.style_colour_gunmetal
 import net.zodac.ludoplus.resources.style_colour_granite
 import net.zodac.ludoplus.resources.style_colour_green
 import net.zodac.ludoplus.resources.style_colour_green_and_purple
@@ -718,6 +719,15 @@ object BoardStyleRegistry : StyleRegistry(
                 StyleVariant("ocean_deep", Res.string.style_colour_deep),
             ),
             unlock = AchievementCount(WATER_SET_UNLOCK),
+        ),
+        StyleGroup(
+            Res.string.style_family_metal,
+            listOf(
+                StyleVariant("metal_silver", Res.string.style_colour_silver),
+                StyleVariant("metal_gold", Res.string.style_colour_gold),
+                StyleVariant("metal_gunmetal", Res.string.style_colour_gunmetal),
+            ),
+            unlock = AchievementCount(20),
         ),
         StyleGroup(
             Res.string.style_family_comic,

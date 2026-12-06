@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -407,6 +408,143 @@ class StoneBoardStyle(id: String, private val slab: Color, private val mortar: C
             val colour = if (random.nextBoolean()) fleck else Color.White
             drawCircle(colour.copy(alpha = 0.10f + random.nextFloat() * 0.14f), dot * (0.6f + random.nextFloat()), at)
         }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Metal
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * A metal board: each square a bevelled, brushed plate of [plate] set in dark [seam]s, the seats' plates enamelled in
+ * their colour, the yards riveted at their corners round a sunken court, and every plate brushed. The safe
+ * squares' stars are engraved.
+ */
+class MetalBoardStyle(id: String, private val plate: Color, private val seam: Color) : LayeredBoardStyle(id, plate) {
+    private val dark = plate.luminance() < DARK_PLATE
+    override val plain: Color = plate
+    override val court: Color = lerp(plate, seam, 0.22f)
+    override val line: Color = seam
+    override fun seatTone(colour: Color): Color = lerp(colour, plate, 0.1f)
+
+    override fun DrawScope.ground(extent: Size) = drawRect(seam, size = extent)
+
+    override fun DrawScope.drawSquare(topLeft: Offset, unit: Float, fill: Color, seat: Boolean) = drawPlate(squareRect(topLeft, unit), unit, fill)
+
+    /** A plate of [fill] in [rect], inside its seam, with its sheen and its bevel lit from the top left. */
+    private fun DrawScope.drawPlate(rect: Rect, unit: Float, fill: Color) {
+        val inner = rect.deflate(unit * 0.035f)
+        drawRect(fill, inner.topLeft, inner.size)
+        drawSheen(inner)
+        clipRect(inner.left, inner.top, inner.right, inner.bottom) { drawBrushing(inner, unit) }
+        val bevel = unit * 0.06f
+        val light = Path().apply {
+            moveTo(inner.left, inner.bottom); lineTo(inner.left, inner.top); lineTo(inner.right, inner.top)
+            lineTo(inner.right - bevel, inner.top + bevel); lineTo(inner.left + bevel, inner.top + bevel); lineTo(inner.left + bevel, inner.bottom - bevel)
+            close()
+        }
+        val shade = Path().apply {
+            moveTo(inner.left, inner.bottom); lineTo(inner.right, inner.bottom); lineTo(inner.right, inner.top)
+            lineTo(inner.right - bevel, inner.top + bevel); lineTo(inner.right - bevel, inner.bottom - bevel); lineTo(inner.left + bevel, inner.bottom - bevel)
+            close()
+        }
+        drawPath(light, Color.White.copy(alpha = 0.34f))
+        drawPath(shade, Color.Black.copy(alpha = 0.26f))
+    }
+
+    /** The polish across [bounds]: light at its top left, shadowed at its bottom right. */
+    private fun DrawScope.drawSheen(bounds: Rect) = drawRect(
+        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent, Color.Black.copy(alpha = 0.12f)), bounds.topLeft, bounds.bottomRight),
+        bounds.topLeft,
+        bounds.size,
+    )
+
+    /**
+     * The brushing on one plate, [bounds] its extent, cut to it by the caller: fine streaks of light and shade, each set
+     * one draw, so that none crosses a seam. Seeded by where the plate is.
+     */
+    private fun DrawScope.drawBrushing(bounds: Rect, unit: Float) {
+        val random = Random(id.hashCode() * 31 + (bounds.left / unit * 37 + bounds.top / unit * 17).roundToInt())
+        val streaks = List(4) { Path() }
+        repeat(maxOf(1, (bounds.width * bounds.height / (unit * unit) * STREAKS_A_TILE).roundToInt())) {
+            val at = Offset(bounds.left + random.nextFloat() * bounds.width, bounds.top + random.nextFloat() * bounds.height)
+            val length = unit * (0.3f + random.nextFloat() * 1.2f)
+            streaks[random.nextInt(streaks.size)].apply { moveTo(at.x - length / 2, at.y); lineTo(at.x + length / 2, at.y) }
+        }
+        val width = maxOf(0.5.dp.toPx(), unit * 0.012f)
+        drawPath(streaks[0], Color.White.copy(alpha = 0.16f), style = Stroke(width))
+        drawPath(streaks[1], Color.White.copy(alpha = 0.08f), style = Stroke(width))
+        drawPath(streaks[2], Color.Black.copy(alpha = 0.1f), style = Stroke(width))
+        drawPath(streaks[3], Color.Black.copy(alpha = 0.05f), style = Stroke(width))
+    }
+
+    /** A domed rivet of the board's metal at [at], with its shadow and a glint. */
+    private fun DrawScope.drawRivet(at: Offset, unit: Float) {
+        val radius = unit * 0.12f
+        drawCircle(Color.Black.copy(alpha = 0.4f), radius, at + Offset(unit * 0.025f, unit * 0.025f))
+        drawCircle(Brush.radialGradient(listOf(lerp(plate, Color.White, 0.55f), plate, lerp(plate, seam, 0.4f)), at - Offset(radius * 0.35f, radius * 0.35f), radius * 1.4f), radius, at)
+    }
+
+    /** A pawn's socket: a hole drilled in the court, its upper rim in shadow. */
+    private fun DrawScope.drawSocket(at: Offset, radius: Float, unit: Float, colour: Color) {
+        drawCircle(Color.Black.copy(alpha = 0.35f), radius * 1.06f, at + Offset(-unit * 0.03f, -unit * 0.03f))
+        drawCircle(lerp(colour, court, 0.35f), radius, at)
+    }
+
+    override fun DrawScope.drawStartBorder(topLeft: Offset, unit: Float) {
+        val edge = squareRect(topLeft, unit).deflate(unit * 0.1f)
+        if (dark) drawLightStartBorder(edge, unit) else drawRect(StartBorder, edge.topLeft, edge.size, style = Stroke(unit * START_BORDER_WIDTH))
+    }
+
+    override fun DrawScope.drawSafeMark(centre: Offset, unit: Float) {
+        drawPath(starPath(centre + Offset(unit * 0.025f, unit * 0.025f), unit * 0.34f), Color.White.copy(alpha = 0.4f))
+        drawPath(starPath(centre, unit * 0.34f), Color.Black.copy(alpha = 0.45f))
+    }
+
+    override fun DrawScope.drawYard(topLeft: Offset, unit: Float, colour: Color, spots: List<Offset>) {
+        val side = ClassicBoardLayout.YARD_SIZE * unit
+        drawPlate(Rect(topLeft, Size(side, side)), unit, colour)
+        drawRoundRectCourt(topLeft, unit)
+        drawRoundRect(Color.Black.copy(alpha = 0.3f), topLeft + Offset(unit, unit), Size(4 * unit, 4 * unit), CornerRadius(unit * 0.5f), style = Stroke(unit * 0.06f))
+        for (corner in listOf(Offset(0.5f, 0.5f), Offset(side / unit - 0.5f, 0.5f), Offset(0.5f, side / unit - 0.5f), Offset(side / unit - 0.5f, side / unit - 0.5f))) {
+            drawRivet(topLeft + corner * unit, unit)
+        }
+        for (spot in spots) drawSocket(spot, unit * 0.58f, unit, colour)
+    }
+
+    override fun DrawScope.drawYardShape(outline: List<Offset>, court: List<Offset>, spots: List<Offset>, spotRadius: Float, unit: Float, colour: Color) {
+        // A plate of the yard's shape, set in the seams and bevelled as each square is.
+        val inner = inset(outline, unit * 0.035f)
+        drawBevelledShape(inner, unit * 0.06f, colour, Color.White.copy(alpha = 0.34f), Color.Black.copy(alpha = 0.26f))
+        val shape = inner.toPath()
+        clipPath(shape) {
+            drawSheen(shape.getBounds())
+            drawBrushing(shape.getBounds(), unit)
+        }
+        val sunk = court.toPath()
+        drawPath(sunk, this@MetalBoardStyle.court)
+        drawPath(sunk, Color.Black.copy(alpha = 0.3f), style = Stroke(unit * 0.06f))
+        for (stroke in strokes(inset(outline, unit * 0.5f))) drawRivet(stroke.first(), unit)
+        val scale = spotScale(spotRadius, unit)
+        for (spot in spots) drawSocket(spot, unit * 0.58f * scale, unit, colour)
+    }
+
+    override fun DrawScope.drawHomeTriangle(points: List<Offset>, unit: Float, colour: Color) {
+        val triangle = points.toPath()
+        drawPath(triangle, colour)
+        clipPath(triangle) {
+            drawSheen(triangle.getBounds())
+            drawBrushing(triangle.getBounds(), unit)
+        }
+        drawPath(triangle, line, style = Stroke(1.dp.toPx()))
+    }
+
+    private companion object {
+        /** How dark a plate is, at most, for its start borders to be drawn light. */
+        const val DARK_PLATE = 0.3f
+
+        /** How many brush streaks run over a plate, for each tile's worth of it. */
+        const val STREAKS_A_TILE = 5f
     }
 }
 

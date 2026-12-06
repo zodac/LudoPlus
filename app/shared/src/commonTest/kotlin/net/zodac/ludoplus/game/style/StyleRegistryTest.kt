@@ -62,24 +62,24 @@ class StyleRegistryTest {
     }
 
     @Test
-    fun `the boards are seventeen families - each with a die or background of its name locked with it`() {
+    fun `the boards are eighteen families - each with a die or background of its name locked with it`() {
         assertEquals(
             listOf(
-                "classic", "wood", "ocean", "comic", "patchwork", "candy", "obsidian", "disco", "retro", "paper", "starry", "groovy", "stone", "meadow",
+                "classic", "wood", "ocean", "metal", "comic", "patchwork", "candy", "obsidian", "disco", "retro", "paper", "starry", "groovy", "stone", "meadow",
                 "circuit", "bestagons", "neon",
             ),
             BoardStyleRegistry.groups.map { it.name.key.removePrefix("style_family_") },
         )
         assertEquals(
             listOf(
-                "classic_cream", "wood_oak", "wood_walnut", "ocean_lagoon", "ocean_deep", "comic_pop", "comic_noir", "patchwork_cotton", "patchwork_denim",
-                "candy_bubblegum", "candy_mint", "obsidian_lava", "obsidian_blue", "disco_night", "retro_blue", "paper_pencil", "paper_blueprint",
+                "classic_cream", "wood_oak", "wood_walnut", "ocean_lagoon", "ocean_deep", "metal_silver", "metal_gold", "metal_gunmetal", "comic_pop",
+                "comic_noir", "patchwork_cotton", "patchwork_denim", "candy_bubblegum", "candy_mint", "obsidian_lava", "obsidian_blue", "disco_night", "retro_blue", "paper_pencil", "paper_blueprint",
                 "starry_midnight", "groovy_amber", "groovy_purple", "stone_slate", "stone_sandstone", "meadow_green", "circuit_green", "circuit_black",
                 "bestagons_honey", "bestagons_charcoal", "neon_night",
             ),
             BoardStyleRegistry.ids,
         )
-        for (family in listOf("wood", "ocean", "obsidian", "retro", "starry", "stone", "meadow", "neon")) {
+        for (family in listOf("wood", "ocean", "metal", "obsidian", "retro", "starry", "stone", "meadow", "neon")) {
             assertEquals(group(DiceStyleRegistry, family).unlock, group(BoardStyleRegistry, family).unlock, family)
         }
         for (family in listOf("circuit", "bestagons")) {

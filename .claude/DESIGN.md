@@ -615,7 +615,7 @@ board or pawn tile on the Styles page is a corner of the board (`BoardCornerPrev
 seat 0) with three pawns, one on its start square, and the next seat's pawn on the track, in the default seat colours, the tile's style drawn
 with the player's pick of the other.
 
-The boards are Classic, Wood, Ocean, Comic, Patchwork, Candy, Obsidian, Disco, Retro, Paper, Starry, Groovy, Stone,
+The boards are Classic, Wood, Ocean, Metal, Comic, Patchwork, Candy, Obsidian, Disco, Retro, Paper, Starry, Groovy, Stone,
 Meadow, Circuit, Bestagons, and Neon. Every family but Classic is a `LayeredBoardStyle` (`ui/style/BoardFamilies.kt`
 and `PlayfulBoardFamilies.kt`): a ground, the squares, the yards, the home triangles, the safe squares'
 marks, the start squares' borders, and a finish over it all (grain, speckle), each the family's own, with the seats' colours drawn through its
@@ -658,7 +658,7 @@ Each category is two lists in the same order:
 - **The Classic family** comes first in every category and is free. Its first colour is the default: the cream board,
     glossy pawns, the ivory die, and the navy felt.
 - **A style with a counterpart of the same name is unlocked by the same thing** in every category that has one:
-    Stone opens at 65 achievements, Neon and RGB at 100, the water set (the Ocean board, die, and background) at
+    Metal opens at 20 achievements, Stone at 65, Neon and RGB at 100, the water set (the Ocean board, die, and background) at
     15 (`WATER_SET_UNLOCK`). A board family locks with the die or background of its name; those with neither
     open at a count of their own: Comic 20, Patchwork 25, Candy 30, Disco 40, Paper 50, and Groovy 60.
     `StyleRegistryTest` checks every family name across the categories.
