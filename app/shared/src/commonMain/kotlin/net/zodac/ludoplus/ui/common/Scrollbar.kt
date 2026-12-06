@@ -13,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
@@ -29,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.foundation.gestures.DraggableState
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -38,11 +38,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
@@ -108,10 +106,8 @@ private class ScrollbarMemory {
     val knownItemSizes = mutableMapOf<Int, Int>()
     var frozenContentSize: Float? = null
 
-    /** Where the thumb was last drawn, in px, for its handle and a drag along the track. */
-    var thumbTop by mutableFloatStateOf(0f)
-    var thumbHeight by mutableFloatStateOf(0f)
-    var trackHeight = 0f
+    /** Where the thumb was last drawn, for its handle and a drag along the track. */
+    val thumb = ThumbPlace()
 
     /** How far along its travel a held thumb is, which it follows rather than the list. Null while it isn't held. */
     var heldFraction by mutableStateOf<Float?>(null)
@@ -218,21 +214,22 @@ fun BoxScope.LazyListScrollbar(
     val showScrollbar by remember(listState) { derivedStateOf { listState.canScrollForward || listState.canScrollBackward } }
     if (!showScrollbar) return
 
-    val thumbColor = MaterialTheme.colorScheme.primary
-    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val colours = scrollbarColours()
     val memory = remember(listState) { ScrollbarMemory() }
 
     // As big as the list makes the parent, never a say in it: a bar still composed when the list turns short would hold it tall.
     Box(modifier = Modifier.matchParentSize()) {
-        Canvas(
+        Box(
             modifier = modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()
                 .width(SCROLLBAR_THICKNESS),
         ) {
-            drawLazyListScrollbar(listState, memory, trackColor, thumbColor, contentTypeOf, sizeOf)
+            Canvas(modifier = Modifier.matchParentSize()) {
+                drawLazyListScrollbar(listState, memory, colours, contentTypeOf, sizeOf)
+            }
+            LazyListThumbHandle(listState, memory, contentTypeOf, sizeOf)
         }
-        ThumbHandle(listState, memory, modifier, contentTypeOf, sizeOf)
     }
 }
 
@@ -240,15 +237,14 @@ fun BoxScope.LazyListScrollbar(
 private fun DrawScope.drawLazyListScrollbar(
     listState: LazyListState,
     memory: ScrollbarMemory,
-    trackColor: Color,
-    thumbColor: Color,
+    colours: ScrollbarColours,
     contentTypeOf: ((Int) -> Any?)?,
     sizeOf: ((Int) -> Int?)?,
 ) {
     // Asked again here: new content that fits is only known not to scroll once it's laid out, a frame after the bar was composed.
     if (!listState.canScrollForward && !listState.canScrollBackward) return
 
-    drawRoundRect(color = trackColor, cornerRadius = CornerRadius(size.width / 2))
+    drawTrack(Orientation.Vertical, colours.track)
 
     val layoutInfo = listState.layoutInfo
     val totalItems = layoutInfo.totalItemsCount
@@ -297,9 +293,6 @@ private fun DrawScope.drawLazyListScrollbar(
     val estimatedContentSize = memory.frozenContentSize
         ?: (itemsSize(0, totalItems) + itemSpacing * (totalItems - 1)).also { memory.frozenContentSize = it }
 
-    val thumbFraction = (viewportSize / estimatedContentSize).coerceIn(MIN_THUMB_FRACTION, 1f)
-    val thumbHeight = size.height * thumbFraction
-
     val anchor = anchorItem(visibleItems)
     // How far the list has scrolled, in pixels: every item before the anchor's known (or, if not yet
     // seen, estimated) size, less where the anchor is - `offset` is negative once its top has
@@ -318,33 +311,20 @@ private fun DrawScope.drawLazyListScrollbar(
         !listState.canScrollBackward -> 0f
         else -> (scrolledPastSize / (scrolledPastSize + remainingSize).coerceAtLeast(1f)).coerceIn(0f, 1f)
     }
-    val thumbOffsetY = (size.height - thumbHeight) * scrollFraction
-    memory.thumbTop = thumbOffsetY
-    memory.thumbHeight = thumbHeight
-    memory.trackHeight = size.height
-
-    // Thicker about its middle while held, so it's the same whichever side the bar's on.
-    val thumbThickness = if (memory.heldFraction != null) HELD_THUMB_THICKNESS.toPx() else size.width
-    drawRoundRect(
-        color = thumbColor,
-        topLeft = Offset((size.width - thumbThickness) / 2, thumbOffsetY),
-        size = Size(thumbThickness, thumbHeight),
-        cornerRadius = CornerRadius(thumbThickness / 2),
-    )
+    drawThumb(Orientation.Vertical, memory.thumb, viewportSize, estimatedContentSize, scrollFraction, colours.thumb)
 }
 
-/** What takes the touch on a [LazyListScrollbar]'s thumb: a box centred on the thumb, and only there. */
+/** What takes the touch on a [LazyListScrollbar]'s thumb: a [ThumbHandle], pulling the list to where the thumb is held. */
 @Composable
-private fun BoxScope.ThumbHandle(
+private fun LazyListThumbHandle(
     listState: LazyListState,
     memory: ScrollbarMemory,
-    modifier: Modifier,
     contentTypeOf: ((Int) -> Any?)?,
     sizeOf: ((Int) -> Int?)?,
 ) {
-    val density = LocalDensity.current
+    val thumb = memory.thumb
     val dragState = rememberDraggableState { delta ->
-        val fraction = ((memory.heldFraction ?: 0f) + delta / (memory.trackHeight - memory.thumbHeight).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        val fraction = ((memory.heldFraction ?: 0f) + delta / thumb.travel.coerceAtLeast(1f)).coerceIn(0f, 1f)
         memory.heldFraction = fraction
         val layoutInfo = listState.layoutInfo
         val known = memory.knownItemSizes
@@ -364,30 +344,12 @@ private fun BoxScope.ThumbHandle(
             listState.requestScrollToItem(index, offset)
         }
     }
-    Box(
-        modifier = modifier
-            .align(Alignment.TopEnd)
-            .offset {
-                val handleHeight = maxOf(memory.thumbHeight, THUMB_HANDLE_SIZE.toPx())
-                IntOffset(
-                    // Centred across the bar, which sits at this box's end.
-                    x = ((THUMB_HANDLE_SIZE - SCROLLBAR_THICKNESS).toPx() / 2).roundToInt(),
-                    y = (memory.thumbTop + (memory.thumbHeight - handleHeight) / 2).roundToInt(),
-                )
-            }
-            .width(THUMB_HANDLE_SIZE)
-            .heightIn(min = THUMB_HANDLE_SIZE)
-            .height(with(density) { memory.thumbHeight.toDp() })
-            .clearAndSetSemantics {}
-            .draggable(
-                state = dragState,
-                orientation = Orientation.Vertical,
-                startDragImmediately = true,
-                onDragStarted = {
-                    memory.heldFraction = (memory.thumbTop / (memory.trackHeight - memory.thumbHeight).coerceAtLeast(1f)).coerceIn(0f, 1f)
-                },
-                onDragStopped = { memory.heldFraction = null },
-            ),
+    ThumbHandle(
+        thumb,
+        Orientation.Vertical,
+        dragState,
+        onDragStarted = { memory.heldFraction = (thumb.start / thumb.travel.coerceAtLeast(1f)).coerceIn(0f, 1f) },
+        onDragStopped = { memory.heldFraction = null },
     )
 }
 
@@ -396,6 +358,105 @@ private fun BoxScope.ThumbHandle(
  * so "can scroll") for its first frame, which drew a bar flashing up on content that fits.
  */
 private fun ScrollState.measuredMaxValue(): Int = if (maxValue == Int.MAX_VALUE) 0 else maxValue
+
+/** A bar's colours: a `primary` thumb on a `surfaceContainerHighest` track. */
+private class ScrollbarColours(val thumb: Color, val track: Color)
+
+@Composable
+private fun scrollbarColours() = ScrollbarColours(thumb = MaterialTheme.colorScheme.primary, track = MaterialTheme.colorScheme.surfaceContainerHighest)
+
+/**
+ * Where a bar's thumb was last drawn along its track, in px - from [start], [length] long, on a track [trackLength] long - how
+ * much further the content scrolls than it shows ([range]), and whether the thumb is held.
+ */
+private class ThumbPlace {
+    var start by mutableFloatStateOf(0f)
+    var length by mutableFloatStateOf(0f)
+    var trackLength = 0f
+    var range = 0f
+    var held by mutableStateOf(false)
+
+    /** How far the thumb can move along its track. */
+    val travel: Float get() = trackLength - length
+}
+
+/** The track of a bar running along [orientation]: a [SCROLLBAR_THICKNESS] line down the middle of this canvas, end to end. */
+private fun DrawScope.drawTrack(orientation: Orientation, colour: Color) = drawAlong(orientation, 0f, mainLength(orientation), SCROLLBAR_THICKNESS.toPx(), colour)
+
+/**
+ * The thumb of a bar running along [orientation], noted in [thumb]: as much of the track as the [viewport] shows of the
+ * [content] (never less than [MIN_THUMB_FRACTION] of it), [fraction] of the way along, and thicker about its middle while held.
+ */
+private fun DrawScope.drawThumb(orientation: Orientation, thumb: ThumbPlace, viewport: Float, content: Float, fraction: Float, colour: Color) {
+    val track = mainLength(orientation)
+    val length = thumbLength(track, viewport, content)
+    thumb.length = length
+    thumb.start = (track - length) * fraction
+    thumb.trackLength = track
+    thumb.range = (content - viewport).coerceAtLeast(0f)
+    drawAlong(orientation, thumb.start, length, (if (thumb.held) HELD_THUMB_THICKNESS else SCROLLBAR_THICKNESS).toPx(), colour)
+}
+
+/** How long a thumb is on a [track]: as much of it as the [viewport] shows of the [content], never less than [MIN_THUMB_FRACTION]. */
+private fun thumbLength(track: Float, viewport: Float, content: Float): Float = track * (viewport / content).coerceIn(MIN_THUMB_FRACTION, 1f)
+
+private fun DrawScope.mainLength(orientation: Orientation): Float = if (orientation == Orientation.Vertical) size.height else size.width
+
+/** A rounded bar [thickness] across, centred across this canvas, from [start] along [orientation] for [length]. */
+private fun DrawScope.drawAlong(orientation: Orientation, start: Float, length: Float, thickness: Float, colour: Color) {
+    val vertical = orientation == Orientation.Vertical
+    val across = ((if (vertical) size.width else size.height) - thickness) / 2
+    drawRoundRect(
+        color = colour,
+        topLeft = if (vertical) Offset(across, start) else Offset(start, across),
+        size = if (vertical) Size(thickness, length) else Size(length, thickness),
+        cornerRadius = CornerRadius(thickness / 2),
+    )
+}
+
+/**
+ * What takes the touch on a bar's thumb: a box centred on the [thumb] as last drawn, at least [THUMB_HANDLE_SIZE] each way,
+ * held from the moment it's pressed. It reports no size, so its reach is over what's around the bar, and nothing moves for it.
+ * Silent to a screen reader, which scrolls by its own actions.
+ */
+@Composable
+private fun ThumbHandle(
+    thumb: ThumbPlace,
+    orientation: Orientation,
+    dragState: DraggableState,
+    onDragStarted: () -> Unit = {},
+    onDragStopped: () -> Unit = {},
+) {
+    Box(
+        modifier = Modifier
+            .layout { measurable, constraints ->
+                val minimum = THUMB_HANDLE_SIZE.roundToPx()
+                val length = maxOf(thumb.length.roundToInt(), minimum)
+                val start = (thumb.start + (thumb.length - length) / 2).roundToInt()
+                if (orientation == Orientation.Vertical) {
+                    val placeable = measurable.measure(Constraints.fixed(minimum, length))
+                    layout(0, 0) { placeable.place(x = (constraints.maxWidth - minimum) / 2, y = start) }
+                } else {
+                    val placeable = measurable.measure(Constraints.fixed(length, minimum))
+                    layout(0, 0) { placeable.place(x = start, y = (constraints.maxHeight - minimum) / 2) }
+                }
+            }
+            .clearAndSetSemantics {}
+            .draggable(
+                state = dragState,
+                orientation = orientation,
+                startDragImmediately = true,
+                onDragStarted = {
+                    thumb.held = true
+                    onDragStarted()
+                },
+                onDragStopped = {
+                    thumb.held = false
+                    onDragStopped()
+                },
+            ),
+    )
+}
 
 /**
  * A minimal drawn scrollbar for a plain (non-lazy) horizontally-scrolling `Row` - the same gap
@@ -413,162 +474,40 @@ private fun ScrollState.measuredMaxValue(): Int = if (maxValue == Int.MAX_VALUE)
  * belongs as an ordinary sibling placed right after the `Row` it measures. It emits no layout node at
  * all (not even a zero-sized one) while there's nothing to scroll, so a category with only one tile
  * doesn't reserve dead space for a bar it isn't showing - unless [reserveSpace], which keeps the bar's room (drawn
- * empty) so the content around it doesn't move as the bar comes and goes.
+ * empty) so the content around it doesn't move as the bar comes and goes. Its thumb is held and pulled by a [ThumbHandle].
  */
 @Composable
 fun HorizontalScrollbar(scrollState: ScrollState, modifier: Modifier = Modifier, reserveSpace: Boolean = false) {
     val showScrollbar by remember(scrollState) { derivedStateOf { scrollState.measuredMaxValue() > 0 && (scrollState.canScrollForward || scrollState.canScrollBackward) } }
     if (!showScrollbar && !reserveSpace) return
 
-    val thumbColor = MaterialTheme.colorScheme.primary
-    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val colours = scrollbarColours()
     val thumb = remember(scrollState) { ThumbPlace() }
 
     Box(modifier = modifier.fillMaxWidth().height(SCROLLBAR_THICKNESS)) {
         Canvas(modifier = Modifier.matchParentSize()) {
             if (!showScrollbar) return@Canvas
-            drawRoundRect(color = trackColor, cornerRadius = CornerRadius(size.height / 2))
-
-            // Exact, not estimated: a ScrollState already knows its full scrollable extent up front,
-            // unlike a LazyColumn which only measures items as they're scrolled into view.
-            val viewportSize = size.width
-            val contentSize = viewportSize + scrollState.maxValue
-            val thumbFraction = (viewportSize / contentSize).coerceIn(MIN_THUMB_FRACTION, 1f)
-            val thumbWidth = size.width * thumbFraction
-            val scrollFraction = if (scrollState.maxValue == 0) 0f else scrollState.value.toFloat() / scrollState.maxValue
-            val thumbOffsetX = (size.width - thumbWidth) * scrollFraction
-            thumb.start = thumbOffsetX
-            thumb.length = thumbWidth
-            thumb.trackLength = size.width
-
-            // Thicker about its middle while held, spilling past the bar's own height.
-            val thickness = if (thumb.held) HELD_THUMB_THICKNESS.toPx() else size.height
-            drawRoundRect(
-                color = thumbColor,
-                topLeft = Offset(thumbOffsetX, (size.height - thickness) / 2),
-                size = Size(thumbWidth, thickness),
-                cornerRadius = CornerRadius(thickness / 2),
-            )
+            drawTrack(Orientation.Horizontal, colours.track)
+            val max = scrollState.maxValue
+            drawThumb(Orientation.Horizontal, thumb, size.width, size.width + max, if (max == 0) 0f else scrollState.value.toFloat() / max, colours.thumb)
         }
-        if (showScrollbar) HorizontalThumbHandle(scrollState, thumb)
-    }
-}
-
-/** Where a [HorizontalScrollbar]'s or [VerticalScrollbar]'s thumb was last drawn along its track, in px, and whether it's held. */
-private class ThumbPlace {
-    var start by mutableFloatStateOf(0f)
-    var length by mutableFloatStateOf(0f)
-    var trackLength = 0f
-    var held by mutableStateOf(false)
-}
-
-/**
- * What takes the touch on a [HorizontalScrollbar]'s thumb: a box centred on it, at least [THUMB_HANDLE_SIZE] each way. The bar is a
- * thin row of its own, so this reports no size: its reach is over what's around the bar, which doesn't move for it.
- */
-@Composable
-private fun HorizontalThumbHandle(scrollState: ScrollState, thumb: ThumbPlace) {
-    val dragState = rememberDraggableState { delta ->
-        val travel = thumb.trackLength - thumb.length
-        if (travel > 0f) scrollState.dispatchRawDelta(delta * scrollState.maxValue / travel)
-    }
-    Box(
-        modifier = Modifier
-            .layout { measurable, _ ->
-                val minimum = THUMB_HANDLE_SIZE.roundToPx()
-                val width = maxOf(thumb.length.roundToInt(), minimum)
-                val placeable = measurable.measure(Constraints.fixed(width, minimum))
-                layout(0, 0) {
-                    placeable.place(
-                        x = (thumb.start + (thumb.length - width) / 2).roundToInt(),
-                        y = (SCROLLBAR_THICKNESS.roundToPx() - minimum) / 2,
-                    )
-                }
-            }
-            .clearAndSetSemantics {}
-            .draggable(
-                state = dragState,
-                orientation = Orientation.Horizontal,
-                startDragImmediately = true,
-                onDragStarted = { thumb.held = true },
-                onDragStopped = { thumb.held = false },
-            ),
-    )
-}
-
-/**
- * [HorizontalScrollbar] for a [androidx.compose.foundation.lazy.LazyRow] - the Styles screen's tile
- * rows, which compose only the tiles on screen. Placed the same way, as its own row under the list.
- *
- * A lazy row only measures the items it has composed, so the content's full width is estimated:
- * every item at the average width of the ones on screen at the first layout, plus the row's
- * spacing and padding. It's frozen from then on, for [LazyListScrollbar]'s reason - so the thumb
- * doesn't resize as tiles with wider labels scroll in. The rows it's used on are near-uniform
- * tiles, so none of [LazyListScrollbar]'s per-item bookkeeping is needed: the scroll position is
- * the first visible item's index times that average step, plus how far into it the row has
- * scrolled. As there, [LazyListState.canScrollForward]/`canScrollBackward` are exact and pin the
- * thumb to either end.
- */
-@Composable
-fun HorizontalScrollbar(listState: LazyListState, modifier: Modifier = Modifier) {
-    val showScrollbar by remember(listState) { derivedStateOf { listState.canScrollForward || listState.canScrollBackward } }
-    if (!showScrollbar) return
-
-    val thumbColor = MaterialTheme.colorScheme.primary
-    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-    // The average item-plus-spacing width, frozen at the first layout (per item count, like LazyListScrollbar).
-    val frozenStep = remember(listState) { mutableMapOf<Int, Float>() }
-
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(SCROLLBAR_THICKNESS),
-    ) {
-        drawRoundRect(color = trackColor, cornerRadius = CornerRadius(size.height / 2))
-
-        val layoutInfo = listState.layoutInfo
-        val totalItems = layoutInfo.totalItemsCount
-        val visibleItems = layoutInfo.visibleItemsInfo
-        if (totalItems == 0 || visibleItems.isEmpty()) return@Canvas
-
-        val spacing = layoutInfo.mainAxisItemSpacing
-        val step = frozenStep.getOrPut(totalItems) { visibleItems.sumOf { it.size }.toFloat() / visibleItems.size + spacing }
-        val viewportSize = layoutInfo.viewportSize.width.toFloat()
-        val contentSize = layoutInfo.beforeContentPadding + layoutInfo.afterContentPadding + step * totalItems - spacing
-        val thumbFraction = (viewportSize / contentSize).coerceIn(MIN_THUMB_FRACTION, 1f)
-        val thumbWidth = size.width * thumbFraction
-
-        val firstVisible = visibleItems.first()
-        // `offset` runs from 0 at rest, down to minus the leading padding once that's scrolled past too.
-        val scrolledPastSize = firstVisible.index * step - firstVisible.offset
-        val scrollableSize = (contentSize - viewportSize).coerceAtLeast(1f)
-        val scrollFraction = when {
-            !listState.canScrollForward -> 1f
-            !listState.canScrollBackward -> 0f
-            else -> (scrolledPastSize / scrollableSize).coerceIn(0f, 1f)
+        if (showScrollbar) {
+            // The thumb keeps pace with the finger.
+            val dragState = rememberDraggableState { delta -> if (thumb.travel > 0f) scrollState.dispatchRawDelta(delta * thumb.range / thumb.travel) }
+            ThumbHandle(thumb, Orientation.Horizontal, dragState)
         }
-        val thumbOffsetX = (size.width - thumbWidth) * scrollFraction
-
-        drawRoundRect(
-            color = thumbColor,
-            topLeft = Offset(thumbOffsetX, 0f),
-            size = Size(thumbWidth, size.height),
-            cornerRadius = CornerRadius(size.height / 2),
-        )
     }
 }
 
 /**
  * A vertical scrollbar for a plain (non-lazy) `Modifier.verticalScroll` column - the Styles page,
  * which runs long once a category's gallery is open - that can also be dragged to scroll it. Exact,
- * like [HorizontalScrollbar]'s [ScrollState] overload, and drawn only while there's somewhere to
- * scroll to.
+ * like [HorizontalScrollbar], and drawn only while there's somewhere to scroll to.
  *
  * It's [width] wide to take drags, with the bar drawn down its middle: placed in a page's side margin,
  * the whole margin takes a drag without covering anything a finger might want. The thumb itself is held
- * from a press, in a handle at least [THUMB_HANDLE_SIZE] each way, and thickens while held. Dragging moves
- * the thumb with the finger, scrolling the page in proportion. Silent to a screen reader, which scrolls
- * the page by its own actions.
+ * from a press, in a [ThumbHandle], and thickens while held. Dragging moves the thumb with the finger,
+ * scrolling the page in proportion. Silent to a screen reader, which scrolls the page by its own actions.
  */
 @Composable
 fun VerticalScrollbar(scrollState: ScrollState, width: Dp, modifier: Modifier = Modifier) = VerticalScrollbar(
@@ -597,17 +536,16 @@ fun VerticalScrollbar(
     // not on every scrolled pixel - the thumb itself reads the position while drawing.
     if (maxPosition() <= 0) return
 
-    val thumbColor = MaterialTheme.colorScheme.primary
-    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val colours = scrollbarColours()
     val thumb = remember { ThumbPlace() }
-    // The track's length, for turning a drag along it into a scroll of the page.
+    // The track's length, for turning a drag along it into a scroll of the page: from the layout, so the strip takes a drag
+    // whether or not the bar has been drawn yet.
     var trackHeight by remember { mutableIntStateOf(0) }
     val dragState = rememberDraggableState { delta ->
-        val viewport = trackHeight.toFloat()
+        val track = trackHeight.toFloat()
         val max = maxPosition()
-        val content = viewport + max
-        val thumbLength = viewport * (viewport / content).coerceIn(MIN_THUMB_FRACTION, 1f)
-        val travel = viewport - thumbLength
+        val travel = track - thumbLength(track, track, track + max)
+        // The thumb keeps pace with the finger.
         if (travel > 0f) scrollBy(delta * max / travel)
     }
 
@@ -625,54 +563,12 @@ fun VerticalScrollbar(
             ),
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
-            val thickness = SCROLLBAR_THICKNESS.toPx()
-            drawRoundRect(
-                color = trackColor,
-                topLeft = Offset((size.width - thickness) / 2, 0f),
-                size = Size(thickness, size.height),
-                cornerRadius = CornerRadius(thickness / 2),
-            )
-
+            drawTrack(Orientation.Vertical, colours.track)
             val max = maxPosition()
-            val viewportSize = size.height
-            val contentSize = viewportSize + max
-            val thumbHeight = size.height * (viewportSize / contentSize).coerceIn(MIN_THUMB_FRACTION, 1f)
-            val scrollFraction = if (max <= 0) 0f else (position().toFloat() / max).coerceIn(0f, 1f)
-            val thumbTop = (size.height - thumbHeight) * scrollFraction
-            thumb.start = thumbTop
-            thumb.length = thumbHeight
-
-            val thumbThickness = if (thumb.held) HELD_THUMB_THICKNESS.toPx() else thickness
-            drawRoundRect(
-                color = thumbColor,
-                topLeft = Offset((size.width - thumbThickness) / 2, thumbTop),
-                size = Size(thumbThickness, thumbHeight),
-                cornerRadius = CornerRadius(thumbThickness / 2),
-            )
+            drawThumb(Orientation.Vertical, thumb, size.height, size.height + max, if (max <= 0) 0f else (position().toFloat() / max).coerceIn(0f, 1f), colours.thumb)
         }
-        // The strip is as wide as the margin it's in, which can be narrower than a finger: the thumb reaches further, and is held
-        // the moment it's pressed. It reports no size, so nothing around the bar moves for it.
-        Box(
-            modifier = Modifier
-                .layout { measurable, constraints ->
-                    val minimum = THUMB_HANDLE_SIZE.roundToPx()
-                    val height = maxOf(thumb.length.roundToInt(), minimum)
-                    val placeable = measurable.measure(Constraints.fixed(minimum, height))
-                    layout(0, 0) {
-                        placeable.place(
-                            x = (constraints.maxWidth - minimum) / 2,
-                            y = (thumb.start + (thumb.length - height) / 2).roundToInt(),
-                        )
-                    }
-                }
-                .draggable(
-                    state = dragState,
-                    orientation = Orientation.Vertical,
-                    startDragImmediately = true,
-                    onDragStarted = { thumb.held = true },
-                    onDragStopped = { thumb.held = false },
-                ),
-        )
+        // The strip is as wide as the margin it's in, which can be narrower than a finger: the thumb reaches further.
+        ThumbHandle(thumb, Orientation.Vertical, dragState)
     }
 }
 

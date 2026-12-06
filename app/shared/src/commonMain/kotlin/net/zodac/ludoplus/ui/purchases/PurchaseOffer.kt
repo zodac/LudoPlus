@@ -1,24 +1,18 @@
 package net.zodac.ludoplus.ui.purchases
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import net.zodac.ludoplus.platform.LocalPlatformServices
@@ -35,6 +29,7 @@ import net.zodac.ludoplus.resources.purchase_continue
 import net.zodac.ludoplus.resources.purchase_failed
 import net.zodac.ludoplus.ui.common.LudoPlusDialog
 import net.zodac.ludoplus.ui.common.stringResource
+import net.zodac.ludoplus.ui.common.SwitchRow
 
 /**
  * Whether [state] offers [entitlement] for sale: the store has answered, and no product granting it is owned or awaiting
@@ -91,25 +86,29 @@ internal fun PurchaseOfferDialog(
         onDismiss = onDismiss,
         extraContent = if (!offerBoth) null else {
             {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .padding(top = 8.dp)
-                        .toggleable(
-                            value = also,
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Switch,
-                            onValueChange = { also = it },
-                        ),
-                ) {
+                SwitchRow(also, { also = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 8.dp), ripple = false) {
                     Text(alsoLabel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    Switch(checked = also, onCheckedChange = null)
                 }
             }
         },
     )
+}
+
+/**
+ * Says [message] once, as a transient message, when [entitlement] is gained while this is composed: from not had to had,
+ * not on coming back to a page already holding it, nor while the store is still answering.
+ */
+@Composable
+internal fun SayWhenGained(entitlement: Entitlement, message: String) {
+    val store = LocalStore.current
+    val platform = LocalPlatformServices.current
+    val latestMessage by rememberUpdatedState(message)
+    LaunchedEffect(store, entitlement) {
+        var before = store.state.value.has(entitlement)
+        store.state.collect { state ->
+            val now = state.has(entitlement)
+            if (now == true && before == false) platform.showTransientMessage(latestMessage)
+            if (now != null) before = now
+        }
+    }
 }

@@ -87,4 +87,40 @@ class JsonTest {
         assertEquals("[4,5]", jsonInts(listOf(4, 5)).toJson())
         assertFailsWith<JsonParseException> { (parseJson("""{"a":"x"}""") as JsonObject).ints() }
     }
+
+    @Test
+    fun `a field written only when it isn't as a game starts is left out then, and reads back as it was either way`() {
+        val written = buildJsonObject {
+            putIfPositive("zero", 0)
+            putIfPositive("negative", -1)
+            putIfPositive("count", 3)
+            putIfTrue("off", false)
+            putIfTrue("on", true)
+            putIfNotEmpty("none", emptyList())
+            putIfNotEmpty("list", listOf(2, 1))
+            putIfNotEmpty("noMap", emptyMap())
+            putIfNotEmpty("map", mapOf(10 to 1, 2 to 5))
+        }
+        // Absent where empty, zero or less, or false; a map's keys in their numbers' order.
+        assertEquals("""{"count":3,"on":true,"list":[2,1],"map":{"2":5,"10":1}}""", written.toJson())
+
+        val read = parseJson(written.toJson()) as JsonObject
+        assertEquals(3, read.int("count", absent = 0))
+        assertEquals(0, read.int("zero", absent = 0))
+        assertEquals(true, read.boolean("on", absent = false))
+        assertEquals(true, read.boolean("off", absent = true))
+        assertEquals(listOf(2, 1), read.intsOrEmpty("list"))
+        assertEquals(emptyList(), read.intsOrEmpty("none"))
+        assertEquals(mapOf(2 to 5, 10 to 1), read.intKeysOrEmpty("map"))
+        assertEquals(emptyMap(), read.intKeysOrEmpty("noMap"))
+        assertEquals(emptyList(), read.stringListOrEmpty("strings"))
+
+        // One that's there must be of its type, unlike an `...OrNull` read.
+        val wrong = parseJson("""{"n":"x","b":1,"l":{},"m":{"a":1},"s":[1]}""") as JsonObject
+        assertFailsWith<JsonParseException> { wrong.int("n", absent = 0) }
+        assertFailsWith<JsonParseException> { wrong.boolean("b", absent = false) }
+        assertFailsWith<JsonParseException> { wrong.intsOrEmpty("l") }
+        assertFailsWith<JsonParseException> { wrong.intKeysOrEmpty("m") }
+        assertFailsWith<JsonParseException> { wrong.stringListOrEmpty("s") }
+    }
 }

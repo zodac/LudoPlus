@@ -109,12 +109,11 @@ private fun hexPips(value: Int): List<Offset> {
  * resting twist of its own.
  */
 class BestagonDiceStyle(
-    override val id: String,
+    id: String,
     private val light: Color,
     private val dark: Color,
     private val pip: Color,
-) : DiceStyle, Swatched {
-    override val swatch: Color = light
+) : SwatchedDiceStyle(id, swatch = light) {
     override val tumblesItself: Boolean = true
 
     private val hexagon = PolygonShape(sides = 6, radius = 0.49f, drop = 0f, firstCorner = 0f, restTwist = 14f)

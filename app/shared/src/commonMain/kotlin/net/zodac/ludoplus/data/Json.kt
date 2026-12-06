@@ -57,6 +57,29 @@ internal class JsonObjectBuilder {
 
     fun put(key: String, value: Long) = put(key, JsonNumber(value))
 
+    // Fields written only when they aren't as a game starts, read back with `int(key, absent = 0)`, `flag`, `intsOrEmpty`
+    // and `intKeysOrEmpty`.
+
+    /** [value], if it's more than 0. */
+    fun putIfPositive(key: String, value: Int) {
+        if (value > 0) put(key, value)
+    }
+
+    /** `true`, if [value] is: for a flag read back with [flag]. */
+    fun putIfTrue(key: String, value: Boolean) {
+        if (value) put(key, true)
+    }
+
+    /** [values] as an array of numbers, if there are any. */
+    fun putIfNotEmpty(key: String, values: List<Int>) {
+        if (values.isNotEmpty()) put(key, jsonInts(values))
+    }
+
+    /** [values] as an object of numbers keyed by their keys as text, in the keys' order, if there are any. */
+    fun putIfNotEmpty(key: String, values: Map<Int, Int>) {
+        if (values.isNotEmpty()) put(key, jsonInts(values.entries.sortedBy { it.key }.associate { it.key.toString() to it.value }))
+    }
+
     fun build(): JsonObject = JsonObject(fields)
 }
 
@@ -93,8 +116,24 @@ internal fun JsonObject.stringOrNull(key: String): String? = (this[key] as? Json
 /** The object at [key], or null if there's none - absent, or not an object. */
 internal fun JsonObject.objOrNull(key: String): JsonObject? = this[key] as? JsonObject
 
+/** The number at [key] if it's there - which must be a number - or [absent]. */
+internal fun JsonObject.int(key: String, absent: Int): Int = if (key in this) int(key) else absent
+
+/** The boolean at [key] if it's there - which must be a boolean - or [absent]. */
+internal fun JsonObject.boolean(key: String, absent: Boolean): Boolean = if (key in this) boolean(key) else absent
+
 /** The boolean at [key] if it's there - which must be a boolean - or false: for a flag written only when set. */
-internal fun JsonObject.flag(key: String): Boolean = key in this && boolean(key)
+internal fun JsonObject.flag(key: String): Boolean = boolean(key, absent = false)
+
+/** The array of numbers at [key] if it's there - which must be one - or none. */
+internal fun JsonObject.intsOrEmpty(key: String): List<Int> = if (key in this) array(key).ints() else emptyList()
+
+/** The strings at [key] if it's there - which must be an array of them - or none. */
+internal fun JsonObject.stringListOrEmpty(key: String): List<String> = if (key in this) stringList(key) else emptyList()
+
+/** The object of numbers at [key], keyed by numbers, if it's there - which must be one - or none. */
+internal fun JsonObject.intKeysOrEmpty(key: String): Map<Int, Int> =
+    if (key in this) obj(key).ints().mapKeys { it.key.toIntOrNull() ?: throw JsonParseException("\"$key\" has a key that isn't a number: \"${it.key}\"") } else emptyMap()
 
 /** Every field, each a number. */
 internal fun JsonObject.ints(): Map<String, Int> =

@@ -30,14 +30,29 @@ import net.zodac.ludoplus.data.settings.MotionGroup
  */
 data class BackgroundPalette(val top: Color, val bottom: Color, val detail: Color = Color.White)
 
+/** A background on its [palette]'s gradient, [BackgroundPalette.top] to [BackgroundPalette.bottom], with whatever it draws over it. */
+abstract class PaletteBackground(final override val id: String, protected val palette: BackgroundPalette) : TableBackground {
+    final override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
+}
+
+/** A [PaletteBackground] whose pattern moves with [seconds], kept by a [TwinkleClock] on the background's [MotionGroup]. */
+abstract class TwinklingBackground(id: String, palette: BackgroundPalette) : PaletteBackground(id, palette) {
+    protected var seconds by mutableFloatStateOf(0f)
+        private set
+
+    @Composable
+    final override fun Animate() {
+        TwinkleClock(MotionGroup.BACKGROUND) { seconds = it }
+    }
+}
+
 /** A light pooled in the middle of the table, falling off to dark edges. */
 class SpotlightBackground(override val id: String, palette: BackgroundPalette) : TableBackground {
     override val scoreAreaBrush: Brush = Brush.radialGradient(listOf(palette.top, palette.bottom))
 }
 
 /** Fine vertical pinstripes, like a suit. */
-class PinstripeBackground(override val id: String, private val palette: BackgroundPalette) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
+class PinstripeBackground(id: String, palette: BackgroundPalette) : PaletteBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() {
         val gap = 14.dp.toPx()
@@ -51,8 +66,7 @@ class PinstripeBackground(override val id: String, private val palette: Backgrou
 }
 
 /** Horizontal wooden planks with a faint wavy grain. */
-class PlanksBackground(override val id: String, private val palette: BackgroundPalette) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
+class PlanksBackground(id: String, palette: BackgroundPalette) : PaletteBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() {
         val plank = 30.dp.toPx()
@@ -83,8 +97,7 @@ class PlanksBackground(override val id: String, private val palette: BackgroundP
  * Leather - to go with the Leather dice: a faint pebbled hide over the gradient, stitched round just inside the edge in
  * [BackgroundPalette.detail]. Painted once.
  */
-class LeatherBackground(override val id: String, private val palette: BackgroundPalette) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
+class LeatherBackground(id: String, palette: BackgroundPalette) : PaletteBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() {
         drawCachedSurface("background:$id") {
@@ -100,8 +113,7 @@ class LeatherBackground(override val id: String, private val palette: Background
 }
 
 /** A gingham tablecloth. */
-class GinghamBackground(override val id: String, private val palette: BackgroundPalette) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
+class GinghamBackground(id: String, palette: BackgroundPalette) : PaletteBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() {
         drawGingham(palette.detail, band = 14.dp.toPx())
@@ -109,15 +121,7 @@ class GinghamBackground(override val id: String, private val palette: Background
 }
 
 /** A night sky full of stars. */
-class StarryBackground(override val id: String, private val palette: BackgroundPalette) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
-
-    private var seconds by mutableFloatStateOf(0f)
-
-    @Composable
-    override fun Animate() {
-        TwinkleClock(MotionGroup.BACKGROUND) { seconds = it }
-    }
+class StarryBackground(id: String, palette: BackgroundPalette) : TwinklingBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() {
         drawStars(seed = 9, color = palette.detail, seconds = seconds)
@@ -125,8 +129,7 @@ class StarryBackground(override val id: String, private val palette: BackgroundP
 }
 
 /** A faint honeycomb of hexagon outlines. */
-class HoneycombBackground(override val id: String, private val palette: BackgroundPalette) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
+class HoneycombBackground(id: String, palette: BackgroundPalette) : PaletteBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() {
         val radius = 16.dp.toPx()
@@ -149,8 +152,7 @@ class HoneycombBackground(override val id: String, private val palette: Backgrou
 }
 
 /** Alternating rays fanning out from above the top edge. */
-class SunburstBackground(override val id: String, private val palette: BackgroundPalette) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
+class SunburstBackground(id: String, palette: BackgroundPalette) : PaletteBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() {
         val centre = Offset(size.width / 2, -size.height * 0.1f)

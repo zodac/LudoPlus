@@ -1,5 +1,7 @@
 package net.zodac.ludoplus.ui.setup
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -26,16 +27,13 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +41,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
@@ -129,6 +126,8 @@ import net.zodac.ludoplus.ui.game.GameSetupState
 import net.zodac.ludoplus.ui.game.GameViewModel
 import net.zodac.ludoplus.ui.game.PlayerSetupSlot
 import net.zodac.ludoplus.ui.icons.Symbols
+import net.zodac.ludoplus.ui.common.SwitchRow
+import androidx.compose.foundation.layout.PaddingValues
 
 /**
  * Fixed width for the per-row User/CPU control, so the name fields above and below it all end at
@@ -700,19 +699,15 @@ private fun TeamsChoice(setup: GameSetupState, form: GameSetupForm) {
 /** An on/off choice: the whole row is the toggle, said as one ("Partners can capture each other, switch, off"). */
 @Composable
 private fun SetupSwitch(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-            // In line with the notes above it.
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    SwitchRow(
+        checked,
+        onCheckedChange,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        // In line with the notes above it.
+        contentPadding = PaddingValues(horizontal = 16.dp),
     ) {
         // Set, not taken from a card round it: there is none.
         Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

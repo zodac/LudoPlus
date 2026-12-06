@@ -1,10 +1,6 @@
 package net.zodac.ludoplus.ui.style
 
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
@@ -18,7 +14,6 @@ import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.sin
-import net.zodac.ludoplus.data.settings.MotionGroup
 
 /** White light, to be tinted the lighting's colour as it's drawn. */
 private fun tint(colour: Color) = ColorFilter.tint(colour, BlendMode.SrcIn)
@@ -67,15 +62,7 @@ private const val RGB_MATRIX_STRENGTH = 0.5f
  * Live per frame: the grid's light, painted once in white, stamped and coloured - by a tint (Rainbow, Starlight) or a
  * gradient laid over it in an offscreen layer (Wave, Ripple, Swirl) - and Starlight's few twinkles.
  */
-class RgbLightBackground(override val id: String, private val palette: BackgroundPalette, private val effect: RgbEffect) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
-
-    private var seconds by mutableFloatStateOf(0f)
-
-    @Composable
-    override fun Animate() {
-        TwinkleClock(MotionGroup.BACKGROUND) { seconds = it }
-    }
+class RgbLightBackground(id: String, palette: BackgroundPalette, private val effect: RgbEffect) : TwinklingBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() {
         val pitch = RGB_MATRIX_PITCH.dp.toPx()

@@ -45,14 +45,11 @@ private const val RGB_FACE_OFFSET = 1f / 6f
  * the lamps instead. Each number starts its cycle at its own point, the same on every die.
  */
 class RgbDiceStyle(
-    override val id: String,
+    id: String,
     private val panel: Color,
     private val panelShade: Color = panel,
     private val wave: Boolean = false,
-) : DiceStyle, Swatched {
-    override val swatch: Color = Color(0xFFFF3B6B)
-    override val cornerPercent: Int = RGB_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = Color(0xFFFF3B6B), cornerPercent = RGB_CORNER_PERCENT) {
     // A pale panel (the white dice) can't be lit by its lamps the way a dark one is, so their light is turned up to show.
     private val light = panel.luminance() > 0.5f
 

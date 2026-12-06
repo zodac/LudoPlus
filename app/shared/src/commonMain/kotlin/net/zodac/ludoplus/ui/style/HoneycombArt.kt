@@ -71,8 +71,7 @@ internal fun DrawScope.paintHoneycomb(seed: Int, colours: CombColours, radius: F
  * A honeycomb background - to go with the Bestagon dice: a honeycomb, dimmed well back so the board and cards read over
  * it. Painted once. [BackgroundPalette.detail] is its wax.
  */
-class HoneycombCombBackground(override val id: String, private val palette: BackgroundPalette) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
+class HoneycombCombBackground(id: String, palette: BackgroundPalette) : PaletteBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() {
         drawCachedSurface("background:$id") {

@@ -158,15 +158,11 @@ private const val FROSTED_CORNER_PERCENT = 6
  * face of every die (see [LocalDieIndex]), the way real frosting never repeats.
  */
 class FrostedDiceStyle(
-    override val id: String,
+    id: String,
     private val light: Color,
     private val dark: Color,
     private val pip: Color,
-) : DiceStyle, Swatched {
-    override val swatch: Color = dark
-
-    override val cornerPercent: Int = FROSTED_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = dark, cornerPercent = FROSTED_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         val seed = naturalPatternSeed(value)
@@ -252,17 +248,13 @@ private data class CarvedMarblePips(val value: Int, val light: Color, val dark: 
  * of every die - with their pips carved in, as the other Stone dice's are.
  */
 class MarbleDiceStyle(
-    override val id: String,
+    id: String,
     private val light: Color,
     private val dark: Color,
     private val vein: Color,
     private val pip: Color,
     private val seed: Int,
-) : DiceStyle, Swatched {
-    override val swatch: Color = light
-
-    override val cornerPercent: Int = MARBLE_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = light, cornerPercent = MARBLE_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         // Every face of every die veined differently - it's meant to be natural stone.
@@ -290,14 +282,10 @@ private const val METAL_CORNER_PERCENT = 20
  * Metal dice: a diagonal sheen of light and dark bands with dark, engraved pips.
  */
 class MetalDiceStyle(
-    override val id: String,
+    id: String,
     private val sheen: List<Color>,
     private val pip: Color,
-) : DiceStyle, Swatched {
-    override val swatch: Color = sheen[1]
-
-    override val cornerPercent: Int = METAL_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = sheen[1], cornerPercent = METAL_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) = StyledDie(
         value = value,
@@ -314,15 +302,11 @@ private const val RETRO_CORNER_PERCENT = 6
 
 /** Flat, square-cornered retro dice with square pips and a heavy outline, like an old handheld's screen. */
 class RetroDiceStyle(
-    override val id: String,
+    id: String,
     private val face: Color,
     private val outline: Color,
     private val pip: Color,
-) : DiceStyle, Swatched {
-    override val swatch: Color = face
-
-    override val cornerPercent: Int = RETRO_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = face, cornerPercent = RETRO_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) = StyledDie(
         value = value,
@@ -350,18 +334,14 @@ enum class NumeralSystem(val write: (Int) -> String, val size: Float, val font: 
 
 /** Dice that show their value as a number instead of pips, written in [system]. */
 class NumeralDiceStyle(
-    override val id: String,
+    id: String,
     private val light: Color,
     private val dark: Color,
     private val digit: Color,
     private val system: NumeralSystem = NumeralSystem.DIGITS,
     private val font: FontFamily? = system.font,
     private val size: Float = system.size,
-) : DiceStyle, Swatched {
-    override val swatch: Color = light
-
-    override val cornerPercent: Int = STYLED_DIE_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = light, cornerPercent = STYLED_DIE_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) = StyledDie(
         value = value,

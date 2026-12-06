@@ -30,13 +30,11 @@ data class GiftPalette(val dark: Color, val light: Color, val mid: Color, val ac
  * snowball pips in [pip].
  */
 class SnowcapDiceStyle(
-    override val id: String,
+    id: String,
     private val light: Color,
     private val dark: Color,
     private val pip: Color = Color.White,
-) : DiceStyle, Swatched {
-    override val swatch: Color = light
-
+) : SwatchedDiceStyle(id, swatch = light) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         val pattern = naturalPatternSeed(value, styleSeed = 73)
@@ -96,14 +94,12 @@ private val SnowShade = Color(0xFFE3EEF7)
  * caps - alternately [bauble] and [baubleAlt], each with a shine at its top left.
  */
 class BaubleDiceStyle(
-    override val id: String,
+    id: String,
     private val light: Color,
     private val dark: Color,
     private val bauble: Color,
     private val baubleAlt: Color,
-) : DiceStyle, Swatched {
-    override val swatch: Color = light
-
+) : SwatchedDiceStyle(id, swatch = light) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         val pattern = naturalPatternSeed(value, styleSeed = 71)
@@ -175,13 +171,11 @@ private fun DrawScope.drawBaubles(value: Int, bauble: Color, alt: Color) {
  * the ribbon alike.
  */
 class GiftDiceStyle(
-    override val id: String,
+    id: String,
     private val paper: GiftPalette,
     private val ribbon: Color,
     private val pip: Color = Color.White,
-) : DiceStyle, Swatched {
-    override val swatch: Color = paper.mid
-
+) : SwatchedDiceStyle(id, swatch = paper.mid) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         StyledDie(

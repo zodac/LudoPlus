@@ -1,5 +1,7 @@
 package net.zodac.ludoplus.ui.achievements
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
@@ -628,45 +630,34 @@ private fun Modifier.announced(announcement: String): Modifier = clearAndSetSema
 private fun UnlockedBanner(achievement: Achievement) {
     val title = stringResource(achievement.title)
     val description = tooltipMarkup(stringResource(achievement.description))
-    Surface(
-        modifier = Modifier.fillMaxWidth().announced(
-            stringResource(
-                if (achievement.unlocksStyle) Res.string.achievements_banner_unlocked_style_spoken else Res.string.achievements_banner_unlocked_spoken,
-                title,
-                description.text,
-            ),
+    BannerCard(
+        announcement = stringResource(
+            if (achievement.unlocksStyle) Res.string.achievements_banner_unlocked_style_spoken else Res.string.achievements_banner_unlocked_spoken,
+            title,
+            description.text,
         ),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        border = BorderStroke(1.dp, BANNER_BORDER_COLOR),
-        shadowElevation = 6.dp,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val defaultIconTint = LocalContentColor.current
+        container = MaterialTheme.colorScheme.primaryContainer,
+        content = MaterialTheme.colorScheme.onPrimaryContainer,
+        icon = {
+            val iconTint = LocalContentColor.current
             Box(modifier = Modifier.size(40.dp)) {
                 Box(
-                    modifier = Modifier.fillMaxSize().border(width = 1.dp, color = defaultIconTint),
+                    modifier = Modifier.fillMaxSize().border(width = 1.dp, color = iconTint),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = achievement.icon,
                         contentDescription = null,
-                        tint = achievement.iconTintOrUnspecified(defaultIconTint),
+                        tint = achievement.iconTintOrUnspecified(iconTint),
                         modifier = Modifier.size(22.dp),
                     )
                 }
-                if (achievement.unlocksStyle) StyleRewardStar(tint = defaultIconTint)
+                if (achievement.unlocksStyle) StyleRewardStar(tint = iconTint)
             }
-            Column(modifier = Modifier.weight(1f)) {
-                BannerTitle(title)
-                BannerDescription(description)
-            }
-        }
+        },
+    ) {
+        BannerTitle(title)
+        BannerDescription(description)
     }
 }
 
@@ -675,35 +666,25 @@ private fun UnlockedBanner(achievement: Achievement) {
  * from however many categories, a single update unlocked. Unmistakably not an achievement: the
  * tertiary container rather than the primary one, and the style star (the badge an achievement that
  * unlocks a style wears - see [StyleRewardStar]) is the icon itself, in a circle rather than the
- * achievement's square. Same footprint (padding, 40dp icon, a one-line title and two-line
- * description) as [UnlockedBanner], so the stack doesn't change height when the two mix.
+ * achievement's square. A one-line title and two-line description, as [UnlockedBanner] has, in its [BannerCard].
  */
 @Composable
 private fun StylesUnlockedBanner(event: AchievementEvent.StylesUnlocked) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().announced(stylesUnlockedAnnouncement(event)),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        border = BorderStroke(1.dp, BANNER_BORDER_COLOR),
-        shadowElevation = 6.dp,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+    BannerCard(
+        announcement = stylesUnlockedAnnouncement(event),
+        container = MaterialTheme.colorScheme.tertiaryContainer,
+        content = MaterialTheme.colorScheme.onTertiaryContainer,
+        icon = {
             Box(
                 modifier = Modifier.size(40.dp).border(width = 1.dp, color = LocalContentColor.current, shape = CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(imageVector = Symbols.Star, contentDescription = null, modifier = Modifier.size(24.dp))
             }
-            Column(modifier = Modifier.weight(1f)) {
-                BannerTitle(stylesUnlockedTitle(event))
-                BannerDescription(AnnotatedString(stylesUnlockedDescription(event)))
-            }
-        }
+        },
+    ) {
+        BannerTitle(stylesUnlockedTitle(event))
+        BannerDescription(AnnotatedString(stylesUnlockedDescription(event)))
     }
 }
 
@@ -713,9 +694,8 @@ private suspend fun Animatable<Float, AnimationVector1D>.moveTo(target: Float, m
 }
 
 /**
- * The quieter one: not earned yet, but closer. Same footprint as [UnlockedBanner] (padding, icon
- * size) so the stack doesn't jump in size as progress and unlock banners mix - only the colour
- * keeps it lower emphasis, so it still can't be mistaken for the real thing.
+ * The quieter one: not earned yet, but closer. Only the colour keeps it lower emphasis, so it still can't be mistaken
+ * for the real thing.
  *
  * The count and the bar both animate from [previous] to [current] rather than snapping straight
  * to the new value, so a progress nudge visibly climbs instead of just appearing already-there.
@@ -739,38 +719,60 @@ private fun ProgressBanner(achievement: Achievement, previous: Int, current: Int
     }
     val displayedValue = animatedProgress.value.roundToInt()
 
-    Surface(
+    BannerCard(
         // The final count, not the climbing one - announcing every step of the climb would be noise.
-        modifier = Modifier.fillMaxWidth().announced(stringResource(Res.string.achievements_banner_progress_spoken, title, current.grouped(), achievement.target.grouped())),
+        announcement = stringResource(Res.string.achievements_banner_progress_spoken, title, current.grouped(), achievement.target.grouped()),
+        container = MaterialTheme.colorScheme.surfaceContainerHigh,
+        content = MaterialTheme.colorScheme.onSurfaceVariant,
+        elevation = 3.dp,
+        icon = { Icon(imageVector = Symbols.TrendingUp, contentDescription = null, modifier = Modifier.size(28.dp)) },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BannerTitle(title, modifier = Modifier.weight(1f, fill = false))
+            Text(
+                text = stringResource(Res.string.achievements_progress, displayedValue.grouped(), achievement.target.grouped()),
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
+        LinearProgressIndicator(
+            progress = { (animatedProgress.value / achievement.target).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        )
+    }
+}
+
+/**
+ * Every banner's card, so they all have one footprint and the stack doesn't change height as they mix: [container] and
+ * [content] colours, [elevation], its [icon] and then its [body], and heard only as its [announcement].
+ */
+@Composable
+private fun BannerCard(
+    announcement: String,
+    container: Color,
+    content: Color,
+    elevation: Dp = 6.dp,
+    icon: @Composable () -> Unit,
+    body: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().announced(announcement),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = container,
+        contentColor = content,
         border = BorderStroke(1.dp, BANNER_BORDER_COLOR),
-        shadowElevation = 3.dp,
+        shadowElevation = elevation,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(imageVector = Symbols.TrendingUp, contentDescription = null, modifier = Modifier.size(28.dp))
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BannerTitle(title, modifier = Modifier.weight(1f, fill = false))
-                    Text(
-                        text = stringResource(Res.string.achievements_progress, displayedValue.grouped(), achievement.target.grouped()),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-                LinearProgressIndicator(
-                    progress = { (animatedProgress.value / achievement.target).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                )
-            }
+            icon()
+            Column(modifier = Modifier.weight(1f), content = body)
         }
     }
 }

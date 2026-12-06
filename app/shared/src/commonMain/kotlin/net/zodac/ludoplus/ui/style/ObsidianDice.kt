@@ -39,15 +39,11 @@ class Lava(val crust: Color, val deep: Color, val glow: Color, val core: Color)
  * face of every die.
  */
 class ObsidianDiceStyle(
-    override val id: String,
+    id: String,
     private val glass: Color,
     private val glassDark: Color,
     private val lava: Lava,
-) : DiceStyle, Swatched {
-    override val swatch: Color = lava.glow
-
-    override val cornerPercent: Int = STYLED_DIE_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = lava.glow, cornerPercent = STYLED_DIE_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         // Seeded by the colour too, so the Lava and Blue dice burst through in different places and shapes.

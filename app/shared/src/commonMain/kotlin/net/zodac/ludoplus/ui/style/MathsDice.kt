@@ -145,15 +145,11 @@ private const val LAYOUT_EM_PX = 100f
  * `app/licensing/`), in [ink] on a face shading from [light] to [dark].
  */
 class MathsDiceStyle(
-    override val id: String,
+    id: String,
     private val light: Color,
     private val dark: Color,
     private val ink: Color,
-) : DiceStyle, Swatched {
-    override val swatch: Color = light
-
-    override val cornerPercent: Int = STYLED_DIE_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = light, cornerPercent = STYLED_DIE_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         val formula = Formulas[value - 1]

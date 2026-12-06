@@ -23,16 +23,12 @@ private const val LEATHER_CORNER_PERCENT = 24
  * shadowed at its top left with its floor in [pip].
  */
 class LeatherDiceStyle(
-    override val id: String,
+    id: String,
     private val light: Color,
     private val dark: Color,
     private val thread: Color,
     private val pip: Color,
-) : DiceStyle, Swatched {
-    override val swatch: Color = light
-
-    override val cornerPercent: Int = LEATHER_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = light, cornerPercent = LEATHER_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         val pattern = naturalPatternSeed(value, styleSeed = 53)

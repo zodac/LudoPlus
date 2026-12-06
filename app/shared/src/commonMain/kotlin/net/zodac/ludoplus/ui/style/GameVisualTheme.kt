@@ -58,6 +58,13 @@ interface DiceStyle : TableArt {
     fun Die(value: Int, modifier: Modifier)
 }
 
+/** A [DiceStyle] given its [swatch], its dot on the Styles screen, and its [cornerPercent]. */
+abstract class SwatchedDiceStyle(
+    final override val id: String,
+    final override val swatch: Color,
+    final override val cornerPercent: Int = BEVELED_DIE_CORNER_PERCENT,
+) : DiceStyle, Swatched
+
 /**
  * Supplies the game screen's background, behind the board, the die, and the player cards. The top bar keeps the app's
  * own.

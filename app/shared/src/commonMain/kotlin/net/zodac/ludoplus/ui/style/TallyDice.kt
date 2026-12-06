@@ -51,7 +51,7 @@ enum class TallySurface { SLATE, RICE_PAPER, NOTEBOOK, FIELD_BOOK }
  * - so each stroke wobbles a little and no two dice are written quite alike.
  */
 class TallyDiceStyle(
-    override val id: String,
+    id: String,
     private val system: TallySystem,
     private val pen: TallyPen,
     private val surface: TallySurface,
@@ -59,11 +59,7 @@ class TallyDiceStyle(
     private val paperShade: Color,
     private val ink: Color,
     private val rule: Color,
-) : DiceStyle, Swatched {
-    override val swatch: Color = paper
-
-    override val cornerPercent: Int = 12
-
+) : SwatchedDiceStyle(id, swatch = paper, cornerPercent = 12) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         val pattern = naturalPatternSeed(value)

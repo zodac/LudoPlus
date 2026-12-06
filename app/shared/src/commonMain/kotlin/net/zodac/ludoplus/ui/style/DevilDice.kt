@@ -22,16 +22,14 @@ import androidx.compose.ui.unit.dp
  * [flame] round a [flameCore]. Static: nothing moves.
  */
 class DevilDiceStyle(
-    override val id: String,
+    id: String,
     private val top: Color,
     private val bottom: Color,
     private val flame: Color,
     private val flameCore: Color,
     private val horn: Color,
     private val hornLight: Color,
-) : DiceStyle, Swatched {
-    override val swatch: Color = top
-
+) : SwatchedDiceStyle(id, swatch = top) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         Canvas(modifier = modifier.dieShadow(RoundedCornerShape(BEVELED_DIE_CORNER_PERCENT))) {

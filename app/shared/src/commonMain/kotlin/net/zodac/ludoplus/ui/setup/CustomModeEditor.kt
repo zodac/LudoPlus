@@ -1,27 +1,22 @@
 package net.zodac.ludoplus.ui.setup
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -47,6 +42,7 @@ import net.zodac.ludoplus.ui.common.ScreenScaffold
 import net.zodac.ludoplus.ui.common.ScrollingColumn
 import net.zodac.ludoplus.ui.common.fullScreenDialogProperties
 import net.zodac.ludoplus.ui.common.stringResource
+import net.zodac.ludoplus.ui.common.SwitchRow
 
 /**
  * Changes the custom mode [editing]: a page over New Game with its name, the mode it's based on, and a switch for
@@ -100,19 +96,16 @@ internal fun CustomModeEditor(editing: CustomMode, existing: List<CustomMode>, o
                     HouseRule.entries.forEach { rule ->
                         val applies = rule.appliesTo(base.rules)
                         val on = rule in houseRules
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .toggleable(value = on, enabled = applies, role = Role.Switch) { pickedRules = if (it) pickedRules + rule else pickedRules - rule },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        SwitchRow(
+                            on,
+                            { pickedRules = if (it) pickedRules + rule else pickedRules - rule },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            enabled = applies,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(stringResource(rule.title), style = MaterialTheme.typography.bodyLarge)
                                 Text(if (applies) stringResource(rule.description) else idleHouseRuleNote(base), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Switch(checked = on, onCheckedChange = null, enabled = applies)
                         }
                     }
                 }

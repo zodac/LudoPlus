@@ -52,16 +52,12 @@ private const val ACE_SUIT_RADIUS = 0.24f
  * MathJax's Computer Modern) and its suit pips laid out the way a card's are, the lower ones upside down.
  */
 class PokerDiceStyle(
-    override val id: String,
+    id: String,
     private val card: Color,
     private val cardShade: Color,
     private val red: Color = CardRed,
     private val black: Color = CardBlack,
-) : DiceStyle, Swatched {
-    override val swatch: Color = card
-
-    override val cornerPercent: Int = STYLED_DIE_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = card, cornerPercent = STYLED_DIE_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         val rank = rememberRankLayout(PokerRanks[value - 1])

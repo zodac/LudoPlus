@@ -1,9 +1,5 @@
 package net.zodac.ludoplus.ui.style
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -20,7 +16,6 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
-import net.zodac.ludoplus.data.settings.MotionGroup
 
 // Backgrounds that go with a die or board style of the same name, and are unlocked with it. Each is kept faint - the
 // board and cards sit on top and have to stay the thing that reads - and painted once, unless it moves.
@@ -30,12 +25,11 @@ import net.zodac.ludoplus.data.settings.MotionGroup
  * [BackgroundPalette.detail] grout, and veiled in the background's own dark so they sit back. Painted once.
  */
 class StoneBackground(
-    override val id: String,
-    private val palette: BackgroundPalette,
+    id: String,
+    palette: BackgroundPalette,
     private val kind: StoneKind?,
     private val vein: Color = Color.Gray,
-) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
+) : PaletteBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() = drawCachedSurface("background:$id") {
         paintFlagstones(palette.top, palette.bottom, palette.detail, kind, vein, id.hashCode(), flagWidth = 124.dp.toPx(), flagHeight = 84.dp.toPx())
@@ -50,8 +44,7 @@ private const val STONE_VEIL = 0.55f
 private const val CIRCUIT_BACKGROUND_STRENGTH = 0.35f
 
 /** A printed circuit board: traces in [BackgroundPalette.detail] running out from a couple of chips. Painted once. */
-class CircuitBackground(override val id: String, private val palette: BackgroundPalette) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
+class CircuitBackground(id: String, palette: BackgroundPalette) : PaletteBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() = drawCachedSurface("background:$id") {
         // Chips a shade lighter than the board, or on a dark one only their pins would show.
@@ -75,15 +68,7 @@ private const val NEON_GRID_AWAY = 13
  * the glow, [inner] the thin tube along the horizon. The grid is painted once; only the horizon's glow swells and fades
  * and holds steady under reduced motion.
  */
-class NeonGridBackground(override val id: String, private val palette: BackgroundPalette, private val inner: Color) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
-
-    private var seconds by mutableFloatStateOf(0f)
-
-    @Composable
-    override fun Animate() {
-        TwinkleClock(MotionGroup.BACKGROUND) { seconds = it }
-    }
+class NeonGridBackground(id: String, palette: BackgroundPalette, private val inner: Color) : TwinklingBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() {
         val horizon = size.height * NEON_GRID_HORIZON
@@ -133,8 +118,7 @@ class NeonGridBackground(override val id: String, private val palette: Backgroun
  * river winding down the table with sandy banks, deeper water down its middle and ripples along it. [palette] runs from
  * the grass's light to its dark. Painted once.
  */
-class MeadowBackground(override val id: String, private val palette: BackgroundPalette) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
+class MeadowBackground(id: String, palette: BackgroundPalette) : PaletteBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() = drawCachedSurface("background:$id") {
         val random = Random(id.hashCode())

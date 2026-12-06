@@ -76,6 +76,8 @@ them all home first. Releasing from 1.0.0 (2026-11-18).
     isn't checked.
 - **Style.**
     - Match the surrounding code's comment density and idiom.
+    - **No star imports** (`import foo.*`), the generated `resources` package included: import each name on its own
+        line (the maintainer, 2026-12-07).
     - Doc comments state rules, not guessed rationale.
     - British spelling in player text.
     - **Tiles, not squares**: the board's spaces are "tiles" in everything a player sees (the app, spoken text, the

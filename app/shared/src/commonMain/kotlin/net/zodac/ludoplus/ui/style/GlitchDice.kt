@@ -83,14 +83,11 @@ internal fun edgeGlitch(dieIndex: Int, seconds: Float): Int? {
  * pips (see [edgeGlitch]). Still, and clean, under reduced motion.
  */
 class GlitchDiceStyle(
-    override val id: String,
+    id: String,
     private val face: Color,
     private val pip: Color,
     private val scanline: Color,
-) : DiceStyle, Swatched {
-    override val swatch: Color = face
-    override val cornerPercent: Int = GLITCH_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = face, cornerPercent = GLITCH_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         val dieIndex = LocalDieIndex.current

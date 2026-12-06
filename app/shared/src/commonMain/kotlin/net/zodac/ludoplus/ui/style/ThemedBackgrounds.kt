@@ -1,9 +1,5 @@
 package net.zodac.ludoplus.ui.style
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -13,11 +9,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import kotlin.math.floor
 import kotlin.random.Random
-import net.zodac.ludoplus.data.settings.MotionGroup
 
 /** A brick wall - to go with the Neon dice - lit faintly from above by a sign in [BackgroundPalette.detail]. */
-class BrickWallBackground(override val id: String, private val palette: BackgroundPalette) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
+class BrickWallBackground(id: String, palette: BackgroundPalette) : PaletteBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() {
         drawCachedSurface("background:$id") {
@@ -36,15 +30,7 @@ private const val GLITCH_BACKGROUND_WINDOW = 5f
  * signal rolling slowly down it, and, every few seconds, a jolt of a couple of torn bands of colour
  * for a moment. Still under reduced motion.
  */
-class GlitchBackground(override val id: String, private val palette: BackgroundPalette) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
-
-    private var seconds by mutableFloatStateOf(0f)
-
-    @Composable
-    override fun Animate() {
-        TwinkleClock(MotionGroup.BACKGROUND) { seconds = it }
-    }
+class GlitchBackground(id: String, palette: BackgroundPalette) : TwinklingBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() {
         drawCachedSurface("background:$id") {
@@ -80,8 +66,7 @@ class GlitchBackground(override val id: String, private val palette: BackgroundP
 }
 
 /** Wrapping paper - to go with the Ribbon dice: faint diagonal stripes, scattered with little dots. Painted once. */
-class GiftWrapBackground(override val id: String, private val palette: BackgroundPalette) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
+class GiftWrapBackground(id: String, palette: BackgroundPalette) : PaletteBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() {
         drawCachedSurface("background:$id") {
@@ -103,15 +88,7 @@ private const val GLITTER_BACKGROUND_SPARKLES = 5
  * Glitter on dark card - to go with the Glitter dice: a faint dusting of [BackgroundPalette.detail]
  * flakes, painted once, and a few sparkles flashing across it. None under reduced motion.
  */
-class GlitterBackground(override val id: String, private val palette: BackgroundPalette) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
-
-    private var seconds by mutableFloatStateOf(0f)
-
-    @Composable
-    override fun Animate() {
-        TwinkleClock(MotionGroup.BACKGROUND) { seconds = it }
-    }
+class GlitterBackground(id: String, palette: BackgroundPalette) : TwinklingBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() {
         drawCachedSurface("background:$id") {

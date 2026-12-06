@@ -24,16 +24,12 @@ private const val WOOD_CORNER_PERCENT = 18
  * of every die. The pips are plugs of a contrasting [pip] wood, sanded flush.
  */
 class WoodDiceStyle(
-    override val id: String,
+    id: String,
     private val light: Color,
     private val dark: Color,
     private val grain: Color,
     private val pip: Color,
-) : DiceStyle, Swatched {
-    override val swatch: Color = light
-
-    override val cornerPercent: Int = WOOD_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = light, cornerPercent = WOOD_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         val pattern = naturalPatternSeed(value, styleSeed = 31)

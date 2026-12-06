@@ -18,6 +18,7 @@ import net.zodac.ludoplus.data.InMemoryPreferences
 import net.zodac.ludoplus.data.Stamped
 import net.zodac.ludoplus.data.achievements.AchievementsRepository
 import net.zodac.ludoplus.data.game.InProgressGameRepository
+import net.zodac.ludoplus.game.style.StyleCategory
 import net.zodac.ludoplus.model.Achievement
 import net.zodac.ludoplus.model.AchievementCounter
 import net.zodac.ludoplus.model.Difficulty
@@ -42,7 +43,7 @@ class SettingsRepositoryTest {
         val store = InMemoryPreferences()
         store.edit { it[intPreferencesKey("play_seconds")] = 90 }
         val repository = SettingsRepository(store)
-        repository.setDiceStyleId("marble")
+        repository.setStyleId(StyleCategory.DICE, "marble")
         repository.forgetRetired()
         assertEquals(null, store.data.first()[intPreferencesKey("play_seconds")])
         assertEquals("marble", repository.diceStyleId.first())
@@ -109,7 +110,7 @@ class SettingsRepositoryTest {
         assertEquals(listOf("classic_ivory"), diceStyle)
 
         repository.setSoundEnabled(false)
-        repository.setDiceStyleId("marble")
+        repository.setStyleId(StyleCategory.DICE, "marble")
         runCurrent()
         assertEquals(listOf(true, false), sound)
         assertEquals(listOf("classic_ivory", "marble"), diceStyle)

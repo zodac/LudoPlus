@@ -1,5 +1,6 @@
 package net.zodac.ludoplus.ui.settings
 
+import net.zodac.ludoplus.ui.purchases.SayWhenGained
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +23,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -191,15 +191,7 @@ fun SettingsScreen(
     val progressFilesStatus by viewModel.progressFilesStatus.collectAsStateWithLifecycle()
     val store = LocalStore.current
     val storeState by store.state.collectAsStateWithLifecycle()
-    val adsRemoved by rememberUpdatedState(stringResource(Res.string.settings_ads_removed))
-    LaunchedEffect(store) {
-        var before = store.state.value.has(Entitlement.NO_ADS)
-        store.state.collect { state ->
-            val now = state.has(Entitlement.NO_ADS)
-            if (now == true && before == false) platform.showTransientMessage(adsRemoved)
-            if (now != null) before = now
-        }
-    }
+    SayWhenGained(Entitlement.NO_ADS, stringResource(Res.string.settings_ads_removed))
     val alreadyDeveloper = stringResource(Res.string.settings_already_developer)
     // Index 0 is steps-away 1: resolved in composition, as the plural form and numerals need it.
     val stepsAway = (1 until SettingsViewModel.VERSION_TAP_TARGET).map { pluralStringResource(Res.plurals.settings_steps_from_developer, it, it) }

@@ -69,14 +69,6 @@ class OnlineSync(
 
     private val lock = Mutex()
 
-    private val mutableMirroring = MutableStateFlow(false)
-
-    /**
-     * True while unlocks reach the service, as of the last [reconcile]: then it announces them itself, and the app's
-     * own unlock banner stands aside for any achievement it [GameServices.mirrors].
-     */
-    val mirroring: StateFlow<Boolean> = mutableMirroring.asStateFlow()
-
     private val mutableUnreachable = MutableStateFlow(false)
 
     /**
@@ -127,7 +119,6 @@ class OnlineSync(
         settled = null
         try {
             if (account == null) {
-                mutableMirroring.value = false
                 mutableUnreachable.value = false
                 return 0
             }
@@ -208,7 +199,6 @@ class OnlineSync(
 
         step(SyncStep.UPLOADING)
         val state = store.current()
-        mutableMirroring.value = true
         var allSent = true
         for (achievement in Achievement.entries) {
             when {

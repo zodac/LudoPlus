@@ -31,13 +31,10 @@ private const val WIREFRAME_PIP_SIDES = 8
  * lightly filled so they read at a glance. Static: nothing moves.
  */
 class WireframeDiceStyle(
-    override val id: String,
+    id: String,
     private val face: Color,
     private val line: Color,
-) : DiceStyle, Swatched {
-    override val swatch: Color = line
-    override val cornerPercent: Int = WIREFRAME_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = line, cornerPercent = WIREFRAME_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         Canvas(modifier = modifier.dieShadow(RoundedCornerShape(WIREFRAME_CORNER_PERCENT))) {

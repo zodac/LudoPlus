@@ -28,13 +28,11 @@ private const val STAR_INNER = 0.45f
  * nothing moves.
  */
 class StarryDiceStyle(
-    override val id: String,
+    id: String,
     private val top: Color,
     private val bottom: Color,
     private val star: Color,
-) : DiceStyle, Swatched {
-    override val swatch: Color = top
-
+) : SwatchedDiceStyle(id, swatch = top) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         val seed = naturalPatternSeed(value)

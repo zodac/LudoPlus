@@ -25,15 +25,11 @@ private const val MISPRINT_CORNER_PERCENT = 16
  * face, so each face is always misprinted the same way - and differently for each colour ([seed]).
  */
 class MisprintDiceStyle(
-    override val id: String,
+    id: String,
     private val paper: Color,
     private val ink: Color,
     private val seed: Int,
-) : DiceStyle, Swatched {
-    override val swatch: Color = paper
-
-    override val cornerPercent: Int = MISPRINT_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = paper, cornerPercent = MISPRINT_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) = StyledDie(
         value = value,

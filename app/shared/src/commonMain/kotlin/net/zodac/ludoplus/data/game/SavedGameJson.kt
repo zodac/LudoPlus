@@ -3,6 +3,7 @@ package net.zodac.ludoplus.data.game
 import net.zodac.ludoplus.data.JsonArray
 import net.zodac.ludoplus.data.JsonNumber
 import net.zodac.ludoplus.data.JsonObject
+import net.zodac.ludoplus.data.JsonObjectBuilder
 import net.zodac.ludoplus.data.JsonParseException
 import net.zodac.ludoplus.data.JsonString
 import net.zodac.ludoplus.data.array
@@ -11,7 +12,9 @@ import net.zodac.ludoplus.data.buildJsonObject
 import net.zodac.ludoplus.data.flag
 import net.zodac.ludoplus.data.int
 import net.zodac.ludoplus.data.intOrNull
+import net.zodac.ludoplus.data.intKeysOrEmpty
 import net.zodac.ludoplus.data.ints
+import net.zodac.ludoplus.data.intsOrEmpty
 import net.zodac.ludoplus.data.jsonInts
 import net.zodac.ludoplus.data.long
 import net.zodac.ludoplus.data.longs
@@ -22,6 +25,7 @@ import net.zodac.ludoplus.data.parseJson
 import net.zodac.ludoplus.data.string
 import net.zodac.ludoplus.data.stringOrNull
 import net.zodac.ludoplus.data.stringList
+import net.zodac.ludoplus.data.stringListOrEmpty
 import net.zodac.ludoplus.data.toJson
 import net.zodac.ludoplus.game.AchievementMemory
 import net.zodac.ludoplus.game.Cataclysm
@@ -90,7 +94,7 @@ object SavedGameJson {
         // The game's id, for telling its copies apart from other games' in a merge; absent for a game without one.
         game.id?.let { put("id", it) }
         put("steps", game.steps)
-        if (game.state.rules.stopAtFirstWinner) put("stopAtFirstWinner", true)
+        putIfTrue("stopAtFirstWinner", game.state.rules.stopAtFirstWinner)
         // The house rules on, in their own order; absent for none.
         if (game.state.rules.houseRules.isNotEmpty()) put("houseRules", JsonArray(HouseRule.entries.filter { it in game.state.rules.houseRules }.map { JsonString(it.id) }))
         if (game.state.rules.pawnsChanged) put("pawns", game.state.rules.pawnsPerPlayer)
@@ -122,7 +126,7 @@ object SavedGameJson {
             teams = teams,
             partnerCaptures = teams != null && obj.boolean("partnerCaptures"),
             rollForPartners = teams == null || obj.boolean("rollForPartners"),
-        ).withHouseRules((if ("houseRules" in obj) obj.stringList("houseRules").map { storedId<HouseRule>(it) }.toSet() else emptySet()))
+        ).withHouseRules(obj.stringListOrEmpty("houseRules").map { storedId<HouseRule>(it) }.toSet())
             .withPawns(obj.intOrNull("pawns")?.also { require(it in GameRules.PAWN_CHOICES) { "$it pawns each" } })
         val state = decodeState(obj.obj("state"), mode, rules, players.size)
         val playMillis = obj.long("playMillis")
@@ -153,99 +157,76 @@ object SavedGameJson {
 
     /** [memory] with only what isn't as a game starts: a game early on writes little or nothing. */
     private fun encodeMemory(memory: AchievementMemory): JsonObject = buildJsonObject {
-        fun count(key: String, value: Int) {
-            if (value != 0) put(key, value)
-        }
-        fun flag(key: String, value: Boolean, unset: Boolean) {
-            if (value != unset) put(key, value)
-        }
-        fun counts(key: String, value: Map<Int, Int>) {
-            if (value.isNotEmpty()) put(key, jsonInts(value.byKey()))
-        }
-        fun numbers(key: String, value: List<Int>) {
-            if (value.isNotEmpty()) put(key, jsonInts(value))
-        }
-        count("turnCaptures", memory.turnCaptures)
-        count("turnHomes", memory.turnHomes)
-        count("theirTurnCaptures", memory.theirTurnCaptures)
-        counts("capturesOf", memory.capturesOf)
-        if (memory.capturedPawns.isNotEmpty()) put("capturedPawns", encodePawns(memory.capturedPawns.toList()))
-        counts("timesEachCaptured", memory.timesEachCaptured)
+        putIfPositive("turnCaptures", memory.turnCaptures)
+        putIfPositive("turnHomes", memory.turnHomes)
+        putIfPositive("theirTurnCaptures", memory.theirTurnCaptures)
+        putIfNotEmpty("capturesOf", memory.capturesOf)
+        putIfNotEmpty("capturedPawns", memory.capturedPawns.toList())
+        putIfNotEmpty("timesEachCaptured", memory.timesEachCaptured)
         memory.payback?.let { (capturer, turn) -> put("payback", jsonInts(listOf(capturer, turn))) }
         memory.lapPawn?.let { put("lapPawn", it) }
-        counts("leftYardOnTurn", memory.leftYardOnTurn)
-        count("nearMisses", memory.nearMisses)
-        count("rollsWithoutSix", memory.rollsWithoutSix)
-        count("onesInARow", memory.onesInARow)
-        count("lastRoll", memory.lastRoll)
-        count("sameInARow", memory.sameInARow)
-        numbers("recentRolls", memory.recentRolls)
-        flag("seenFromStart", memory.seenFromStart, unset = false)
-        flag("everBehind", memory.everBehind, unset = false)
-        flag("trailedBadly", memory.trailedBadly, unset = false)
-        flag("ledBadly", memory.ledBadly, unset = false)
+        putIfNotEmpty("leftYardOnTurn", memory.leftYardOnTurn)
+        putIfPositive("nearMisses", memory.nearMisses)
+        putIfPositive("rollsWithoutSix", memory.rollsWithoutSix)
+        putIfPositive("onesInARow", memory.onesInARow)
+        putIfPositive("lastRoll", memory.lastRoll)
+        putIfPositive("sameInARow", memory.sameInARow)
+        putIfNotEmpty("recentRolls", memory.recentRolls)
+        putIfTrue("seenFromStart", memory.seenFromStart)
+        putIfTrue("everBehind", memory.everBehind)
+        putIfTrue("trailedBadly", memory.trailedBadly)
+        putIfTrue("ledBadly", memory.ledBadly)
         memory.firstHome?.let { put("firstHome", it) }
-        flag("lastOut", memory.lastOut, unset = false)
-        numbers("capturedBy", memory.capturedBy.sorted())
-        flag("oneByOne", memory.oneByOne, unset = true)
-        count("rollCaptures", memory.rollCaptures)
+        putIfTrue("lastOut", memory.lastOut)
+        putIfNotEmpty("capturedBy", memory.capturedBy.sorted())
+        // Written only when it isn't, as it is as a game starts.
+        if (!memory.oneByOne) put("oneByOne", false)
+        putIfPositive("rollCaptures", memory.rollCaptures)
         if (memory.portalsTaken.isNotEmpty()) {
             put("portalsTaken", JsonObject(memory.portalsTaken.entries.sortedBy { it.key }.associate { (pawn, passages) ->
                 pawn.toString() to JsonArray(passages.map { buildJsonObject { put("seat", it.seat); put("long", it.long); put("onwards", it.onwards) } })
             }))
         }
         if (memory.powerUpsTaken.isNotEmpty()) put("powerUpsTaken", JsonArray(PowerUp.entries.filter { it in memory.powerUpsTaken }.map { JsonString(it.id) }))
-        flag("hadAllOnBoard", memory.hadAllOnBoard, unset = false)
+        putIfTrue("hadAllOnBoard", memory.hadAllOnBoard)
     }
 
     /** [encodeMemory]'s memory back, each field absent as a game starts: a power-up this app doesn't know is passed over; anything else wrong throws. */
-    private fun decodeMemory(obj: JsonObject): AchievementMemory {
-        fun int(key: String) = if (key in obj) obj.int(key) else 0
-        fun flag(key: String, unset: Boolean) = if (key in obj) obj.boolean(key) else unset
-        fun intMap(key: String) = if (key in obj) obj.obj(key).intKeys() else emptyMap()
-        fun intList(key: String) = if (key in obj) obj.array(key).ints() else emptyList()
-        return AchievementMemory(
-            turnCaptures = int("turnCaptures"),
-            turnHomes = int("turnHomes"),
-            theirTurnCaptures = int("theirTurnCaptures"),
-            capturesOf = intMap("capturesOf"),
-            capturedPawns = decodePawnsIn(obj, "capturedPawns").toSet(),
-            timesEachCaptured = intMap("timesEachCaptured"),
-            payback = if ("payback" in obj) obj.array("payback").ints().let { require(it.size == 2) { "Payback isn't a pair" }; it[0] to it[1] } else null,
-            lapPawn = if ("lapPawn" in obj) obj.int("lapPawn") else null,
-            leftYardOnTurn = intMap("leftYardOnTurn"),
-            nearMisses = int("nearMisses"),
-            rollsWithoutSix = int("rollsWithoutSix"),
-            onesInARow = int("onesInARow"),
-            lastRoll = int("lastRoll"),
-            sameInARow = int("sameInARow"),
-            recentRolls = intList("recentRolls"),
-            seenFromStart = flag("seenFromStart", unset = false),
-            everBehind = flag("everBehind", unset = false),
-            trailedBadly = flag("trailedBadly", unset = false),
-            ledBadly = flag("ledBadly", unset = false),
-            firstHome = if ("firstHome" in obj) obj.int("firstHome") else null,
-            lastOut = flag("lastOut", unset = false),
-            capturedBy = intList("capturedBy").toSet(),
-            oneByOne = flag("oneByOne", unset = true),
-            rollCaptures = int("rollCaptures"),
-            portalsTaken = obj.objOrNull("portalsTaken")?.fields.orEmpty().entries.associate { (pawn, passages) ->
-                val taken = (passages as? JsonArray ?: throw JsonParseException("A pawn's portals aren't an array")).items.map { item ->
-                    val passage = item as? JsonObject ?: throw JsonParseException("A portal passage isn't an object")
-                    PortalPassage(passage.int("seat"), passage.boolean("long"), passage.boolean("onwards"))
-                }
-                (pawn.toIntOrNull() ?: throw JsonParseException("No pawn \"$pawn\"")) to taken.toSet()
-            },
-            powerUpsTaken = if ("powerUpsTaken" in obj) obj.stringList("powerUpsTaken").mapNotNull { storedIdOf<PowerUp>(it) }.toSet() else emptySet(),
-            hadAllOnBoard = flag("hadAllOnBoard", unset = false),
-        )
-    }
-
-    /** These values keyed by their keys as text, in the keys' order. */
-    private fun Map<Int, Int>.byKey(): Map<String, Int> = entries.sortedBy { it.key }.associate { it.key.toString() to it.value }
-
-    /** Every field, each a number, keyed by a number. */
-    private fun JsonObject.intKeys(): Map<Int, Int> = ints().mapKeys { it.key.toIntOrNull() ?: throw JsonParseException("Not a number: \"${it.key}\"") }
+    private fun decodeMemory(obj: JsonObject): AchievementMemory = AchievementMemory(
+        turnCaptures = obj.int("turnCaptures", absent = 0),
+        turnHomes = obj.int("turnHomes", absent = 0),
+        theirTurnCaptures = obj.int("theirTurnCaptures", absent = 0),
+        capturesOf = obj.intKeysOrEmpty("capturesOf"),
+        capturedPawns = decodePawnsIn(obj, "capturedPawns").toSet(),
+        timesEachCaptured = obj.intKeysOrEmpty("timesEachCaptured"),
+        payback = if ("payback" in obj) obj.array("payback").ints().let { require(it.size == 2) { "Payback isn't a pair" }; it[0] to it[1] } else null,
+        lapPawn = if ("lapPawn" in obj) obj.int("lapPawn") else null,
+        leftYardOnTurn = obj.intKeysOrEmpty("leftYardOnTurn"),
+        nearMisses = obj.int("nearMisses", absent = 0),
+        rollsWithoutSix = obj.int("rollsWithoutSix", absent = 0),
+        onesInARow = obj.int("onesInARow", absent = 0),
+        lastRoll = obj.int("lastRoll", absent = 0),
+        sameInARow = obj.int("sameInARow", absent = 0),
+        recentRolls = obj.intsOrEmpty("recentRolls"),
+        seenFromStart = obj.flag("seenFromStart"),
+        everBehind = obj.flag("everBehind"),
+        trailedBadly = obj.flag("trailedBadly"),
+        ledBadly = obj.flag("ledBadly"),
+        firstHome = if ("firstHome" in obj) obj.int("firstHome") else null,
+        lastOut = obj.flag("lastOut"),
+        capturedBy = obj.intsOrEmpty("capturedBy").toSet(),
+        oneByOne = obj.boolean("oneByOne", absent = true),
+        rollCaptures = obj.int("rollCaptures", absent = 0),
+        portalsTaken = obj.objOrNull("portalsTaken")?.fields.orEmpty().entries.associate { (pawn, passages) ->
+            val taken = (passages as? JsonArray ?: throw JsonParseException("A pawn's portals aren't an array")).items.map { item ->
+                val passage = item as? JsonObject ?: throw JsonParseException("A portal passage isn't an object")
+                PortalPassage(passage.int("seat"), passage.boolean("long"), passage.boolean("onwards"))
+            }
+            (pawn.toIntOrNull() ?: throw JsonParseException("No pawn \"$pawn\"")) to taken.toSet()
+        },
+        powerUpsTaken = obj.stringListOrEmpty("powerUpsTaken").mapNotNull { storedIdOf<PowerUp>(it) }.toSet(),
+        hadAllOnBoard = obj.flag("hadAllOnBoard"),
+    )
 
     /** The format of a log file's lines ([SavedGameLog]). One from a newer app, with a higher version, isn't read. */
     private const val LOG_VERSION = 1
@@ -296,17 +277,17 @@ object SavedGameJson {
                         put("turns", player.turns)
                         put("captures", player.captures)
                         put("timesCaptured", player.timesCaptured)
-                        if (player.capturesOf.isNotEmpty()) put("capturesOf", jsonInts(player.capturesOf.entries.sortedBy { it.key }.associate { it.key.toString() to it.value }))
-                        if (player.rolls.isNotEmpty()) put("rolls", jsonInts(player.rolls.entries.sortedBy { it.key }.associate { it.key.toString() to it.value }))
+                        putIfNotEmpty("capturesOf", player.capturesOf)
+                        putIfNotEmpty("rolls", player.rolls)
                         // A power-up's, while they last.
-                        if (player.doubledRolls > 0) put("doubledRolls", player.doubledRolls)
-                        if (player.callUps > 0) put("callUps", player.callUps)
-                        if (player.timesHaunted > 0) put("timesHaunted", player.timesHaunted)
-                        if (player.shielded.isNotEmpty()) put("shielded", jsonInts(player.shielded.sorted()))
-                        if (player.squaresMoved > 0) put("squaresMoved", player.squaresMoved)
+                        putIfPositive("doubledRolls", player.doubledRolls)
+                        putIfPositive("callUps", player.callUps)
+                        putIfPositive("timesHaunted", player.timesHaunted)
+                        putIfNotEmpty("shielded", player.shielded.sorted())
+                        putIfPositive("squaresMoved", player.squaresMoved)
                         if (player.powerUpsTaken.isNotEmpty()) put("powerUpsTaken", jsonInts(player.powerUpsTaken.entries.sortedBy { it.key }.associate { it.key.id to it.value }))
-                        if (player.portalsTaken > 0) put("portalsTaken", player.portalsTaken)
-                        if (player.doubles > 0) put("doubles", player.doubles)
+                        putIfPositive("portalsTaken", player.portalsTaken)
+                        putIfPositive("doubles", player.doubles)
                     }
                 },
             ),
@@ -317,29 +298,29 @@ object SavedGameJson {
         val waiting = state.phase as? TurnPhase.AwaitingMove
         // A pawn waiting to come out free, as the turn starts, has no roll.
         put("roll", waiting?.takeUnless { it.free }?.roll)
-        if (waiting?.free == true) put("free", true)
+        putIfTrue("free", waiting?.free == true)
         if (waiting != null && state.rules.dice > 1) {
             put("dice", jsonInts(waiting.dice))
             put("rolled", jsonInts(waiting.rolled))
         }
         if (waiting != null && (state.rules.dice > 1 || waiting.swapping) && waiting.earned) put("earned", true)
         // Landed on a Swap by the last event's move, and whose to swap with yet to pick.
-        if (waiting?.swapping == true) put("swapping", true)
+        putIfTrue("swapping", waiting?.swapping == true)
         put("rollAgainRun", state.rollAgainRun)
-        if (state.rollingAgain) put("rollingAgain", true)
-        if (state.yardTriesUsed > 0) put("yardTriesUsed", state.yardTriesUsed)
+        putIfTrue("rollingAgain", state.rollingAgain)
+        putIfPositive("yardTriesUsed", state.yardTriesUsed)
         put("finishingOrder", jsonInts(state.finishingOrder))
         // Sudden death's count of rounds, and the players with no pawn left; absent where the rules have neither.
         if (state.rules.suddenDeath) put("roundsPlayed", state.roundsPlayed)
         // The turns since sudden death's second stage, the squares the Cataclysm has taken, and those it has just taken (for an online guest to see them go).
-        if (state.lostSquares.isNotEmpty()) put("lostSquares", jsonInts(state.lostSquares.sorted()))
-        if (state.justLost.isNotEmpty()) put("justLost", jsonInts(state.justLost))
-        if (state.suddenDeathTurns > 0) put("suddenDeathTurns", state.suddenDeathTurns)
+        putIfNotEmpty("lostSquares", state.lostSquares.sorted())
+        putIfNotEmpty("justLost", state.justLost)
+        putIfPositive("suddenDeathTurns", state.suddenDeathTurns)
         // The round sudden death came in: absent before it has, or where a game saved before it was kept.
         state.overtimeRound?.let { put("overtimeRound", it) }
-        if (state.knockedOut.isNotEmpty()) put("knockedOut", jsonInts(state.knockedOut))
+        putIfNotEmpty("knockedOut", state.knockedOut)
         // Over: never saved, but an online host sends its guests the game's end (`.claude/NETPLAY.md`).
-        if (state.isFinished) put("finished", true)
+        putIfTrue("finished", state.isFinished)
         // The portals open, each pair by its name and its first square; absent where the rules have none.
         if (state.rules.portals) {
             put("portals", JsonArray(state.portals.map { buildJsonObject { put("seat", it.seat); put("long", it.long); put("first", it.first) } }))
@@ -392,12 +373,12 @@ object SavedGameJson {
                 turns = player.int("turns"),
                 captures = player.int("captures"),
                 timesCaptured = player.int("timesCaptured"),
-                capturesOf = if ("capturesOf" in player) player.obj("capturesOf").ints().mapKeys { requireNotNull(it.key.toIntOrNull()) { "No player ${it.key}" } } else emptyMap(),
-                rolls = if ("rolls" in player) player.obj("rolls").ints().mapKeys { requireNotNull(it.key.toIntOrNull()) { "No face ${it.key}" } } else emptyMap(),
+                capturesOf = player.intKeysOrEmpty("capturesOf"),
+                rolls = player.intKeysOrEmpty("rolls"),
                 doubledRolls = player.intOrNull("doubledRolls") ?: 0,
                 callUps = player.intOrNull("callUps") ?: 0,
                 timesHaunted = player.intOrNull("timesHaunted") ?: 0,
-                shielded = if ("shielded" in player) player.array("shielded").ints().toSet() else emptySet(),
+                shielded = player.intsOrEmpty("shielded").toSet(),
                 squaresMoved = player.intOrNull("squaresMoved") ?: 0,
                 powerUpsTaken = if ("powerUpsTaken" in player) player.obj("powerUpsTaken").ints().mapKeys { storedId<PowerUp>(it.key) } else emptyMap(),
                 portalsTaken = player.intOrNull("portalsTaken") ?: 0,
@@ -429,8 +410,8 @@ object SavedGameJson {
         val finishingOrder = obj.array("finishingOrder").ints()
         val roundsPlayed = if (rules.suddenDeath) obj.int("roundsPlayed") else 0
         require(roundsPlayed >= 0) { "Negative rounds" }
-        val lostSquares = if ("lostSquares" in obj) obj.array("lostSquares").ints().toSet() else emptySet()
-        val justLost = if ("justLost" in obj) obj.array("justLost").ints() else emptyList()
+        val lostSquares = obj.intsOrEmpty("lostSquares").toSet()
+        val justLost = obj.intsOrEmpty("justLost")
         val suddenDeathTurns = obj.intOrNull("suddenDeathTurns") ?: 0
         val overtimeRound = obj.intOrNull("overtimeRound")
         require(overtimeRound == null || (rules.suddenDeath && overtimeRound in 0..roundsPlayed)) { "Sudden death came after the rounds played" }
@@ -439,7 +420,7 @@ object SavedGameJson {
             "The squares lost don't fit the track"
         }
         require(players.all { side -> side.pawns.none { it in 0..<board.trackSteps && board.trackSquare(side.seat, it) in lostSquares } }) { "A pawn is on a lost square" }
-        val knockedOut = if ("knockedOut" in obj) obj.array("knockedOut").ints() else emptyList()
+        val knockedOut = obj.intsOrEmpty("knockedOut")
         require(knockedOut.distinct() == knockedOut && knockedOut.toSet() == players.indices.filter { players[it].pawnsLeft == 0 }.toSet()) {
             "The players knocked out aren't those with no pawn left"
         }
@@ -492,57 +473,13 @@ object SavedGameJson {
             rules.portals && "portals" !in obj -> 0
             else -> obj.string("seed").toLongOrNull() ?: throw JsonParseException("The seed isn't a number")
         }
-        // An ended game: every player placed (the last ones as they stood, where it stopped at its first winner).
-        if (obj.flag("finished")) {
-            require(finishingOrder.sorted() == players.indices.toList()) { "An ended game hasn't placed every player" }
-            return GameState(
-                mode = mode,
-                rules = rules,
-                players = players,
-                current = current,
-                phase = TurnPhase.Finished,
-                finishingOrder = finishingOrder,
-                roundsPlayed = roundsPlayed,
-                knockedOut = knockedOut,
-                portals = portals,
-                portalOpenings = portalOpenings,
-                powerUps = powerUps,
-                turnsToPowerUp = turnsToPowerUp,
-            claimed = claimed,
-                ghosts = ghosts,
-                turnsSinceGhost = turnsSinceGhost,
-                ghostMove = ghostMove,
-                ghostPush = ghostPush,
-                pityFrom = pityFrom,
-                lostSquares = lostSquares,
-                justLost = justLost,
-                suddenDeathTurns = suddenDeathTurns,
-                overtimeRound = overtimeRound,
-                seed = seed,
-                lastEvent = obj.objOrNull("lastEvent")?.let { decodeEvent(it, playerCount) },
-            )
-        }
-        require(finishingOrder.distinct() == finishingOrder && finishingOrder.all { players.getOrNull(it)?.isFinished(board) == true }) {
-            "The finishing order isn't the finished players"
-        }
-        // The placed players are those of every team that's home (a player alone is a team of one), and only them.
-        val members = players.indices.groupBy(rules::teamOf)
-        val homeTeams = members.filterValues { team -> team.all { players[it].isFinished(board) } }.keys
-        require(finishingOrder.toSet() == homeTeams.flatMap { members.getValue(it) }.toSet()) { "The finishing order isn't the players home" }
-        require(members.keys.count { it !in homeTeams } > 1) { "A finished game is never saved" }
-        require(members.values.count { team -> !knockedOut.containsAll(team) } > 1) { "A finished game is never saved" }
-        require(current !in knockedOut) { "A player with no pawn left has the turn" }
-        require(current !in finishingOrder) { "A finished player has the turn" }
-        require(!(players[current].isFinished(board) && (rules.teams == null || !rules.rollForPartners))) { "A player with every pawn home has the turn" }
-        val waiting = GameState(
+        // The game as it stands, but for whose turn it is and how far into it.
+        val stands = GameState(
             mode = mode,
             rules = rules,
             players = players,
             current = current,
-            phase = TurnPhase.AwaitingRoll,
-            rollAgainRun = obj.int("rollAgainRun"),
-            rollingAgain = obj.flag("rollingAgain"),
-            yardTriesUsed = obj.intOrNull("yardTriesUsed") ?: 0,
+            phase = TurnPhase.Finished,
             finishingOrder = finishingOrder,
             roundsPlayed = roundsPlayed,
             knockedOut = knockedOut,
@@ -562,6 +499,29 @@ object SavedGameJson {
             overtimeRound = overtimeRound,
             seed = seed,
             lastEvent = obj.objOrNull("lastEvent")?.let { decodeEvent(it, playerCount) },
+        )
+        // An ended game: every player placed (the last ones as they stood, where it stopped at its first winner).
+        if (obj.flag("finished")) {
+            require(finishingOrder.sorted() == players.indices.toList()) { "An ended game hasn't placed every player" }
+            return stands
+        }
+        require(finishingOrder.distinct() == finishingOrder && finishingOrder.all { players.getOrNull(it)?.isFinished(board) == true }) {
+            "The finishing order isn't the finished players"
+        }
+        // The placed players are those of every team that's home (a player alone is a team of one), and only them.
+        val members = players.indices.groupBy(rules::teamOf)
+        val homeTeams = members.filterValues { team -> team.all { players[it].isFinished(board) } }.keys
+        require(finishingOrder.toSet() == homeTeams.flatMap { members.getValue(it) }.toSet()) { "The finishing order isn't the players home" }
+        require(members.keys.count { it !in homeTeams } > 1) { "A finished game is never saved" }
+        require(members.values.count { team -> !knockedOut.containsAll(team) } > 1) { "A finished game is never saved" }
+        require(current !in knockedOut) { "A player with no pawn left has the turn" }
+        require(current !in finishingOrder) { "A finished player has the turn" }
+        require(!(players[current].isFinished(board) && (rules.teams == null || !rules.rollForPartners))) { "A player with every pawn home has the turn" }
+        val waiting = stands.copy(
+            phase = TurnPhase.AwaitingRoll,
+            rollAgainRun = obj.int("rollAgainRun"),
+            rollingAgain = obj.flag("rollingAgain"),
+            yardTriesUsed = obj.intOrNull("yardTriesUsed") ?: 0,
         )
         require(waiting.rollAgainRun >= 0 && rules.rollAgainLimit?.let { waiting.rollAgainRun < it } != false) { "Rolled again too often" }
         require(waiting.yardTriesUsed in 0..<rules.yardTries) { "Tried to leave the yard too often" }
@@ -598,9 +558,9 @@ object SavedGameJson {
         put("event", encodeEvent(entry.event))
         put("at", entry.atEpochMillis)
         entry.place?.let { put("place", it) }
-        if (entry.haunted.isNotEmpty()) put("haunted", encodePawns(entry.haunted))
-        if (entry.vanished > 0) put("vanished", entry.vanished)
-        if (entry.ghostPushed > 0) put("ghostPushed", entry.ghostPushed)
+        putIfNotEmpty("haunted", entry.haunted)
+        putIfPositive("vanished", entry.vanished)
+        putIfPositive("ghostPushed", entry.ghostPushed)
         entry.turn?.let { put("turn", it) }
     }
 
@@ -631,7 +591,7 @@ object SavedGameJson {
             is GameEvent.Moved -> null
         }
         second?.let { put("second", it) }
-        if (event is GameEvent.NoMove && event.triesLeft > 0) put("triesLeft", event.triesLeft)
+        if (event is GameEvent.NoMove) putIfPositive("triesLeft", event.triesLeft)
         if (event is GameEvent.Moved) {
             put("pawn", event.move.pawn)
             put("from", event.move.from)
@@ -641,27 +601,27 @@ object SavedGameJson {
             event.move.roll?.let { put("die", it) }
             event.move.via?.let { put("via", it) }
             event.move.swap?.let { put("swap", encodePawns(listOf(it))) }
-            if (event.move.skipped.isNotEmpty()) put("skipped", jsonInts(event.move.skipped))
+            putIfNotEmpty("skipped", event.move.skipped)
             event.move.bouncedFrom?.let { put("bouncedFrom", it) }
-            if (event.move.brokenShields.isNotEmpty()) put("brokenShields", encodePawns(event.move.brokenShields))
-            if (event.move.free) put("free", true)
+            putIfNotEmpty("brokenShields", event.move.brokenShields)
+            putIfTrue("free", event.move.free)
             event.effect?.let { effect ->
                 put("effect", buildJsonObject {
                     put("kind", effect.powerUp.id)
                     effect.movedTo?.let { put("movedTo", it) }
-                    if (effect.captures.isNotEmpty()) put("captures", encodePawns(effect.captures))
-                    if (effect.brokenShields.isNotEmpty()) put("brokenShields", encodePawns(effect.brokenShields))
+                    putIfNotEmpty("captures", effect.captures)
+                    putIfNotEmpty("brokenShields", effect.brokenShields)
                     effect.swapped?.let { put("swapped", encodePawns(listOf(it))) }
                     effect.calledUp?.let { put("calledUp", it) }
-                    if (effect.banked) put("banked", true)
-                    if (effect.nobodyToSwap) put("nobodyToSwap", true)
-                    if (effect.runRestarted) put("runRestarted", true)
+                    putIfTrue("banked", effect.banked)
+                    putIfTrue("nobodyToSwap", effect.nobodyToSwap)
+                    putIfTrue("runRestarted", effect.runRestarted)
                 })
             }
             put("finished", event.finished)
-            if (event.rollsAgain) put("rollsAgain", true)
-            if (event.knockedOut.isNotEmpty()) put("knockedOut", jsonInts(event.knockedOut))
-            if (event.recalled.isNotEmpty()) put("recalled", encodePawns(event.recalled))
+            putIfTrue("rollsAgain", event.rollsAgain)
+            putIfNotEmpty("knockedOut", event.knockedOut)
+            putIfNotEmpty("recalled", event.recalled)
         }
     }
 
@@ -685,14 +645,14 @@ object SavedGameJson {
                     roll = obj.intOrNull("die"),
                     via = obj.intOrNull("via"),
                     swap = decodePawnsIn(obj, "swap").firstOrNull()?.also { require(it.player in 0..<playerCount) { "No player ${it.player} to swap with" } },
-                    skipped = if ("skipped" in obj) obj.array("skipped").ints() else emptyList(),
+                    skipped = obj.intsOrEmpty("skipped"),
                     bouncedFrom = obj.intOrNull("bouncedFrom"),
                     brokenShields = decodePawnsIn(obj, "brokenShields"),
                     free = obj.flag("free"),
                 ),
                 finished = obj.boolean("finished"),
                 rollsAgain = obj.flag("rollsAgain"),
-                knockedOut = if ("knockedOut" in obj) obj.array("knockedOut").ints().also { out -> require(out.all { it in 0..<playerCount }) { "No player in $out" } } else emptyList(),
+                knockedOut = obj.intsOrEmpty("knockedOut").also { out -> require(out.all { it in 0..<playerCount }) { "No player in $out" } },
                 effect = obj.objOrNull("effect")?.let(::decodeEffect),
                 recalled = decodePawnsIn(obj, "recalled").also { pawns -> require(pawns.all { it.player in 0..<playerCount }) { "No player in $pawns" } },
             )
@@ -714,6 +674,11 @@ object SavedGameJson {
 
     /** Pawns as (player, pawn) pairs. */
     private fun encodePawns(pawns: List<PawnRef>): JsonArray = JsonArray(pawns.map { jsonInts(listOf(it.player, it.pawn)) })
+
+    /** [pawns] as [encodePawns] writes them, if there are any; read back with [decodePawnsIn]. */
+    private fun JsonObjectBuilder.putIfNotEmpty(key: String, pawns: List<PawnRef>) {
+        if (pawns.isNotEmpty()) put(key, encodePawns(pawns))
+    }
 
     private fun encodeGhostMove(move: GhostMove): JsonObject = buildJsonObject {
         put("ghost", move.ghost)

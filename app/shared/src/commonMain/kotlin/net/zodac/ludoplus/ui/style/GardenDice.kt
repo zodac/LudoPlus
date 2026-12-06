@@ -44,8 +44,6 @@ class GardenColours(
             leaf = Shades(Color(0xFF1F5A12), Color(0xFF3E9A26), Color(0xFF8ED36A)),
             stalk = Shades(Color(0xFF4A3A1A), Color(0xFF7A6A3A), Color(0xFFB8A86A)),
         )
-
-        fun allIn(colour: Color): GardenColours = Shades.of(colour).let { GardenColours(it, it, it, it, it, it, it, it) }
     }
 }
 
@@ -55,16 +53,12 @@ class GardenColours(
  * differently, on [face].
  */
 class GardenDiceStyle(
-    override val id: String,
+    id: String,
     private val face: Color,
     private val faceShade: Color,
     private val soil: Boolean,
     private val crops: GardenColours = GardenColours.Natural,
-) : DiceStyle, Swatched {
-    override val swatch: Color = face
-
-    override val cornerPercent: Int = STYLED_DIE_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = face, cornerPercent = STYLED_DIE_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         val pattern = naturalPatternSeed(value)

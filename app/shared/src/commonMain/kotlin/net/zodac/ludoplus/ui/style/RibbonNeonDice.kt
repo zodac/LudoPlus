@@ -48,14 +48,11 @@ private const val RIBBON_CORNER_PERCENT = 18
  * Painted once per face; see [paintRibbonDigit].
  */
 class RibbonDiceStyle(
-    override val id: String,
+    id: String,
     private val face: Color,
     private val shade: Color,
     private val colours: FaceColours,
-) : DiceStyle, Swatched {
-    override val swatch: Color = face
-    override val cornerPercent: Int = RIBBON_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = face, cornerPercent = RIBBON_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) = StyledDie(
         value = value,
@@ -87,13 +84,10 @@ private const val NEON_PULSE_FLOOR = 0.7f
  * steady under reduced motion. Painted once per face and colour - the pulse is the image's opacity.
  */
 class NeonDiceStyle(
-    override val id: String,
+    id: String,
     private val panel: Color,
     private val colours: FaceColours,
-) : DiceStyle, Swatched {
-    override val swatch: Color = colours[1]
-    override val cornerPercent: Int = NEON_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = colours[1], cornerPercent = NEON_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         val seconds = rememberArtSeconds(MotionGroup.DICE)

@@ -96,7 +96,7 @@ internal fun eggTilt(dieIndex: Int, tumbleMillis: Float?): Float {
  * settling upright; at rest it always stands straight up, never lying at an angle like a die.
  */
 class EggDiceStyle(
-    override val id: String,
+    id: String,
     private val shell: Color,
     private val shade: Color,
     private val pip: Color,
@@ -104,8 +104,7 @@ class EggDiceStyle(
     private val metallic: Boolean = false,
     private val speckleColour: Color? = null,
     private val sparkle: Boolean = metallic,
-) : DiceStyle, Swatched {
-    override val swatch: Color = shell
+) : SwatchedDiceStyle(id, swatch = shell) {
     override val tumblesItself: Boolean = true
 
     override fun shadowShape(value: Int, dieIndex: Int, tumbleMillis: Float?): Shape {

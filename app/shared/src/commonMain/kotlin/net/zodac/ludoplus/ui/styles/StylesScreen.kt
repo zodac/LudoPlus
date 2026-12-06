@@ -1,11 +1,12 @@
 package net.zodac.ludoplus.ui.styles
 
+import net.zodac.ludoplus.ui.purchases.SayWhenGained
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -30,7 +30,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,8 +37,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -101,9 +98,9 @@ import net.zodac.ludoplus.resources.styles_unlocked_count
 import net.zodac.ludoplus.resources.styles_unlocked_count_short
 import net.zodac.ludoplus.resources.styles_unlocked_only
 import net.zodac.ludoplus.resources.styles_unlocked_percent
+import net.zodac.ludoplus.ui.common.FilterSwitch
 import net.zodac.ludoplus.ui.common.BACK_ARROW_OUTSET
 import net.zodac.ludoplus.ui.common.DIALOG_ICON_SIZE
-import net.zodac.ludoplus.ui.common.FilterSwitchLabel
 import net.zodac.ludoplus.ui.common.FilterSwitchState
 import net.zodac.ludoplus.ui.common.FittedCountText
 import net.zodac.ludoplus.ui.common.HoldPageCover
@@ -162,15 +159,7 @@ fun StylesScreen(viewModel: StylesViewModel, onBack: () -> Unit, onOpenCategory:
     // The "Unlock all styles" purchase: its button, and a word when a purchase completes here.
     val store = LocalStore.current
     val storeState by store.state.collectAsStateWithLifecycle()
-    val allUnlocked by rememberUpdatedState(stringResource(Res.string.styles_all_unlocked))
-    LaunchedEffect(store) {
-        var before = store.state.value.has(Entitlement.ALL_STYLES)
-        store.state.collect { state ->
-            val now = state.has(Entitlement.ALL_STYLES)
-            if (now == true && before == false) platform.showTransientMessage(allUnlocked)
-            if (now != null) before = now
-        }
-    }
+    SayWhenGained(Entitlement.ALL_STYLES, stringResource(Res.string.styles_all_unlocked))
     // Set as a field is tapped: the warm-up stops there, so the page cover's fade isn't fighting it (it carries on, from
     // the pass it reached, the next time this page is open).
     var leaving by remember { mutableStateOf(false) }
@@ -736,24 +725,8 @@ private fun UnlockedCountCard(count: UnlockCount, compact: Boolean, modifier: Mo
 
 /** The switch that hides every style not yet unlocked, drawn as the Achievements page's Locked only switch is. */
 @Composable
-private fun UnlockedOnlySwitch(unlockedOnly: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        // One target for the label and switch, read as "All, switch, off" or "Unlocked, switch, on". No ripple, as on the Achievements page.
-        modifier = Modifier.toggleable(
-            value = unlockedOnly,
-            enabled = enabled,
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-            role = Role.Switch,
-            onValueChange = onChange,
-        ),
-    ) {
-        FilterSwitchLabel(unlockedOnly, off = stringResource(Res.string.filter_all), on = stringResource(Res.string.styles_unlocked_only))
-        Switch(checked = unlockedOnly, onCheckedChange = null, enabled = enabled)
-    }
-}
+private fun UnlockedOnlySwitch(unlockedOnly: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) =
+    FilterSwitch(unlockedOnly, enabled, off = stringResource(Res.string.filter_all), on = stringResource(Res.string.styles_unlocked_only), onCheckedChange = onChange)
 
 
 // Text as tall as any tile's name, to measure a name's line by (not shown).

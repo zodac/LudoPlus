@@ -222,12 +222,11 @@ private fun silhouetteShape(outline: List<Offset>): Shape = GenericShape { size,
  * Andika's digits (1 with a foot, 7 crossed) so none reads as another.
  */
 class D20DiceStyle(
-    override val id: String,
+    id: String,
     private val light: Color,
     private val dark: Color,
     private val numberColour: Color,
-) : DiceStyle, Swatched {
-    override val swatch: Color = light
+) : SwatchedDiceStyle(id, swatch = light) {
     override val tumblesItself: Boolean = true
 
     // The measurer every die of this style draws its numbers with, rebuilt only if the font, locales, density, or direction change.

@@ -28,17 +28,13 @@ private const val WATER_WIDTH = 0.135f
  * a little different.
  */
 class MeadowDiceStyle(
-    override val id: String,
+    id: String,
     private val grass: Color,
     private val grassDark: Color,
     private val water: Shades = RiverWater,
     private val bank: Color = RiverBank,
     private val flowers: List<Color> = Wildflowers,
-) : DiceStyle, Swatched {
-    override val swatch: Color = grass
-
-    override val cornerPercent: Int = STYLED_DIE_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = grass, cornerPercent = STYLED_DIE_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         val pattern = naturalPatternSeed(value)

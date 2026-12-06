@@ -1,9 +1,6 @@
 package net.zodac.ludoplus.ui.style
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -18,7 +15,6 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
-import net.zodac.ludoplus.data.settings.MotionGroup
 
 // The water set: the Ocean dice, boards, and backgrounds, which share their waves and caustics.
 
@@ -102,14 +98,12 @@ private data class OceanSurface(val seed: Int, val foam: Color)
  * pearl [pip]s.
  */
 class OceanDiceStyle(
-    override val id: String,
+    id: String,
     private val light: Color,
     private val dark: Color,
     private val foam: Color,
     private val pip: Color,
-) : DiceStyle, Swatched {
-    override val swatch: Color = light
-
+) : SwatchedDiceStyle(id, swatch = light) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         val seed = naturalPatternSeed(value, styleSeed = 41)
@@ -140,15 +134,7 @@ class OceanDiceStyle(
  * alternate rows each way, each rising and falling on the swell, under a glow from above that's
  * painted once. Only the crest lines are drawn each frame. Still under reduced motion.
  */
-class OceanWavesBackground(override val id: String, private val palette: BackgroundPalette) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
-
-    private var seconds by mutableFloatStateOf(0f)
-
-    @Composable
-    override fun Animate() {
-        TwinkleClock(MotionGroup.BACKGROUND) { seconds = it }
-    }
+class OceanWavesBackground(id: String, palette: BackgroundPalette) : TwinklingBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() {
         drawCachedSurface("background:$id") {
@@ -170,8 +156,7 @@ class OceanWavesBackground(override val id: String, private val palette: Backgro
 /**
  * A sunlit lagoon - to go with the Ocean board: caustics in [BackgroundPalette.detail] over its floor. Painted once.
  */
-class OceanLagoonBackground(override val id: String, private val palette: BackgroundPalette) : TableBackground {
-    override val scoreAreaBrush: Brush = Brush.verticalGradient(listOf(palette.top, palette.bottom))
+class OceanLagoonBackground(id: String, palette: BackgroundPalette) : PaletteBackground(id, palette) {
 
     override fun DrawScope.drawScoreAreaDecoration() {
         drawCachedSurface("background:$id") {

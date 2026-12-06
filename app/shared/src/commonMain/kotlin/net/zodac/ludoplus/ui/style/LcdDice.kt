@@ -33,16 +33,12 @@ private const val LCD_CORNER_PERCENT = 14
  * round the lit ones for a backlit neon look.
  */
 class LcdDiceStyle(
-    override val id: String,
+    id: String,
     private val body: Color,
     private val screen: Color,
     private val lit: Color,
     private val glow: Boolean,
-) : DiceStyle, Swatched {
-    override val swatch: Color = if (glow) lit else body
-
-    override val cornerPercent: Int = LCD_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = if (glow) lit else body, cornerPercent = LCD_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) = StyledDie(
         value = value,

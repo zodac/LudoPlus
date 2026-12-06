@@ -321,86 +321,63 @@ internal fun StyleCategoryTiles(
     unlockedOnly: Boolean = false,
     lineSpacing: Dp = TILE_LINE_SPACING,
 ) {
-    val access = picks.access
-    when (category) {
-        StyleCategory.DICE -> run {
-            val roll = rememberDicePickRoll()
-            StyleFamilyTiles(
-                catalog = DiceStyles,
-                selectedId = picks.diceStyleId,
-                access = access,
-                onSelect = { id ->
-                    onSelect(id)
-                    roll.start(id)
-                },
-                previewSize = DpSize(DICE_PREVIEW_SIZE, DICE_PREVIEW_SIZE),
-                backgroundBrush = { SolidColor(MaterialTheme.colorScheme.surfaceContainerHigh) },
-                warmUp = warmUp,
-                focus = focus,
-                unlockedOnly = unlockedOnly,
-                lineSpacing = lineSpacing,
-            ) { style ->
-                DicePreview(style, roll = roll.takeIf { it.dieId == style.id })
-            }
-        }
+    // A die picked rolls through its faces where its tile is.
+    val roll = if (category == StyleCategory.DICE) rememberDicePickRoll() else null
+    categoryArt(category, roll).Tiles(
+        selectedId = category.pickIn(picks),
+        access = picks.access,
+        onSelect = { id ->
+            onSelect(id)
+            roll?.start(id)
+        },
+        previewSize = category.previewSize,
+        warmUp = warmUp,
+        focus = focus,
+        // Washed over the art of every category but the dice, which sit on the flash.
+        flashOverArt = category != StyleCategory.DICE,
+        unlockedOnly = unlockedOnly,
+        lineSpacing = lineSpacing,
+    )
+}
 
-        StyleCategory.BOARD -> run {
-            StyleFamilyTiles(
-                catalog = BoardStyles,
-                selectedId = picks.boardStyleId,
-                access = access,
-                onSelect = onSelect,
-                previewSize = DpSize(BOARD_PREVIEW_WIDTH, BOARD_PREVIEW_HEIGHT),
-                backgroundBrush = { SolidColor(MaterialTheme.colorScheme.surfaceContainerHigh) },
-                warmUp = warmUp,
-                focus = focus,
-                unlockedOnly = unlockedOnly,
-                lineSpacing = lineSpacing,
-                flashOverArt = true,
-            ) { board ->
-                BoardCornerPreview(board, modifier = Modifier.matchParentSize())
-            }
-        }
+/** How a category's styles are drawn, on their tiles and in its pick's preview: [art] over [backgroundBrush]. */
+private class CategoryArt<T : TableArt>(
+    val catalog: StyleCatalog<T>,
+    val backgroundBrush: @Composable (T) -> Brush = { SolidColor(MaterialTheme.colorScheme.surfaceContainerHigh) },
+    val art: @Composable BoxScope.(T) -> Unit,
+)
 
-        StyleCategory.PAWNS -> run {
-            StyleFamilyTiles(
-                catalog = PawnStyles,
-                selectedId = picks.pawnStyleId,
-                access = access,
-                onSelect = onSelect,
-                previewSize = DpSize(BOARD_PREVIEW_WIDTH, BOARD_PREVIEW_HEIGHT),
-                backgroundBrush = { SolidColor(MaterialTheme.colorScheme.surfaceContainerHigh) },
-                warmUp = warmUp,
-                focus = focus,
-                unlockedOnly = unlockedOnly,
-                lineSpacing = lineSpacing,
-                flashOverArt = true,
-            ) { pawns ->
-                PawnPreview(pawns, modifier = Modifier.matchParentSize())
-            }
-        }
-
-        StyleCategory.BACKGROUND -> run {
-            StyleFamilyTiles(
-                catalog = TableBackgrounds,
-                selectedId = picks.tableBackgroundId,
-                access = access,
-                onSelect = onSelect,
-                previewSize = DpSize(BACKGROUND_PREVIEW_WIDTH, BACKGROUND_PREVIEW_HEIGHT),
-                backgroundBrush = { background -> background.scoreAreaBrush },
-                warmUp = warmUp,
-                focus = focus,
-                unlockedOnly = unlockedOnly,
-                lineSpacing = lineSpacing,
-                flashOverArt = true,
-            ) { background ->
-                background.Animate()
-                Canvas(modifier = Modifier.matchParentSize()) { with(background) { drawScoreAreaDecoration() } }
-            }
-        }
-
+/** [category]'s art: a die rolling while [roll] says it's the one rolling, or with no [roll], as the device holds it. */
+private fun categoryArt(category: StyleCategory, roll: DicePickRoll? = null): CategoryArt<*> = when (category) {
+    StyleCategory.DICE -> CategoryArt(DiceStyles) { die ->
+        if (roll == null) DicePreview(die, followDevice = true) else DicePreview(die, roll = roll.takeIf { it.dieId == die.id })
+    }
+    StyleCategory.BOARD -> CategoryArt(BoardStyles) { BoardCornerPreview(it, modifier = Modifier.matchParentSize()) }
+    StyleCategory.PAWNS -> CategoryArt(PawnStyles) { PawnPreview(it, modifier = Modifier.matchParentSize()) }
+    StyleCategory.BACKGROUND -> CategoryArt(TableBackgrounds, { it.scoreAreaBrush }) { background ->
+        background.Animate()
+        Canvas(modifier = Modifier.matchParentSize()) { with(background) { drawScoreAreaDecoration() } }
     }
 }
+
+/** This category's tiles ([StyleFamilyTiles]). */
+@Composable
+private fun <T : TableArt> CategoryArt<T>.Tiles(
+    selectedId: String,
+    access: StyleAccess,
+    onSelect: (String) -> Unit,
+    previewSize: DpSize,
+    warmUp: IntRange?,
+    focus: StyleScrollRequest?,
+    flashOverArt: Boolean,
+    unlockedOnly: Boolean,
+    lineSpacing: Dp,
+) = StyleFamilyTiles(catalog, selectedId, access, onSelect, previewSize, backgroundBrush, warmUp, focus, flashOverArt, unlockedOnly, lineSpacing, art)
+
+/** The style [id] picked (or the one it falls back to, while locked), still, at [size] ([StylePreview]). */
+@Composable
+private fun <T : TableArt> CategoryArt<T>.PickPreview(id: String, access: StyleAccess, size: DpSize) =
+    StylePreview(catalog.unlockedById(id, access), size, selected = false, backgroundBrush, art)
 
 /**
  * Which die on the Styles screen is rolling, if any: the one just picked, tumbled in place through
@@ -1245,31 +1222,8 @@ internal val StyleCategory.previewSize: DpSize
  */
 @Composable
 internal fun StylePickPreview(category: StyleCategory, picks: SavedStyles) {
-    val access = picks.access
-    val size = category.previewSize
-    val surface = MaterialTheme.colorScheme.surfaceContainerHigh
     Box(modifier = Modifier.clearAndSetSemantics {}) {
-        when (category) {
-            StyleCategory.DICE ->
-                StylePreview(DiceStyles.unlockedById(picks.diceStyleId, access), size, selected = false, { SolidColor(surface) }, { DicePreview(it, followDevice = true) })
-
-            StyleCategory.BOARD ->
-                StylePreview(BoardStyles.unlockedById(picks.boardStyleId, access), size, selected = false, { SolidColor(surface) }, { board ->
-                    BoardCornerPreview(board, modifier = Modifier.matchParentSize())
-                })
-
-            StyleCategory.PAWNS ->
-                StylePreview(PawnStyles.unlockedById(picks.pawnStyleId, access), size, selected = false, { SolidColor(surface) }, { pawns ->
-                    PawnPreview(pawns, modifier = Modifier.matchParentSize())
-                })
-
-            StyleCategory.BACKGROUND ->
-                StylePreview(TableBackgrounds.unlockedById(picks.tableBackgroundId, access), size, selected = false, { it.scoreAreaBrush }, { background ->
-                    background.Animate()
-                    Canvas(modifier = Modifier.matchParentSize()) { with(background) { drawScoreAreaDecoration() } }
-                })
-
-        }
+        categoryArt(category).PickPreview(category.pickIn(picks), picks.access, category.previewSize)
     }
 }
 

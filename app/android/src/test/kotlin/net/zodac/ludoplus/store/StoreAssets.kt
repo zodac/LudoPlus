@@ -30,6 +30,7 @@ import net.zodac.ludoplus.game.LudoEngine
 import net.zodac.ludoplus.game.MoveLog
 import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.game.style.DefaultStyleIds
+import net.zodac.ludoplus.game.style.StyleCategory
 import net.zodac.ludoplus.model.Achievement
 import net.zodac.ludoplus.model.AchievementCategory
 import net.zodac.ludoplus.model.AchievementCounter
@@ -196,10 +197,10 @@ internal object StoreState {
     /** Picks [styles] for every table from now on. */
     fun applyStyles(container: AppContainer, styles: StylePicks) = runBlocking {
         val settings = container.settingsRepository
-        settings.setBoardStyleId(styles.board)
-        settings.setPawnStyleId(styles.pawns)
-        settings.setDiceStyleId(styles.dice)
-        settings.setTableBackgroundId(styles.background)
+        settings.setStyleId(StyleCategory.BOARD, styles.board)
+        settings.setStyleId(StyleCategory.PAWNS, styles.pawns)
+        settings.setStyleId(StyleCategory.DICE, styles.dice)
+        settings.setStyleId(StyleCategory.BACKGROUND, styles.background)
         withTimeout(10_000) { settings.tableBackgroundId.first { it == styles.background } }
     }
 

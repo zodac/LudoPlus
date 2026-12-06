@@ -35,13 +35,12 @@ private const val GOOGLY_FACE_SHARE = 0.82f
  * (the Styles screen, say) its pupils sit where they settled.
  */
 class GooglyDiceStyle(
-    override val id: String,
+    id: String,
     private val top: Color,
     private val bottom: Color,
     private val pip: Color,
     private val socket: Color = Color.White,
-) : DiceStyle, Swatched {
-    override val swatch: Color = top
+) : SwatchedDiceStyle(id, swatch = top) {
     override val pupilTravel: Float = GOOGLY_PUPIL_REACH * GOOGLY_FACE_SHARE
 
     @Composable

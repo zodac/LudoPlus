@@ -1,5 +1,7 @@
 package net.zodac.ludoplus.ui.achievements
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import net.zodac.ludoplus.resources.achievements_online_action
 import net.zodac.ludoplus.online.LocalGameServices
 import net.zodac.ludoplus.online.GameServicesState
@@ -16,6 +18,7 @@ import net.zodac.ludoplus.resources.achievements_reward_show_action
 import net.zodac.ludoplus.resources.achievements_reward_locked
 import net.zodac.ludoplus.resources.achievements_reward_unlocked
 import androidx.compose.foundation.clickable
+import net.zodac.ludoplus.ui.common.FilterSwitch
 import net.zodac.ludoplus.ui.common.pluralStringResource
 import net.zodac.ludoplus.ui.common.rememberAppTooltipState
 import net.zodac.ludoplus.ui.common.AppTooltip
@@ -34,7 +37,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,7 +54,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -60,19 +61,16 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -118,7 +116,6 @@ import net.zodac.ludoplus.resources.achievements_unearned_only
 import net.zodac.ludoplus.resources.achievements_unlocked_at
 import net.zodac.ludoplus.resources.filter_all
 import net.zodac.ludoplus.ui.common.BACK_ARROW_OUTSET
-import net.zodac.ludoplus.ui.common.FilterSwitchLabel
 import net.zodac.ludoplus.ui.common.FittedCountText
 import net.zodac.ludoplus.ui.common.HoldPageCover
 import net.zodac.ludoplus.ui.common.LazyListScrollbar
@@ -497,18 +494,12 @@ fun AchievementsScreen(
         }
     }
     val lockedOnlySwitch = @Composable {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            // One target for the label and switch, read as "All, switch, off" or "Unearned, switch, on".
-            // No ripple: it drew as a pale rectangle over the label, and the switch already shows the change.
-            modifier = Modifier.toggleable(
-                value = onlyLocked,
-                enabled = filterSwitch.enabled,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Switch,
-            ) {
+        FilterSwitch(
+            onlyLocked,
+            filterSwitch.enabled,
+            off = stringResource(Res.string.filter_all),
+            on = stringResource(Res.string.achievements_unearned_only),
+        ) {
                 // The header at the top while its group's top shows there, or else the first row on show (not a header or the
                 // tail): the list is put back at it, or the nearest one left.
                 val visible = listState.layoutInfo.visibleItemsInfo
@@ -519,11 +510,7 @@ fun AchievementsScreen(
                         .filter { info -> (info.key as? String)?.let { key -> !key.startsWith("group-") && key != "empty" && key != "tail-space" } == true }
                         .minByOrNull { info -> info.offset }
                         ?.let { info -> info.key as String to -info.offset }
-                viewModel.setLockedOnly(it)
-            },
-        ) {
-            FilterSwitchLabel(onlyLocked, off = stringResource(Res.string.filter_all), on = stringResource(Res.string.achievements_unearned_only))
-            Switch(checked = onlyLocked, onCheckedChange = null, enabled = filterSwitch.enabled)
+            viewModel.setLockedOnly(it)
         }
     }
 

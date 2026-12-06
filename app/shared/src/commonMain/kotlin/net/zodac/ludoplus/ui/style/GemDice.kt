@@ -66,18 +66,14 @@ private const val GEM_RADIUS_FRACTION = 0.14f
  * Each stone is a little different from every other of its kind, the way natural stones are.
  */
 class GemDiceStyle(
-    override val id: String,
+    id: String,
     private val light: Color,
     private val dark: Color,
     private val gems: List<Gem> = GemsByValue,
-) : DiceStyle, Swatched {
+) : SwatchedDiceStyle(id, swatch = light, cornerPercent = STYLED_DIE_CORNER_PERCENT) {
     init {
         require(gems.size == 6) { "A gem die needs a gem for each of its six values" }
     }
-
-    override val swatch: Color = light
-
-    override val cornerPercent: Int = STYLED_DIE_CORNER_PERCENT
 
     @Composable
     override fun Die(value: Int, modifier: Modifier) {

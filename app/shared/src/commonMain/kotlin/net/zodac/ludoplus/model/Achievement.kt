@@ -1123,7 +1123,5 @@ enum class Achievement(
     companion object {
         /** The achievements [COMPLETIONIST] waits on. */
         val COMPLETION_REQUIREMENTS: List<Achievement> = entries.filter { it.countsTowardCompletion }
-
-        fun fromId(id: String): Achievement? = storedIdOf<Achievement>(id)
     }
 }

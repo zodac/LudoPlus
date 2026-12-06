@@ -29,6 +29,7 @@ import net.zodac.ludoplus.model.ModePage
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.model.TeamMode
+import net.zodac.ludoplus.model.StoredId
 import net.zodac.ludoplus.model.storedIdOf
 
 /**
@@ -176,20 +177,20 @@ class SettingsRepository(
 
         fun playerNameFor(slot: Int): String? = prefs[playerNameKey(slot)]
 
-        fun playerTypeFor(slot: Int): PlayerType? = prefs[playerTypeKey(slot)]?.let { storedIdOf<PlayerType>(it) }
+        fun playerTypeFor(slot: Int): PlayerType? = prefs.stored<PlayerType>(playerTypeKey(slot))
 
-        fun playerDifficultyFor(slot: Int): Difficulty? = prefs[playerDifficultyKey(slot)]?.let { storedIdOf<Difficulty>(it) }
+        fun playerDifficultyFor(slot: Int): Difficulty? = prefs.stored<Difficulty>(playerDifficultyKey(slot))
 
-        fun playerColourFor(slot: Int): PlayerColour? = prefs[playerColourKey(slot)]?.let { storedIdOf<PlayerColour>(it) }
+        fun playerColourFor(slot: Int): PlayerColour? = prefs.stored<PlayerColour>(playerColourKey(slot))
 
         /** The mode the setup form last started a game in, or the default for one nothing recognises. */
-        val gameMode: GameMode get() = prefs[GAME_MODE_KEY]?.let { storedIdOf<GameMode>(it) } ?: GameMode.DEFAULT
+        val gameMode: GameMode get() = prefs.stored<GameMode>(GAME_MODE_KEY) ?: GameMode.DEFAULT
 
         /** How many players the setup form last started a game with, or null for none it can start. */
         val playerCount: Int? get() = prefs[PLAYER_COUNT_KEY]?.takeIf { it in BoardGeometry.MIN_PLAYERS..BoardGeometry.MAX_PLAYERS }
 
         /** How the setup form last made teams, and its two options: off, and the rules' defaults, until it's chosen. */
-        val teamMode: TeamMode get() = prefs[TEAM_MODE_KEY]?.let { storedIdOf<TeamMode>(it) } ?: TeamMode.OFF
+        val teamMode: TeamMode get() = prefs.stored<TeamMode>(TEAM_MODE_KEY) ?: TeamMode.OFF
         val partnerCaptures: Boolean get() = prefs[PARTNER_CAPTURES_KEY] ?: false
         val rollForPartners: Boolean get() = prefs[ROLL_FOR_PARTNERS_KEY] ?: true
 
@@ -235,7 +236,7 @@ class SettingsRepository(
     suspend fun setLockedOnlyAchievements(lockedOnly: Boolean) = set(LOCKED_ONLY_ACHIEVEMENTS_KEY, lockedOnly)
 
     /** The Leaderboard's board: the mode last picked from its drop-down, or the default for none or one nothing recognises. */
-    val leaderboardMode: Flow<GameMode> = read { prefs -> prefs[LEADERBOARD_CHOICE_KEY]?.let { storedIdOf<GameMode>(it) } ?: GameMode.DEFAULT }
+    val leaderboardMode: Flow<GameMode> = read { prefs -> prefs.stored<GameMode>(LEADERBOARD_CHOICE_KEY) ?: GameMode.DEFAULT }
 
     suspend fun setLeaderboardMode(mode: GameMode) = set(LEADERBOARD_CHOICE_KEY, mode.id)
 
@@ -254,7 +255,7 @@ class SettingsRepository(
 
     /** The player's "Animations" level - see [AnimationLevel]. */
     val animationLevel: Flow<AnimationLevel> = read { prefs ->
-        prefs[ANIMATION_LEVEL_KEY]?.let { storedIdOf<AnimationLevel>(it) } ?: AnimationLevel.default
+        prefs.stored<AnimationLevel>(ANIMATION_LEVEL_KEY) ?: AnimationLevel.default
     }
 
     /** Sets the "Animations" level, putting every group of the Advanced graphics settings back to its preset. */
@@ -270,10 +271,10 @@ class SettingsRepository(
      * haven't (since it was last picked). A group saved with an id nothing recognises is the level's.
      */
     val motionSettings: Flow<MotionSettings> = read { prefs ->
-        val preset = (prefs[ANIMATION_LEVEL_KEY]?.let { storedIdOf<AnimationLevel>(it) } ?: AnimationLevel.default).motion
+        val preset = (prefs.stored<AnimationLevel>(ANIMATION_LEVEL_KEY) ?: AnimationLevel.default).motion
         MotionSettings(
-            MotionGroup.entries.associateWith { group -> prefs[motionKey(group)]?.let { storedIdOf<FrameRate>(it) } ?: preset.rate(group) },
-            prefs[MOTION_IDLE_TIMEOUT_KEY]?.let { storedIdOf<IdleTimeout>(it) } ?: preset.idleTimeout,
+            MotionGroup.entries.associateWith { group -> prefs.stored<FrameRate>(motionKey(group)) ?: preset.rate(group) },
+            prefs.stored<IdleTimeout>(MOTION_IDLE_TIMEOUT_KEY) ?: preset.idleTimeout,
         )
     }
 
@@ -287,14 +288,14 @@ class SettingsRepository(
 
     /** The player's "Orientation" - see [ScreenOrientation]. */
     val screenOrientation: Flow<ScreenOrientation> = read { prefs ->
-        prefs[SCREEN_ORIENTATION_KEY]?.let { storedIdOf<ScreenOrientation>(it) } ?: ScreenOrientation.default
+        prefs.stored<ScreenOrientation>(SCREEN_ORIENTATION_KEY) ?: ScreenOrientation.default
     }
 
     suspend fun setScreenOrientation(orientation: ScreenOrientation) = set(SCREEN_ORIENTATION_KEY, orientation.id)
 
     /** The player's "Captures" animation - see [CaptureAnimation]. */
     val captureAnimation: Flow<CaptureAnimation> = read { prefs ->
-        prefs[CAPTURE_ANIMATION_KEY]?.let { storedIdOf<CaptureAnimation>(it) } ?: CaptureAnimation.default
+        prefs.stored<CaptureAnimation>(CAPTURE_ANIMATION_KEY) ?: CaptureAnimation.default
     }
 
     suspend fun setCaptureAnimation(animation: CaptureAnimation) = set(CAPTURE_ANIMATION_KEY, animation.id)
@@ -303,27 +304,22 @@ class SettingsRepository(
     // ui.style's job (StyleCatalog). The defaults are DefaultStyleIds, which the default styles themselves are given.
     val boardStyleId: Flow<String> = read(BOARD_STYLE_ID_KEY, default = DefaultStyleIds.BOARD)
 
-    suspend fun setBoardStyleId(id: String) = set(BOARD_STYLE_ID_KEY, id)
-
     val pawnStyleId: Flow<String> = read(PAWN_STYLE_ID_KEY, default = DefaultStyleIds.PAWNS)
-
-    suspend fun setPawnStyleId(id: String) = set(PAWN_STYLE_ID_KEY, id)
 
     val diceStyleId: Flow<String> = read(DICE_STYLE_ID_KEY, default = DefaultStyleIds.DICE)
 
-    suspend fun setDiceStyleId(id: String) = set(DICE_STYLE_ID_KEY, id)
-
     val tableBackgroundId: Flow<String> = read(TABLE_BACKGROUND_ID_KEY, default = DefaultStyleIds.TABLE_BACKGROUND)
 
-    suspend fun setTableBackgroundId(id: String) = set(TABLE_BACKGROUND_ID_KEY, id)
-
     /** Saves [id] as [category]'s pick. */
-    suspend fun setStyleId(category: StyleCategory, id: String) = when (category) {
-        StyleCategory.BOARD -> setBoardStyleId(id)
-        StyleCategory.PAWNS -> setPawnStyleId(id)
-        StyleCategory.DICE -> setDiceStyleId(id)
-        StyleCategory.BACKGROUND -> setTableBackgroundId(id)
-    }
+    suspend fun setStyleId(category: StyleCategory, id: String) = set(
+        when (category) {
+            StyleCategory.BOARD -> BOARD_STYLE_ID_KEY
+            StyleCategory.PAWNS -> PAWN_STYLE_ID_KEY
+            StyleCategory.DICE -> DICE_STYLE_ID_KEY
+            StyleCategory.BACKGROUND -> TABLE_BACKGROUND_ID_KEY
+        },
+        id,
+    )
 
     /** The Styles screen's Unlocked filter: only unlocked styles shown. */
     val unlockedOnlyStyles: Flow<Boolean> = read(UNLOCKED_ONLY_STYLES_KEY, default = false)
@@ -455,3 +451,6 @@ private sealed class SyncedKey<T : Any>(val key: Preferences.Key<T>) {
         override fun storedOf(value: SettingValue) = (value as? SettingValue.TextSet)?.value
     }
 }
+
+/** The [E] stored under [key] by its [StoredId.id], or null for none or one nothing recognises. */
+private inline fun <reified E> Preferences.stored(key: Preferences.Key<String>): E? where E : Enum<E>, E : StoredId = this[key]?.let { storedIdOf<E>(it) }

@@ -101,13 +101,10 @@ private const val GLITTER_DIE_SPARKLES = 2
  * face of each die; only the sparkles are live. None under reduced motion.
  */
 class GlitterDiceStyle(
-    override val id: String,
+    id: String,
     private val colours: FaceColours,
     private val pip: Color,
-) : DiceStyle, Swatched {
-    override val swatch: Color = colours[1]
-    override val cornerPercent: Int = GLITTER_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = colours[1], cornerPercent = GLITTER_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         val seed = naturalPatternSeed(value)

@@ -44,16 +44,12 @@ private const val STONE_CORNER_PERCENT = 16
  * at its bottom right, its floor in [pip].
  */
 class StoneDiceStyle(
-    override val id: String,
+    id: String,
     private val kind: StoneKind,
     private val light: Color,
     private val dark: Color,
     private val pip: Color,
-) : DiceStyle, Swatched {
-    override val swatch: Color = light
-
-    override val cornerPercent: Int = STONE_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = light, cornerPercent = STONE_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         val pattern = naturalPatternSeed(value, styleSeed = kind.ordinal * 7)

@@ -275,21 +275,72 @@ internal class RelayNetplay(
         return (snapshot.value as? String)?.encodeToByteArray()
     }
 
-    private inner class RelayHosting(private val name: String, private val events: (LinkEvent) -> Unit) : Hosting {
+    /**
+     * What hosting and joining share: [relay]'s session, held from [open] until [end] releases it, [connectMillis] to get
+     * through before [timedOut], the listeners all taken off at the end, and [broke] for an error, which ends it too.
+     */
+    private abstract inner class RelaySession(private val what: String) {
+        protected val relay = services()
+
+        /** Closed, or over: nothing more is told, and anything that arrives late is undone. */
+        protected var closed = false
+            private set
+
+        /** Whether this still holds its session ([open]), until [end] releases it. */
+        private var held = false
+        protected val listening = mutableListOf<Listening>()
+        private val timeout = Runnable { timedOut() }
+
+        /** Nothing got through in [connectMillis]. */
+        protected abstract fun timedOut()
+
+        /** What [end] leaves to each: its own state let go, and the writes that take this phone out of the room. */
+        protected abstract fun finish(): List<Task<*>>
+
+        /**
+         * Signs in ([open]), then [ready] with this phone's uid unless closed meanwhile; or [failed], with why when it's load
+         * ([unreachable]) or App Check refusing this phone; or [broke], for an error. [timedOut] if not [through] in time.
+         */
+        protected fun open(ready: (String) -> Unit, failed: (LinkFailure) -> Unit) {
+            held = true
+            open(relay, ready = { uid -> if (!closed) ready(uid) }, failed = { error ->
+                if (isLoad(error)) failed(unreachable()) else broke("Couldn't sign in", error)
+            }, unverified = { failed(LinkFailure.UNVERIFIED) })
+            main.postDelayed(timeout, connectMillis)
+        }
+
+        /** Got through: no [timedOut]. */
+        protected fun through() = main.removeCallbacks(timeout)
+
+        /** Over, for an error: ended, and the error reported. */
+        protected fun broke(problem: String, cause: Throwable?) {
+            if (closed) return
+            end()
+            reportError(relay, "$what: $problem", cause)
+        }
+
+        /** Closed, or given up: every listener off, [finish], and the session released once its writes are through. */
+        protected fun end() {
+            if (closed) return
+            closed = true
+            main.removeCallbacks(timeout)
+            for (listener in listening) listener.remove()
+            listening.clear()
+            val writes = finish()
+            if (held) {
+                held = false
+                release(relay, writes)
+            }
+        }
+    }
+
+    private inner class RelayHosting(private val name: String, private val events: (LinkEvent) -> Unit) : RelaySession("Couldn't open a room"), Hosting {
         override val code = MutableStateFlow<String?>(null)
         override val failure = MutableStateFlow<LinkFailure?>(null)
         override val connected = MutableStateFlow(true)
 
-        private val relay = services()
         private var uid = ""
-
-        /** Closed, or given up: nothing more is told, and anything that arrives late is undone. */
-        private var closed = false
-
-        /** Whether this room still holds its session ([open]), until [end] releases it. */
-        private var held = false
         private var room: DatabaseReference? = null
-        private val listening = mutableListOf<Listening>()
 
         /** Each guest linked, and its inbox's listener. */
         private val linked = LinkedHashMap<String, Listening>()
@@ -300,8 +351,8 @@ internal class RelayNetplay(
         /** The guests linked when this host's connection dropped: not told apart as gone unless they're not back in time. */
         private val waitedFor = mutableSetOf<String>()
 
-        private val timedOut = Runnable {
-            if (room != null) return@Runnable
+        override fun timedOut() {
+            if (room != null) return
             Log.w(LOG_TAG, "No room after ${connectMillis}ms")
             failed()
         }
@@ -311,27 +362,16 @@ internal class RelayNetplay(
             waitedFor.clear()
         }
 
-        fun start() {
-            held = true
-            open(relay, ready = { uid ->
-                this.uid = uid
-                if (!closed) tidyThenClaim()
-            }, failed = { error -> if (isLoad(error)) failed() else broke("Couldn't sign in", error) }, unverified = { failed(LinkFailure.UNVERIFIED) })
-            main.postDelayed(timedOut, connectMillis)
-        }
+        fun start() = open(ready = { uid ->
+            this.uid = uid
+            tidyThenClaim()
+        }, failed = ::failed)
 
         /** No room: why ([why], or out of reach), and the session over. */
         private fun failed(why: LinkFailure = unreachable()) {
             if (closed) return
             failure.value = why
             end()
-        }
-
-        /** No room, for an error: the session over, and the error reported. */
-        private fun broke(what: String, cause: Throwable?) {
-            if (closed) return
-            end()
-            reportError(relay, "Couldn't open a room: $what", cause)
         }
 
         /** Takes away the room this host left open last time (an app killed mid-game), then claims a new one. */
@@ -380,7 +420,7 @@ internal class RelayNetplay(
         }
 
         private fun opened(code: String) {
-            main.removeCallbacks(timedOut)
+            through()
             val room = relay.database.getReference("rooms/$code")
             this.room = room
             openRoom.code = code
@@ -456,45 +496,27 @@ internal class RelayNetplay(
 
         override fun close() = end()
 
-        /** Closed, or given up: every listener off, the room removed (and forgotten once it is), and the session released. */
-        private fun end() {
-            if (closed) return
-            closed = true
-            main.removeCallbacks(timedOut)
+        /** The room removed, and forgotten once it is. */
+        override fun finish(): List<Task<*>> {
             main.removeCallbacks(graceOver)
             code.value = null
-            for (listener in listening) listener.remove()
-            listening.clear()
             for (inbox in linked.values) inbox.remove()
             linked.clear()
-            val room = room
-            val writes = if (room == null) {
-                emptyList()
-            } else {
-                room.child("hostOnline").onDisconnect().cancel()
-                listOf(room.removeValue(), relay.database.getReference("hosts/$uid").removeValue()).also { writes ->
-                    Tasks.whenAll(writes).addOnSuccessListener { if (openRoom.code == room.key) openRoom.code = null }
-                }
-            }
-            if (held) {
-                held = false
-                release(relay, writes)
+            val room = room ?: return emptyList()
+            room.child("hostOnline").onDisconnect().cancel()
+            return listOf(room.removeValue(), relay.database.getReference("hosts/$uid").removeValue()).also { writes ->
+                Tasks.whenAll(writes).addOnSuccessListener { if (openRoom.code == room.key) openRoom.code = null }
             }
         }
     }
 
-    private inner class RelayJoining(private val code: String, private val events: (LinkEvent) -> Unit) : Joining {
-        private val relay = services()
-
-        /** Closed, or over (refused, given up, or dropped): nothing more is told. */
-        private var closed = false
-        private var held = false
+    /** Over once refused, given up, or dropped. */
+    private inner class RelayJoining(private val code: String, private val events: (LinkEvent) -> Unit) : RelaySession("Couldn't join a game"), Joining {
         private var presence: DatabaseReference? = null
         private var host = ""
         private var linked = false
-        private val listening = mutableListOf<Listening>()
 
-        private val timedOut = Runnable {
+        override fun timedOut() {
             Log.w(LOG_TAG, "Couldn't join $code in ${connectMillis}ms")
             refused(unreachable())
         }
@@ -504,11 +526,7 @@ internal class RelayNetplay(
                 main.post { if (!closed) events(LinkEvent.Disconnected(code, LinkFailure.NO_ROOM)) }
                 return
             }
-            held = true
-            open(relay, ready = { uid -> if (!closed) findRoom(uid) }, failed = { error ->
-                if (isLoad(error)) refused(unreachable()) else broke("Couldn't sign in", error)
-            }, unverified = { refused(LinkFailure.UNVERIFIED) })
-            main.postDelayed(timedOut, connectMillis)
+            open(ready = ::findRoom, failed = ::refused)
         }
 
         /** The room's host, if the room is there with its host online; then this guest's inbox emptied, and it online. */
@@ -563,7 +581,7 @@ internal class RelayNetplay(
         }
 
         private fun linked(room: DatabaseReference, uid: String) {
-            main.removeCallbacks(timedOut)
+            through()
             linked = true
             events(LinkEvent.Connected(host))
             listening += room.child("to/$uid").orderByKey().onChildAdded { snapshot ->
@@ -581,13 +599,6 @@ internal class RelayNetplay(
             end()
         }
 
-        /** No link, for an error: this joining over, and the error reported. */
-        private fun broke(what: String, cause: Throwable?) {
-            if (closed) return
-            end()
-            reportError(relay, "Couldn't join a game: $what", cause)
-        }
-
         /** The link is gone - the host left or dropped, or this guest did: told once, and this joining is over. */
         private fun dropped() {
             if (closed || !linked) return
@@ -603,25 +614,12 @@ internal class RelayNetplay(
 
         override fun close() = end()
 
-        /** Off the room: every listener off, offline in its eyes, and the session released. */
-        private fun end() {
-            if (closed) return
-            closed = true
+        /** Off the room: offline in its eyes. */
+        override fun finish(): List<Task<*>> {
             linked = false
-            main.removeCallbacks(timedOut)
-            for (listener in listening) listener.remove()
-            listening.clear()
-            val presence = presence
-            val writes = if (presence == null) {
-                emptyList()
-            } else {
-                presence.onDisconnect().cancel()
-                listOf(presence.setValue(mapOf("online" to false)))
-            }
-            if (held) {
-                held = false
-                release(relay, writes)
-            }
+            val presence = presence ?: return emptyList()
+            presence.onDisconnect().cancel()
+            return listOf(presence.setValue(mapOf("online" to false)))
         }
     }
 

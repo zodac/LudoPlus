@@ -1,5 +1,7 @@
 package net.zodac.ludoplus.ui.common
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -26,7 +28,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -47,19 +48,16 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -426,14 +424,8 @@ private fun ModifierRow(setting: ModifierSetting, onInvalidChange: (Boolean) -> 
     // A card per modifier, padded like the New Game screen's cards.
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(value = setting.enabled, enabled = unlocked, role = Role.Switch, onValueChange = setting.onEnabledChange),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PickerRowText(setting.title, setting.lockedNote ?: setting.description, Modifier.weight(1f).padding(end = 12.dp))
-                Switch(checked = setting.enabled, onCheckedChange = null, enabled = unlocked)
+            SwitchRow(setting.enabled, setting.onEnabledChange, modifier = Modifier.fillMaxWidth(), enabled = unlocked) {
+                PickerRowText(setting.title, setting.lockedNote ?: setting.description, Modifier.weight(1f))
             }
             // Shown only while the modifier is on, opening beneath its switch rather than popping in. The switch
             // above never moves; only the cards below it slide down.

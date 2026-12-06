@@ -31,7 +31,8 @@ close-ups and frame cost.
 ## 3. The art (`ui/style/`)
 
 - The class in its family file (boards: `BoardFamilies.kt`/`PlayfulBoardFamilies.kt` as a `LayeredBoardStyle`; pawns:
-    `PawnFamilies.kt`/`PlayfulPawnFamilies.kt` as a `GridPawnStyle`; dice and backgrounds in their own files), then a
+    `PawnFamilies.kt`/`PlayfulPawnFamilies.kt` as a `GridPawnStyle`; dice in their own files as a `SwatchedDiceStyle`;
+    backgrounds in their own files as a `PaletteBackground`, or a `TwinklingBackground` for one that moves), then a
     `StyleArt(swatch, style)` in the **same position** of the matching `listOf(...)` in `StyleCatalog.kt`
     (`BoardStyles`, `PawnStyles`, `DiceStyles`, `TableBackgrounds`). The catalogue joins by id and refuses a mismatch
     at load (`StyleCatalogTest`).

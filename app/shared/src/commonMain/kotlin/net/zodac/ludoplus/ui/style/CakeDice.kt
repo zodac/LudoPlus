@@ -38,18 +38,14 @@ private val SeedGold = Color(0xFFFFE08A)
  * rosettes round the edge, and fresh strawberries for pips.
  */
 class CakeDiceStyle(
-    override val id: String,
+    id: String,
     private val frosting: Color,
     private val shade: Color,
     private val berry: Shades = StrawberryRed,
     private val leaf: Shades = LeafGreen,
     private val seed: Color = SeedGold,
     private val dollop: Color? = null,
-) : DiceStyle, Swatched {
-    override val swatch: Color = frosting
-
-    override val cornerPercent: Int = STYLED_DIE_CORNER_PERCENT
-
+) : SwatchedDiceStyle(id, swatch = frosting, cornerPercent = STYLED_DIE_CORNER_PERCENT) {
     @Composable
     override fun Die(value: Int, modifier: Modifier) {
         val pattern = naturalPatternSeed(value)
