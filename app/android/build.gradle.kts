@@ -228,13 +228,14 @@ val debugVersionName: Provider<String> = appVersionName.let { name ->
 }
 
 androidComponents {
-    // Release dex stored uncompressed in the APK (the default only from minSdk 28): Android then runs
-    // it straight from the APK instead of extracting a second copy at install. Measured on the sandbox
-    // emulator: 6.4MB installed -> 4.5MB; the APK file grows 2.5MB -> 4.4MB, which only a sideload
-    // sees (Play compresses downloads itself). Not debug: its unminified dex would take the APK file
-    // from 22MB to 70MB for every build handed to a tester.
+    // The play release's dex is stored uncompressed (the default only from minSdk 28): Android then runs it straight from
+    // the APK instead of extracting a second copy at install, and Play compresses the download itself. Measured on the
+    // sandbox emulator: 6.4MB installed -> 4.5MB. The github release's is compressed: its APK file is the download, and
+    // uncompressed dex nearly doubles it (2.6MB -> 4.9MB at 1.4.5). Either way ART compiles the same code, so frame cost
+    // is the same. Not debug: its unminified dex would take the APK file from 22MB to 70MB for every build handed to a
+    // tester.
     onVariants(selector().withBuildType("release")) { variant ->
-        variant.packaging.dex.useLegacyPackaging.set(false)
+        variant.packaging.dex.useLegacyPackaging.set(variant.flavorName == "github")
         // Build stamps no code reads: AndroidX's and kotlinx's per-artifact version files, Google Play services' and
         // Billing's per-artifact version files at the APK's root, and the publish-time verification files of
         // AboutLibraries and kotlinx-serialization. Each is a few bytes of text plus a zip entry of its own.

@@ -873,7 +873,9 @@ Two apps from one source, one per way the app reaches players: product flavours 
     purchase signatures are checked with (`PURCHASES.md`, "Entitlement"). With it and the AdMob ids all unset (no Play
     Console or AdMob account yet), a release is the github APK alone, with a notice and no Play bundle. Once any of the
     three is set, the apk job fails without all of them, or on a licence key that isn't one-line Base64.
-- **R8** shrinks and obfuscates release builds (`app/android/r8-rules.pro`). Release dex is stored uncompressed.
+- **R8** shrinks and obfuscates release builds (`app/android/r8-rules.pro`). The play release's dex is stored
+    uncompressed (smaller installed, and Play compresses the download); the github release's is compressed, since its APK
+    file is the download.
     - It lays the dex out from the startup profile (`dexLayoutOptimization`): the code a cold start runs to the menu
         (`StartupProfileGenerator`) goes first. The release workflow fails if it generates no `startup-prof.txt`.
 - **Dependencies.** `.github/workflows/update-dependencies.yml` bumps every pinned version monthly, re-runs the gates,
