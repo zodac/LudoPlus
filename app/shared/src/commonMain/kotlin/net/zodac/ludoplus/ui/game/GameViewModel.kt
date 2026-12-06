@@ -327,23 +327,13 @@ class GameViewModel(
         val previousGame = _game.value?.state
         val startedAt = now()
         playMark = elapsedMillis().takeIf { foreground.value }
-        val started = StartedGame(
-            mode = mode,
-            players = players,
-            state = GameState.new(
-                mode,
-                players.size,
-                rules = mode.rules.forPlayers(players.size).copy(
-                    stopAtFirstWinner = stopAtFirstWinner.value,
-                    teams = setup.teams,
-                    partnerCaptures = setup.partnerCaptures,
-                    rollForPartners = setup.rollForPartners,
-                ).withHouseRules(setup.playedHouseRules).withPawns(setup.playedPawns),
-                // Drawn only where the rules need it.
-                seed = if (mode.rules.hasChances) random.nextLong() else 0,
-            ),
+        val started = newGame(
+            setup,
+            players,
+            stopAtFirstWinner.value,
+            // Drawn only where the rules need it.
+            seed = if (mode.rules.hasChances) random.nextLong() else 0,
             startedAtEpochMillis = startedAt,
-            customName = setup.customMode?.name,
             id = Uuid.random().toHexString(),
         )
         GameBreadcrumbs.started(started)
@@ -787,4 +777,37 @@ class GameViewModel(
 private fun monotonicMillis(): () -> Long {
     val start = TimeSource.Monotonic.markNow()
     return { start.elapsedNow().inWholeMilliseconds }
+}
+
+/**
+ * The game [setup] starts for [players], stopping at the first winner where [stopAtFirstWinner]: its chances drawn from
+ * [seed], started at [startedAtEpochMillis], with [id].
+ */
+internal fun newGame(
+    setup: GameSetupState,
+    players: List<PlayerConfig>,
+    stopAtFirstWinner: Boolean,
+    seed: Long = 0,
+    startedAtEpochMillis: Long = 0,
+    id: String? = null,
+): StartedGame {
+    val mode = setup.playedMode
+    return StartedGame(
+        mode = mode,
+        players = players,
+        state = GameState.new(
+            mode,
+            players.size,
+            rules = mode.rules.forPlayers(players.size).copy(
+                stopAtFirstWinner = stopAtFirstWinner,
+                teams = setup.teams,
+                partnerCaptures = setup.partnerCaptures,
+                rollForPartners = setup.rollForPartners,
+            ).withHouseRules(setup.playedHouseRules).withPawns(setup.playedPawns),
+            seed = seed,
+        ),
+        startedAtEpochMillis = startedAtEpochMillis,
+        customName = setup.customMode?.name,
+        id = id,
+    )
 }

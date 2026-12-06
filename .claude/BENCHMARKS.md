@@ -50,6 +50,10 @@ Each of these fixed a reported stutter. New work must keep them.
 - **Art that fills the screen gets a layer instead** (`Modifier.redrawsAlone`, on a sibling under what it sits behind): the
     menu's drifting dice, where a node would bound nothing. It saves the recording, not the redraw. `Modifier.clip` is a
     layer too.
+- **Colour a mask, don't tint or layer an image.** Light painted once in white and coloured as it's drawn is kept as an
+    `ImageBitmapConfig.Alpha8` mask (`cachedSurface(key, ImageBitmapConfig.Alpha8)`) and drawn with a `Paint` carrying
+    the colour or the gradient (`Brush.applyTo`): one pass, no offscreen layer, no colour filter, and a quarter of the
+    memory. The RGB backgrounds (`RgbBackground.kt`) are the pattern. It draws the same to within rounding.
 - **Keep a shape that only changes colour.** `drawStars` builds its paths once per seed, size, and density, and a twinkle
     only changes their alpha. It used to rebuild up to ~190 paths a frame on a phone-sized board.
 - **Don't re-lay out unchanged text.**
@@ -66,7 +70,8 @@ Each of these fixed a reported stutter. New work must keep them.
     first roll.
 - **Warm a page up off screen with `OffscreenWarmUp`** (`ui/common`): a 1dp clipped box under an opaque screen,
     hidden from screen readers, that steps through passes a frame or two each once the screen above has settled.
-    `StylesWarmUp`, `StyleCategoriesWarmUp`, and `LeaderboardWarmUp` are each one; a new warm-up is too. Tests see it by
+    `StylesWarmUp`, `StyleCategoriesWarmUp`, `LeaderboardWarmUp`, `NewGameWarmUp`, `ContinueWarmUp`, and
+    `NewGameGameWarmUp` are each one; a new warm-up is too. Tests see it by
     `OFFSCREEN_WARM_UP_TAG`.
 - **Build a page behind the page cover** (`UI.md`, "Component conventions"). A page's first frames (composition, first
     paint, data arriving) are its costliest. They now land while the cover is opaque, and only one page is ever drawn at
@@ -106,6 +111,27 @@ Each of these fixed a reported stutter. New work must keep them.
 ## Current costs
 
 Desktop JVM, warm, in ms. These are relative only: compare within a run.
+
+- **The benchmark suite's first full run** (2026-12-07, `-Pbenchmark`, median of 3 runs; the reports the `benchmark` skill
+    lists). The baseline to compare later runs with:
+    - **Page openings**, worst composition and layout, cold then warm: New Game 144 and 23, Achievements 113 and 23,
+        Rules 96 and 15, the game 87 and 20, Styles 35 and 12, Settings 33 and 11, Leaderboard 25 and 10, Statistics 25
+        and 6. Then the New Game and game warm-ups (`UI_SCREENS.md`, "The warm-ups"): New Game 149 to 46 cold, the game
+        95 to 32 (both before and after taken back to back), and Continue, opened first, 166 to 87 cold and 51 to 41
+        warm. Achievements' cold figure is the first opening's: it opens first, paying for what every page shares. Each
+        lands behind the page cover, after the first 10 frames (those are 5-17 together, the game's the most). A page's
+        whole-window capture is ~110ms while it opens against ~36ms settled; Robolectric's software
+        replay, not the page.
+    - **Running backgrounds** (411x560dp, p95; `_blank` 5): the RGB family is the dearest by far, Swirl 40, Ripple 36,
+        Wave 35, Starlight 29, Rainbow 28 (Starlight and Rainbow ~24 since their light became a mask); then Floating
+        Dice 24, and Slate, Granite, and Christmas Green ~21 (p50 15, so spiky). The rest 12-18.
+    - **Board paints** (1080px, 4 then 8 seats): Paper 10.5 and 35, Meadow 12 and 25, Patchwork 10 and 23, Comic, Candy,
+        and Bestagons ~6-7.5 and ~16, Metal 9.3 and 15; Classic 1.1 and 2.8. All off the main thread.
+    - **The board through a move** (p95): every mode within 0.6 of Classic's 6.7 (ghosts, portals, power-ups, and
+        sudden death add nothing measurable). Pawn styles 5.7 (Retro) to 8.6 (Frog), Classic 6.3. Two Dice has no move
+        figure: its set-up's 6 then 3 isn't a move there.
+    - **Dice** (seven at rest, p95): none over 9 (Egg and Granite 8.9). A roll's p95 is ~5 for most, ~8-9 for Leather,
+        the Marbles, Granite, and Glitter Mixed.
 
 - **Dice at rest** (row harness of seven, median of three runs, p95): no style is over 10: Tally ~9, Glitter ~8.6, RGB
     ~8, Classic ~6.5, blank 3-4.
@@ -150,6 +176,12 @@ A debug build on a phone is several times slower than any of this. Judge on a re
 Profile).
 
 ## Still on the table
+
+- **The RGB backgrounds on a phone** (2026-12-07). The dearest running art in `BackgroundBenchmark`, 2-3x any other
+    background. Their light is now a mask, coloured in one pass (see "Colour a mask"), which took Rainbow and Starlight
+    from ~30 to ~24 (p95). Wave, Ripple, and Swirl didn't move in Robolectric, whose software drawing spends their time
+    on the gradient's pixels; what the change saves them, a whole-area offscreen layer every frame, is a GPU's cost.
+    Still to be measured on a phone. Pacing them to 30fps at High was offered and not taken.
 
 - **Any animating Compose layer redraws the whole window on the GPU** (2026-11-05). `redrawsAlone` saves recording, not
     this. HWUI bounds a node's damage only with `clipToBounds`; without it the damage is effectively infinite

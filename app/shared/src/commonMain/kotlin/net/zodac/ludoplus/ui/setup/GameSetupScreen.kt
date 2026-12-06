@@ -156,8 +156,45 @@ fun GameSetupScreen(
     /** Opens joining a game another phone hosts, by its code: the split button's Join, where there can be one. */
     onJoin: () -> Unit = {},
 ) {
-    val setup by viewModel.setupForm.setup.collectAsStateWithLifecycle()
-    val setupRestored by viewModel.setupForm.setupRestored.collectAsStateWithLifecycle()
+    val actions = remember(viewModel) {
+        SetupActions(
+            form = viewModel.setupForm,
+            startGame = viewModel::startGame,
+            hasOnlineSeats = { viewModel.setupHasOnlineSeats },
+            saveCustomMode = viewModel::saveCustomMode,
+            deleteCustomMode = viewModel::deleteCustomMode,
+        )
+    }
+    GameSetupPage(actions, onStartGame, onBack, modifier, showTutorialLink, onTutorial, onHost, onJoin)
+}
+
+/**
+ * What the New Game form does beyond filling in its own [form]: the game's view model's on the page, nothing in its
+ * warm-up ([NewGameWarmUp]).
+ */
+internal class SetupActions(
+    val form: GameSetupForm,
+    /** Starts the game the form describes, or is false where it can't ([GameViewModel.startGame]). */
+    val startGame: (defaultName: (Int) -> String) -> Boolean = { false },
+    val hasOnlineSeats: () -> Boolean = { false },
+    val saveCustomMode: (CustomMode) -> Unit = {},
+    val deleteCustomMode: (String) -> Unit = {},
+)
+
+/** [GameSetupScreen], doing what [actions] do. */
+@Composable
+internal fun GameSetupPage(
+    actions: SetupActions,
+    onStartGame: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    showTutorialLink: Boolean = false,
+    onTutorial: () -> Unit = {},
+    onHost: () -> Unit = {},
+    onJoin: () -> Unit = {},
+) {
+    val setup by actions.form.setup.collectAsStateWithLifecycle()
+    val setupRestored by actions.form.setupRestored.collectAsStateWithLifecycle()
     val activeSlots = setup.playerSlots
     val focusManager = LocalFocusManager.current
 
@@ -174,9 +211,9 @@ fun GameSetupScreen(
         if (!setupRestored) return@ScreenScaffold HoldPageCover()
 
         val playerCards = @Composable {
-            PlayerCards(playerCount = setup.playerCount, activeSlots = activeSlots, duplicateNameSlots = duplicateNameSlots, namesMustBeUnique = namesMustBeUnique, defaultName = defaultName, form = viewModel.setupForm)
+            PlayerCards(playerCount = setup.playerCount, activeSlots = activeSlots, duplicateNameSlots = duplicateNameSlots, namesMustBeUnique = namesMustBeUnique, defaultName = defaultName, form = actions.form)
         }
-        val actions = @Composable {
+        val buttons = @Composable {
             // Until a first game is finished: the way to the guided tutorial.
             if (showTutorialLink) {
                 TextButton(onClick = onTutorial, modifier = Modifier.fillMaxWidth()) {
@@ -196,8 +233,8 @@ fun GameSetupScreen(
                 // keyboard up, for the frames the next screen takes to arrive.
                 focusManager.clearFocus()
                 when {
-                    viewModel.setupHasOnlineSeats -> onHost()
-                    viewModel.startGame(defaultName) -> onStartGame()
+                    actions.hasOnlineSeats() -> onHost()
+                    actions.startGame(defaultName) -> onStartGame()
                 }
             }
             // Split into Join | Start where this phone can join a game another hosts; Join needs no valid form.
@@ -230,8 +267,8 @@ fun GameSetupScreen(
                     ScrollingColumn(
                         modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) { GameCards(setup = setup, viewModel = viewModel) }
-                    actions()
+                    ) { GameCards(setup = setup, actions = actions) }
+                    buttons()
                 }
             }
             return@ScreenScaffold
@@ -247,9 +284,9 @@ fun GameSetupScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             playerCards()
-            GameCards(setup = setup, viewModel = viewModel)
+            GameCards(setup = setup, actions = actions)
         }
-        actions()
+        buttons()
     }
 }
 
@@ -296,10 +333,10 @@ private fun PlayerCards(
  * its title ("Game Mode: Classic"), and the teams' choices say what they are.
  */
 @Composable
-private fun GameCards(setup: GameSetupState, viewModel: GameViewModel) {
-    GameModeChoice(setup, viewModel)
-    HouseRules(setup, viewModel.setupForm)
-    TeamsChoice(setup, viewModel.setupForm)
+private fun GameCards(setup: GameSetupState, actions: SetupActions) {
+    GameModeChoice(setup, actions)
+    HouseRules(setup, actions.form)
+    TeamsChoice(setup, actions.form)
 }
 
 /** The house rules: the custom mode's rules, the note while they're locked, or the picker. */
@@ -737,8 +774,8 @@ private sealed interface ModeOption {
  * asks first. New ones can't be made: these are those made before that went.
  */
 @Composable
-private fun GameModeChoice(setup: GameSetupState, viewModel: GameViewModel) {
-    val form = viewModel.setupForm
+private fun GameModeChoice(setup: GameSetupState, actions: SetupActions) {
+    val form = actions.form
     val custom = setup.customMode
     val options = GameMode.entries.map(ModeOption::BuiltIn) + if (setup.houseRulesUnlocked) setup.customModes.map(ModeOption::Custom) else emptyList()
     ChoicePicker(
@@ -781,7 +818,7 @@ private fun GameModeChoice(setup: GameSetupState, viewModel: GameViewModel) {
             existing = setup.customModes,
             onSave = { changed ->
                 editing = null
-                viewModel.saveCustomMode(changed)
+                actions.saveCustomMode(changed)
             },
             onDismiss = { editing = null },
         )
@@ -794,7 +831,7 @@ private fun GameModeChoice(setup: GameSetupState, viewModel: GameViewModel) {
             confirmLabel = stringResource(Res.string.setup_custom_delete),
             onConfirm = {
                 deleting = null
-                viewModel.deleteCustomMode(mode.id)
+                actions.deleteCustomMode(mode.id)
             },
             dismissLabel = stringResource(Res.string.common_cancel),
             onDismiss = { deleting = null },

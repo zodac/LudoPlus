@@ -1,0 +1,10 @@
+- In `Haunted House` mode a pawn that lands on a ghost now scares it away
+- A player's in-game stats card now shows mode-specific stats too
+- A player who has finished has their yard faded and a visual indicating their finished position 
+- Updates the 3-player board to make the diagonal tiles clearer
+- New animation option for a captured pawn - it can 'bounce' back to the yard (default), or can 'rewind' through the board 
+- New `Metal` board style - riveted, brushed plates in Silver, Gold, and Gunmetal
+- The `New Game` screen and game board should now open faster the first time
+- The GitHub APK is about 40% smaller (Play app is unchanged)
+- Fixed a couple of achievements that didn't trigger if a game was paused and then resumed 
+- Fixed a couple of animation/text issues with dice rolls

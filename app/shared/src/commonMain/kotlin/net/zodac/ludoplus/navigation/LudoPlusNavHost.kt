@@ -40,8 +40,10 @@ import net.zodac.ludoplus.ui.common.PageCover
 import net.zodac.ludoplus.ui.common.PageCoverOverlay
 import net.zodac.ludoplus.ui.common.rememberPageCover
 import net.zodac.ludoplus.ui.common.stringResource
+import net.zodac.ludoplus.ui.game.ContinueWarmUp
 import net.zodac.ludoplus.ui.game.GameScreen
 import net.zodac.ludoplus.ui.game.GameViewModel
+import net.zodac.ludoplus.ui.game.NewGameGameWarmUp
 import net.zodac.ludoplus.ui.menu.MenuScreen
 import net.zodac.ludoplus.ui.netplay.HostLobbyScreen
 import net.zodac.ludoplus.ui.netplay.JoinScreen
@@ -56,6 +58,7 @@ import net.zodac.ludoplus.ui.settings.GraphicsViewModel
 import net.zodac.ludoplus.ui.settings.SettingsScreen
 import net.zodac.ludoplus.ui.settings.SettingsViewModel
 import net.zodac.ludoplus.ui.setup.GameSetupScreen
+import net.zodac.ludoplus.ui.setup.NewGameWarmUp
 import net.zodac.ludoplus.ui.style.visualTheme
 import net.zodac.ludoplus.ui.styles.StyleCategoryScreen
 import net.zodac.ludoplus.ui.styles.StylesScreen
@@ -113,7 +116,10 @@ private fun NavGraphBuilder.pages(navController: NavHostController, container: A
             // Styles isn't the first time it runs - see StylesWarmUp. Never what the page cover waits on.
             CompositionLocalProvider(LocalPageCover provides null) {
                 StylesWarmUp(picks = savedStyles, width = maxWidth)
-                // The Leaderboard's, the same way, after it.
+                // The game, with a game to continue, so Continue opens on its board painted already.
+                ContinueWarmUp(container.inProgressGameRepository, hasInProgressGame, picks = savedStyles, width = maxWidth)
+                // The New Game page's, then the Leaderboard's, the same way, after them.
+                NewGameWarmUp(container.settingsRepository, container.gameRecordRepository, width = maxWidth)
                 LeaderboardWarmUp(width = maxWidth)
             }
             MenuScreen(
@@ -144,15 +150,25 @@ private fun NavGraphBuilder.pages(navController: NavHostController, container: A
             val firstGame by produceState(initialValue = false) {
                 value = orNullOnFailure { !container.gameRecordRepository.hasFinishedGame() } ?: false
             }
-            GameSetupScreen(
-                viewModel = viewModel<GameViewModel>(playGraphEntry, factory = GameViewModel.factory(container)),
-                onStartGame = { navigate(Screen.PLAY_GAME) },
-                onBack = navigateUp,
-                showTutorialLink = firstGame,
-                onTutorial = { navigate(Screen.TUTORIAL) },
-                onHost = { navigate(Screen.PLAY_LOBBY) },
-                onJoin = { navigate(Screen.JOIN_GRAPH) },
-            )
+            val gameViewModel = viewModel<GameViewModel>(playGraphEntry, factory = GameViewModel.factory(container))
+            val savedStyles by container.savedStyles.collectAsStateWithLifecycle()
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                // Under the page, which is opaque: the game the form would start, drawn once while the form is open, so
+                // Start Game isn't the first time the game's code runs and opens on its board painted already - see
+                // NewGameGameWarmUp. Never what the page cover waits on.
+                CompositionLocalProvider(LocalPageCover provides null) {
+                    NewGameGameWarmUp(gameViewModel.setupForm, picks = savedStyles, width = maxWidth)
+                }
+                GameSetupScreen(
+                    viewModel = gameViewModel,
+                    onStartGame = { navigate(Screen.PLAY_GAME) },
+                    onBack = navigateUp,
+                    showTutorialLink = firstGame,
+                    onTutorial = { navigate(Screen.TUTORIAL) },
+                    onHost = { navigate(Screen.PLAY_LOBBY) },
+                    onJoin = { navigate(Screen.JOIN_GRAPH) },
+                )
+            }
         }
         composable(Screen.PLAY_LOBBY) { backStackEntry ->
             val playGraphEntry = remember(backStackEntry) { navController.getBackStackEntry(Screen.PLAY_GRAPH) }

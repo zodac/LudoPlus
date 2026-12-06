@@ -220,6 +220,17 @@ class InProgressGameRepository(
         return withLog(game, prefs)
     }
 
+    /**
+     * The saved game, move log and all, as [load] has it, but only read: one that can't be read is null, and left for
+     * [load] to remove.
+     */
+    suspend fun peek(): StartedGame? {
+        awaitWrites()
+        val prefs = dataStore.data.first()
+        val game = prefs[GAME_KEY]?.let(::readableGame)?.takeUnless { it.state.isFinished } ?: return null
+        return withLog(game, prefs)
+    }
+
     /** The saved game (as [SavedGameJson]) and when it was written, for the cloud save, once every queued write is done. */
     suspend fun cloudGame(): Stamped<String?> {
         awaitWrites()

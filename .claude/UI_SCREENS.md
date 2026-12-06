@@ -276,9 +276,11 @@ Styles page, those fields flashed; opening one hands the request on (`CategoryFo
     (the dice) scrolls at full size, by the maintainer's choice. Worked out for every tile, shown or not, so the
     Unlocked switch never resizes them.
 
-**The warm-ups**: a page's first open after launch is slow, because the drawing code runs for the first time. Two, by
-the maintainer's choice (2026-11-10): the menu warms only the Styles page, and the category pages are warmed only once
-the Styles page has been opened.
+**The warm-ups**: a page's first open after launch is slow, because the drawing code runs for the first time. The menu
+warms the Styles page (2026-11-10), the Leaderboard, and the New Game page; the game is warmed where a player comes to
+it from, not on the menu (the maintainer, 2026-12-07): under New Game, which every new game passes through, and on the
+menu only for a game to continue. The category pages are warmed only once the Styles page has been opened. On the menu,
+in order: Styles at 600ms, Continue at 1s, New Game at 1.2s, the Leaderboard at 2s.
 
 - `StylesWarmUp`, on the menu: 600ms after it settles, the Styles page's empty frame, then the whole page
     (`driftingDice = false`), once per process.
@@ -287,6 +289,16 @@ the Styles page has been opened.
     the Styles page). Once per process. It stops the moment a field is tapped, so the page cover's fade isn't fighting
     it, and carries on from the pass it had reached (`categoryWarmUpDone`) the next time the page is open
     (`StylesWarmUpTest`).
+- `NewGameWarmUp`, on the menu: the New Game page once, from a form of its own filled from the saved choices (only
+    read), so its player rows' name fields, the app's first text fields, aren't first composed on the tap. Once per
+    process (`NewGameWarmUpTest`).
+- `NewGameGameWarmUp`, under New Game: the game the form would start (`newGame`, as Start Game builds it), drawn with
+    `GameContent` and nothing behind it, 800ms after the page opens and again 800ms after any change to what its board
+    looks like (the players' number and colours, the mode, the house rules; not names). Its board's image is painted
+    then, off the main thread, so Start Game opens on it.
+- `ContinueWarmUp`, on the menu while there's a game to continue: the saved game (`InProgressGameRepository.peek`, which
+    only reads, off the main thread), drawn the same way, once per saved game. Continue then paints nothing new
+    (`GameWarmUpTest`).
 - Each draws in a 1dp clipped box under its page's opaque backdrop. Compose doesn't cull clipped content.
 - The pages and the warm-ups share `StyleCategoryTiles`, `StyleCategoryScaffold` and `StylesScaffold`, so new
     categories are warmed automatically. Keep it that way.
