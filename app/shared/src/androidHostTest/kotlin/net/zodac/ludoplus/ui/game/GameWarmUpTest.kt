@@ -41,15 +41,20 @@ import net.zodac.ludoplus.ui.style.surfacesPaintedForTest
 import net.zodac.ludoplus.ui.theme.LudoPlusTheme
 import org.robolectric.annotation.Config
 
+/** Frames with nothing painted, a little real time apart, before the board's off-thread painting counts as done. */
+private const val SETTLED_FRAMES = 20
+
+private const val SETTLE_SLEEP_MILLIS = 25L
+
+/** The default styles, all locked. */
+private val PICKS = SavedStyles(BoardStyles.default.id, PawnStyles.default.id, DiceStyles.default.id, TableBackgrounds.default.id, AchievementsState())
+
 /**
  * The game's hidden warm-ups: on the menu for a game to continue, and under New Game for the game its form would start.
  *
  * Android only, as [net.zodac.ludoplus.ui.records.LeaderboardWarmUpTest] is: the warm-ups' start delays wait on the test
  * clock only there.
  */
-/** The default styles, all locked. */
-private val PICKS = SavedStyles(BoardStyles.default.id, PawnStyles.default.id, DiceStyles.default.id, TableBackgrounds.default.id, AchievementsState())
-
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
 class GameWarmUpTest : UiTest() {
 
@@ -81,7 +86,16 @@ class GameWarmUpTest : UiTest() {
         // Every warm-up on the menu has run by 3s; the board's painting finishes off the main thread.
         compose.frames(240)
         assertFalse(compose.warmUpShown(), "still warming up")
-        val painted = surfacesPaintedForTest()
+        // Under load, its painting can still be finishing off the main thread: wait until no more is painted for a while.
+        var painted = surfacesPaintedForTest()
+        var still = 0
+        while (still < SETTLED_FRAMES) {
+            compose.frames(1)
+            Thread.sleep(SETTLE_SLEEP_MILLIS)
+            val now = surfacesPaintedForTest()
+            still = if (now == painted) still + 1 else 0
+            painted = now
+        }
         compose.onAllNodes(hasText("Continue"))[0].performClick()
         compose.frames(120)
         assertTrue(compose.onAllNodesWithContentDescription("Die", substring = true).fetchSemanticsNodes().isNotEmpty(), "no game shown")
