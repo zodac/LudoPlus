@@ -63,7 +63,8 @@ down to what it draws and named `ludo_*`, with its entry in `asset-sources.json`
 
 ## 6. Measure, check, document
 
-- **Frame cost** (`benchmark` skill) if it moves or paints anything heavy; record it in `BENCHMARKS.md`.
+- **Frame cost**: run the `benchmark` skill's suite for the new style's id (`-Pbenchmark.only=<id>`), against the rest of
+    its category; record it in `BENCHMARKS.md` if it moves or paints anything heavy.
 - **Accessibility**: the Styles tile reads "Family, Colour"; the game speaks the board, pawns, and die the same in
     every style. Say so in the report.
 - **Docs**: the family list and lock counts in `DESIGN.md`, "Table art"; anything a later change must know (secret

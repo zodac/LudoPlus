@@ -103,6 +103,22 @@ tasks.register("testDebugUnitTest") {
 // The test classes run in up to four JVMs, one per two cores (two on CI's 4-core runners). Each builds its own
 // Robolectric sandbox, which takes 5-7s, so more JVMs help less each time: on a 16-core machine 1, 2 and 4 took 89s,
 // 72s and 63s.
+//
+// The benchmarks (net.zodac.ludoplus.benchmark, the benchmark skill) run only with -Pbenchmark, and then alone, in one JVM,
+// every time: -Pbenchmark.only=<ids or names>, -Pbenchmark.runs=<n>, and -Pbenchmark.label=<name> (kept apart in the
+// report's file name) pass through to them.
+val benchmark = providers.gradleProperty("benchmark").isPresent
 tasks.withType<Test>().configureEach {
-    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+    if (benchmark) {
+        maxParallelForks = 1
+        filter.includeTestsMatching("net.zodac.ludoplus.benchmark.*")
+        outputs.upToDateWhen { false }
+        systemProperty("ludoplus.benchmark.reports", layout.buildDirectory.dir("reports/benchmarks").get().asFile.absolutePath)
+        for (option in listOf("only", "runs", "label")) {
+            providers.gradleProperty("benchmark.$option").orNull?.let { systemProperty("ludoplus.benchmark.$option", it) }
+        }
+    } else {
+        maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+        filter.excludeTestsMatching("net.zodac.ludoplus.benchmark.*")
+    }
 }

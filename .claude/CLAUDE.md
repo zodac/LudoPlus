@@ -137,7 +137,7 @@ them all home first. Releasing from 1.0.0 (2026-11-18).
 | `debug-apk` | Building and sending the debug APK |
 | `commit` | Commit format, category list, what never to commit |
 | `render` | PNG renders of screens and art via Robolectric, animation sheets, close-ups, gap finding |
-| `benchmark` | Measuring frame cost without a device |
+| `benchmark` | Measuring frame cost without a device: the committed benchmark suite (`-Pbenchmark`), before and after |
 | `emulator` | Sandbox emulator: seeing the real app, the Baseline Profile journey |
 | `store-assets` | Generating and reviewing the Play Store graphics and video |
 | `add-achievement` | Adding, changing, retiring or renaming an achievement, Play Games side included |
