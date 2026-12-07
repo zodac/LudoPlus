@@ -27,6 +27,10 @@ The board, the player cards, the die, and the move log. The general rules are in
         sized from it. `LandscapeDieSizeTest`.
 - Over the cards: an online game's notice (`NetplayNotice`), and in Survival how long until its next stage
     (`SuddenDeathNotice`), both polite live regions. The tutorial's coach card takes the cards' place (`TUTORIAL.md`).
+- **The game's last move** plays out on the page as it was: the turn's card and yard ring, Survival's notice, and an
+    online game's notice stay as they were at that move until the results come up. Only Review Board shows the game
+    as over (`GameContent`'s `over`): no turn, no Survival notice, and the winner's line. `FinishingMoveTest`,
+    `TurnHighlightTest`.
 - The background style fills the page from the foot of the app bar down (`ScreenScaffold`'s `underlay`).
 - Tests: `MoveLogRoomTest`, `NetplayNoticeTest`, `TutorialScreenTest`.
 

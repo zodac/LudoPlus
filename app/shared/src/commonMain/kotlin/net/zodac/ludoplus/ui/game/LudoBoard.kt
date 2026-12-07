@@ -121,7 +121,7 @@ private const val HOME_SPARKS = 10
  * seat's yard, start square, home column, and pawns (null for a seat nobody sits at); a player knocked out has their yard
  * and start square faded most of the way to an empty seat's grey, once the move that took their last pawn has played out,
  * and so has a player with every pawn home, once their last pawn has landed, with their place in their yard's middle
- * ("1st": gold, silver, and bronze for the first three, ivory after, edged in ink). Until the game is over, the yard of
+ * ("1st": gold, silver, and bronze for the first three, ivory after, edged in ink). Until the game is shown as [over], the yard of
  * the player whose [turn] it is has a ring round its inside edge, and that of one with a power-up in force has it, and how
  * many are left ([InForce]). The pawns that [moves] can move
  * are ringed (a partner's too, when the player rolls for one), and a tap near one, or anywhere in its yard, or a screen reader's action on its
@@ -147,6 +147,7 @@ fun LudoBoard(
     modifier: Modifier = Modifier,
     swapping: Boolean = false,
     turn: Int = state.current,
+    over: Boolean = state.isFinished,
 ) {
     val colours = remember(seatColours) { seatColours.map { it?.color } }
     val movable = remember(moves, state, swapping) { moves.mapNotNull { it.picked(state, swapping) }.toSet() }
@@ -252,7 +253,7 @@ fun LudoBoard(
                 Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { }) { drawPowerUps(layout, size.minDimension / layout.size, powerUps) }
             }
             // On a layer of its own too, drawn again only as the turn passes.
-            val turnSeat = if (state.isFinished) null else state.players[turn].seat
+            val turnSeat = if (over) null else state.players[turn].seat
             if (turnSeat != null) {
                 Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { }) { drawTurnYard(layout, size.minDimension / layout.size, turnSeat) }
             }

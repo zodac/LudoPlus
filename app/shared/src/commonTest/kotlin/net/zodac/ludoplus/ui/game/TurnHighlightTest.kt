@@ -60,6 +60,23 @@ class TurnHighlightTest : UiTest() {
     }
 
     @Test
+    fun `a finished game's last move keeps the turn's ring until the game is shown as over`() = uiTest {
+        val red = PlayerColour.defaultFor(0).color
+        val finished = GameState.new(GameMode.CLASSIC, 4, first = 0).copy(phase = TurnPhase.Finished)
+        var over by mutableStateOf(false)
+        compose.setContent {
+            LudoPlusTheme {
+                LudoBoard(finished, List(4) { PlayerColour.defaultFor(it) }, emptyList(), {}, Modifier.size(300.dp).testTag(ART), turn = 0, over = over)
+            }
+        }
+        fun redYardEdge(): Color = pixel(0.1f / 15, 12f / 15)
+
+        assertClose(Color.White, redYardEdge(), "The last move playing out: the ring")
+        over = true
+        assertClose(red, redYardEdge(), "Shown as over: no ring")
+    }
+
+    @Test
     fun `a knocked-out player's yard fades most of the way to grey - some of its colour kept - once the move has played out`() = uiTest {
         val red = PlayerColour.defaultFor(0).color
         val new = GameState.new(GameMode.SURVIVAL, 4, first = 1)

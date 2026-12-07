@@ -464,6 +464,16 @@ fun GameContent(
     val finished = started.state.isFinished
     // A finished game's last move is on its way until the results come up.
     val unshown = started.state.lastEvent.takeIf { if (finished) !reviewing else !actionShown && it.holdsTurn(started.state.current) }
+    // The screen shows the game as over only once it's reviewed from the results: until then it stays as it was at the last move.
+    val over = finished && reviewing
+    // The notices over the cards, as they were before the game ended, until it's reviewed.
+    val noticeState = remember { Kept(started.state) }
+    val keptNotice = remember { Kept(notice) }
+    if (!finished) {
+        noticeState.value = started.state
+        keptNotice.value = notice
+    }
+    val shownNotice = if (finished && !reviewing) keptNotice.value else notice
     // Whose turn the screen says it is.
     val turn = unshown?.player ?: started.state.current
     // A move is told as it's made, and a roll once it's seen.
@@ -490,9 +500,9 @@ fun GameContent(
     val declineSwap: (() -> Unit)? = keepPlace?.let { move -> { onMove(move) } }
     val rollStep = tutorial?.step is TutorialStep.Roll
     val players = @Composable { compact: Boolean ->
-        if (notice != null) NetplayNotice(notice)
-        if (tutorial == null) PlayerCards(started, turn, compact) else TutorialCoachCard(tutorial)
-        if (started.state.rules.suddenDeath && !started.state.isFinished) SuddenDeathNotice(started.state)
+        if (shownNotice != null) NetplayNotice(shownNotice)
+        if (tutorial == null) PlayerCards(started, turn, compact, over) else TutorialCoachCard(tutorial)
+        if (started.state.rules.suddenDeath && !over) SuddenDeathNotice(noticeState.value)
     }
     val background = LocalGameVisualTheme.current.background
     ScreenScaffold(
@@ -515,6 +525,7 @@ fun GameContent(
                     modifier = modifier.clip(RoundedCornerShape(8.dp)),
                     swapping = keepPlace != null,
                     turn = turn,
+                    over = over,
                 )
             }
             if (width > height) {
@@ -685,7 +696,7 @@ private fun TutorialCoachCard(tutorial: TutorialView) {
  * log's sake.
  */
 @Composable
-private fun PlayerCards(game: StartedGame, turn: Int, compact: Boolean) {
+private fun PlayerCards(game: StartedGame, turn: Int, compact: Boolean, over: Boolean) {
     val seats = game.state.players.map { it.seat }
     val rows = remember(game.state.board, seats) { playerCardRows(BoardLayout.of(game.state.board), seats) }
     val ranks = remember(game.state) { game.state.ranks() }
@@ -699,7 +710,7 @@ private fun PlayerCards(game: StartedGame, turn: Int, compact: Boolean) {
                     if (index == null) {
                         Box(Modifier.weight(1f))
                     } else {
-                        PlayerCard(playerCardInfo(game, index, turn, ranks), index, compact, currentGame, Modifier.weight(1f))
+                        PlayerCard(playerCardInfo(game, index, turn, ranks, over), index, compact, currentGame, Modifier.weight(1f))
                     }
                 }
             }
@@ -742,12 +753,15 @@ internal data class PlayerCardInfo(
     val lastStanding: Boolean,
     /** Their squares, in a game where they're claimed; null otherwise. */
     val squares: Int?,
-    /** Whether it's their turn, in a game not yet over. */
+    /** Whether it's their turn, in a game not yet shown as over. */
     val current: Boolean,
 )
 
-/** Player [index]'s card in [game], with [turn] the player shown to be having theirs and [ranks] the game's ([GameState.ranks]). */
-internal fun playerCardInfo(game: StartedGame, index: Int, turn: Int, ranks: List<Int>?): PlayerCardInfo {
+/**
+ * Player [index]'s card in [game], with [turn] the player shown to be having theirs and [ranks] the game's ([GameState.ranks]). Once the game is
+ * shown as [over], nobody's turn is.
+ */
+internal fun playerCardInfo(game: StartedGame, index: Int, turn: Int, ranks: List<Int>?, over: Boolean = game.state.isFinished): PlayerCardInfo {
     val player = game.players[index]
     val state = game.state
     val side = state.players[index]
@@ -769,7 +783,7 @@ internal fun playerCardInfo(game: StartedGame, index: Int, turn: Int, ranks: Lis
         pawnsPerPlayer = state.rules.pawnsPerPlayer,
         lastStanding = lastStanding,
         squares = if (state.rules.claims) state.squaresOf(index) else null,
-        current = turn == index && !state.isFinished,
+        current = turn == index && !over,
     )
 }
 
