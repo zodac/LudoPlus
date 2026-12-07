@@ -86,6 +86,12 @@ profile it makes.
     `journey-attempt<N>/`.
 - Journey taps confirm they took (`tapUntil` and its kin in `Journeys.kt`), tapping again only after `TIMEOUT_MS` without
     their effect: a starved runner drops taps.
+- **A window the accessibility tree missed.** Now and then the emulator logs `AccessibilityManagerService: wait for
+    adding window timeout` as the app starts: the screenshot shows the app, but UiAutomator reads only the system bars
+    ("on screen: 10:03"), and goes on doing so. 1.5.0's first 10-lap soak failed on it at lap 4 (2026-12-08). So the app is
+    started with `launchApp`, never `pressHome()` and `startActivityAndWait()` alone: it waits for a node of the app, and
+    kills and relaunches it (three launches in all, a `Journey` warning in the logcat for each retry). `StartupBenchmark`
+    times the launch itself, so it keeps the bare calls.
 - Gradle passing with no `baseline-prof.txt` counts as a failed install.
 - Limits: 190 min for the step, 210 for the job. 1.0.1's ten laps (a game's first turns, the whole tutorial, and every
     page) took 52 minutes. The tutorial has grown since: its Next steps took it past six minutes on a runner (2026-11-24).

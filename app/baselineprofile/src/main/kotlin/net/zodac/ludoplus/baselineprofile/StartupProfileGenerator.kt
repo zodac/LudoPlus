@@ -30,8 +30,7 @@ class StartupProfileGenerator {
             stableIterations = intArgument("journeyLaps") ?: 3,
             includeInStartupProfile = true,
         ) {
-            pressHome()
-            startActivityAndWait()
+            launchApp()
             await(By.text("LudoPlus"), "the menu's LudoPlus wordmark")
         }
     }

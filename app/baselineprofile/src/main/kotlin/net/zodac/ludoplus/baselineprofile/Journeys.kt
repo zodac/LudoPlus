@@ -2,6 +2,7 @@ package net.zodac.ludoplus.baselineprofile
 
 import java.io.File
 import java.util.regex.Pattern
+import android.util.Log
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -35,6 +36,25 @@ internal fun intArgument(name: String): Int? =
 internal fun MacrobenchmarkScope.await(selector: BySelector, what: String): UiObject2 =
     device.wait(Until.findObject(selector), TIMEOUT_MS)
         ?: error("Baseline Profile journey: '$what' never appeared (on screen: ${screenText()})")
+
+/**
+ * Starts the app from the home screen and waits until UiAutomator can read it. Now and then the emulator's
+ * accessibility service misses the app's new window ("wait for adding window timeout" in the logcat): the app is drawn,
+ * but the screen UiAutomator reads holds only the system bars, and stays so. A launch whose window no node of the app
+ * shows in within [TIMEOUT_MS] is killed and started again, up to [LAUNCH_ATTEMPTS] launches in all, then fails the run.
+ */
+internal fun MacrobenchmarkScope.launchApp() {
+    repeat(LAUNCH_ATTEMPTS) { attempt ->
+        if (attempt > 0) {
+            Log.w(LOG_TAG, "The app's window never reached the accessibility tree (launch $attempt): starting it again")
+            killProcess()
+        }
+        pressHome()
+        startActivityAndWait()
+        if (device.wait(Until.hasObject(By.pkg(PACKAGE)), TIMEOUT_MS)) return
+    }
+    error("Baseline Profile journey: the app's window never reached the accessibility tree in $LAUNCH_ATTEMPTS launches (on screen: ${screenText()})")
+}
 
 /**
  * Saves the screen and its UI hierarchy as a lap fails, while the app still shows where it stuck: the library
@@ -483,6 +503,8 @@ private val RULES_TABS = listOf("How to Play", "The Board", "Your Turn", "Captur
 private val RULES_PAGE = Pattern.compile("How to Play|The Board|Your Turn|Winning")
 
 private const val POLL_MS = 250L
+private const val LAUNCH_ATTEMPTS = 3
+private const val LOG_TAG = "Journey"
 private const val SCREEN_TEXT_CHARS = 400
 /** The player's own rolls and moves in [playATurn]. */
 private const val PLAYER_ACTIONS = 4

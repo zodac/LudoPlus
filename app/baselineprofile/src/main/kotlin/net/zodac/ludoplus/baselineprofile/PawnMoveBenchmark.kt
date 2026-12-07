@@ -29,8 +29,7 @@ class PawnMoveBenchmark {
         startupMode = StartupMode.COLD,
         iterations = intArgument("benchmarkIterations") ?: 3,
         setupBlock = {
-            pressHome()
-            startActivityAndWait()
+            launchApp()
             openRules()
             selectTab("How to Play")
         },

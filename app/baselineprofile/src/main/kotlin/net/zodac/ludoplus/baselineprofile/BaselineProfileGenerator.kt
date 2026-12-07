@@ -51,8 +51,7 @@ class BaselineProfileGenerator {
     private fun MacrobenchmarkScope.journey(first: Boolean) {
         // Only the first lap starts from nothing, whatever a retried run left on the emulator.
         if (first) wipeAppData()
-        pressHome()
-        startActivityAndWait()
+        launchApp()
 
         // A game is left saved behind, so the menu then offers Continue - and the next lap starts from that state.
         playATurn()
