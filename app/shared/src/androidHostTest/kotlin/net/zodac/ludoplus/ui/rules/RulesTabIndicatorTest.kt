@@ -1,7 +1,6 @@
 package net.zodac.ludoplus.ui.rules
 
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
@@ -125,7 +124,6 @@ class RulesTabIndicatorTest : UiTest() {
      * indicator itself, relative to the selected tab - which the Rules rows keep at tab 0 - so a layout that ignores that
      * is out by half the difference between tab 0's width and the shown tab's.
      */
-    @OptIn(ExperimentalMaterial3Api::class)
     private fun checkIndicatorUnderUnevenTabs(position: Float, rtl: Boolean = false, primary: Boolean = false) {
         val widths = listOf(90.dp, 200.dp, 130.dp, 160.dp)
         showcase.show {

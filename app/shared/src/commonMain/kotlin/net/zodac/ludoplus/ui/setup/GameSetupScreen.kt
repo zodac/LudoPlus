@@ -22,7 +22,6 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -624,7 +623,6 @@ private fun PlayerRow(
  *
  * [onValueChange] hears what the player types; a [value] the caller changes itself is shown in the field.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CompactNameField(
     value: String,

@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -156,7 +155,6 @@ fun TwoPanes(
  * [underlay] is drawn over the backdrop and under the content, from the foot of the app bar to the bottom of the screen:
  * the game screen's background style. It doesn't fade in with the content.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScreenScaffold(
     title: String,
@@ -302,7 +300,6 @@ data class ContentColumn(val maxWidth: Dp, val padding: Dp)
  * the page stays where it is. Where the spare height is short (in landscape, at a large font) the title moves up for it, and
  * at a large font both shrink, to their size at 100% at the least. The title is then on one line, shrunk to fit it.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PageTopBar(
     title: String,
@@ -390,7 +387,6 @@ fun PageTopBar(
 }
 
 /** How tall a page's app bar is, under the status bar. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun pageBarHeight(): Dp = if (LocalLandscapePage.current) LANDSCAPE_APP_BAR_HEIGHT else TopAppBarDefaults.TopAppBarExpandedHeight
 

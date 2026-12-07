@@ -37,7 +37,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -532,7 +531,6 @@ private fun ModifierNumberFieldRow(field: ModifierNumberField, enabled: Boolean,
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModifierCustomValueField(custom: ModifierCustomValue, labelTaps: Int, onInvalidChange: (Boolean) -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
     val state = rememberTextFieldState(custom.text)

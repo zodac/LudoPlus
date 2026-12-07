@@ -32,7 +32,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DividerDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -316,7 +315,6 @@ private val PICTURE_TOP_PADDING = 6.dp
 private val READABLE_PAGE_WIDTH = 640.dp
 
 /** The top row: a tab per one of [RULES_GROUPS], [currentGroup] selected; [onSelect] is handed a tapped tab's group. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GroupTabRow(currentGroup: Int, onSelect: (Int) -> Unit) {
     val groupLabels = RULES_GROUPS.map { stringResource(it.label) }

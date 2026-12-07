@@ -30,7 +30,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -271,7 +270,6 @@ fun resetAchievementsScrollMemory() {
  * reacts to a tap or a long press at all - this is meant to stay a hidden tester's shortcut, not
  * something a player stumbles onto by noticing the row reacts to touch.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AchievementsScreen(
     viewModel: AchievementsViewModel,
