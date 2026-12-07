@@ -76,7 +76,12 @@ The board, the player cards, the die, and the move log. The general rules are in
     it lands (`ShieldMotionTest`; the maintainer, 2026-11-25).
 - **What's in force for a player is on their yard**, not their card (the maintainer, 2026-11-25): while their rolls count
     double, the Double power-up with how many are left, and while they have any banked, Call Up with how many (`drawInForce`,
-    `YardPowerUpTest`). Each has its own place on the yard's court, never its coloured border, clear of its pawns
+    `YardPowerUpTest`). One alone is in the yard's middle, where the free-pawn timer goes (`BoardLayout.yardLoneBadge`), the size of one of two; two
+    take the yard's two places, Double first, and the one left goes back to the middle (the maintainer, 2026-12-08). Between
+    them they move over `BADGE_ROOM_MILLIS` (360ms; at once with Pawn moves off; `rememberBadgesMoving`): one alone moves
+    aside, then the second grows into its place, its count once it's there; or the one going shrinks away, then the other
+    moves back to the middle (the maintainer, 2026-12-08). Every
+    place is on the yard's court, never its coloured border, clear of its pawns
     on every board with any number of them (`BoardLayout.yardBadges`), and changes as the move that changes it has played out. TalkBack: the yard
     says it, "Yellow yard, 4 pawns waiting, 1 doubled roll left, 2 Call Ups banked".
 - **A pawn coming out free counts down on its yard** (the maintainer, 2026-12-08): from the game's first pawn out, the yard of

@@ -1,8 +1,11 @@
 package net.zodac.ludoplus.ui.game
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.runtime.State
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -40,19 +43,76 @@ internal data class InForce(val doubledRolls: Int, val callUps: Int) {
     constructor(side: PlayerState) : this(side.doubledRolls, side.callUps)
 
     val any: Boolean get() = doubledRolls > 0 || callUps > 0
+
+    /** Each power-up in force, Double first, with how many are left. */
+    val shown: List<Pair<PowerUp, Int>> get() = listOf(PowerUp.DOUBLE to doubledRolls, PowerUp.CALL_UP to callUps).filter { it.second > 0 }
 }
 
-/** Each power-up [inForce] for each player, and how many are left, on [places], each player's two in their yard ([BoardLayout.yardBadges]). */
-internal fun DrawScope.drawInForce(places: List<List<YardBadge>>, unit: Float, inForce: List<InForce>, textMeasurer: TextMeasurer) {
-    for ((badges, powerUps) in places.zip(inForce)) {
-        val counts = listOf(PowerUp.DOUBLE to powerUps.doubledRolls, PowerUp.CALL_UP to powerUps.callUps)
-        for ((badge, shown) in badges.zip(counts)) {
-            val (powerUp, count) = shown
-            if (count == 0) continue
-            val radius = yardBadgeRadius(badge) * unit
-            val centre = badge.centre * unit
-            drawPowerUp(powerUp, centre, radius)
-            drawCount(textMeasurer, count, centre + Offset(radius, -radius) * YARD_COUNT_OUT, max(radius * YARD_COUNT_SIZE, unit * PAWN_COUNT_RADIUS))
+/**
+ * How long a yard's power-ups in force take to move between one alone and two: a lone one moves aside, then a second grows
+ * into its place; or one of two shrinks away, then the other moves back to the middle.
+ */
+internal const val BADGE_ROOM_MILLIS = 360
+
+/** Of [BADGE_ROOM_MILLIS], how much the first half of either takes: moving aside, or shrinking away. */
+private const val BADGE_ROOM_FIRST = 0.5f
+
+/**
+ * The players whose power-ups in force are moving between one and two: where one alone makes room for a second, the one
+ * that was alone ([aside]); where one of two goes, the one going ([gone]). And how far along they are, 0 to 1.
+ */
+internal class BadgesMoving(val aside: Map<Int, PowerUp>, val gone: Map<Int, PowerUp>, val progress: State<Float>)
+
+/**
+ * Each power-up [inForce] for each player, and how many are left, in their yard: one alone at its [lone] place, and two at its
+ * [pair] ([BoardLayout.yardLoneBadge], [BoardLayout.yardBadges]), Double first, each the size of one of a pair. Where one alone
+ * makes room for a second ([aside]), it moves to its place of two first, then the second grows into its own, its count showing
+ * once it's there. Where one of two goes ([gone]), it shrinks away first, countless, then the other moves back to the middle.
+ */
+internal fun DrawScope.drawInForce(
+    pair: List<List<YardBadge>>,
+    lone: List<YardBadge>,
+    unit: Float,
+    inForce: List<InForce>,
+    textMeasurer: TextMeasurer,
+    aside: Map<Int, PowerUp> = emptyMap(),
+    gone: Map<Int, PowerUp> = emptyMap(),
+    progress: Float = 1f,
+) {
+    val first = FastOutSlowInEasing.transform((progress / BADGE_ROOM_FIRST).coerceIn(0f, 1f))
+    val second = FastOutSlowInEasing.transform(((progress - BADGE_ROOM_FIRST) / (1 - BADGE_ROOM_FIRST)).coerceIn(0f, 1f))
+    for ((i, powerUps) in inForce.withIndex()) {
+        // One alone is as big as one of two: never less room in the middle than there.
+        val full = yardBadgeRadius(pair[i].first()) * unit
+        val middle = lone[i].centre
+        fun place(powerUp: PowerUp) = pair[i][if (powerUp == PowerUp.DOUBLE) 0 else 1].centre
+
+        fun draw(powerUp: PowerUp, at: Offset, size: Float, count: Int?) {
+            if (size <= 0f) return
+            val centre = at * unit
+            drawPowerUp(powerUp, centre, full * size)
+            if (count != null) drawCount(textMeasurer, count, centre + Offset(full, -full) * YARD_COUNT_OUT, max(full * YARD_COUNT_SIZE, unit * PAWN_COUNT_RADIUS))
+        }
+        val shown = powerUps.shown
+        when (shown.size) {
+            1 -> {
+                val (powerUp, count) = shown.single()
+                val going = gone[i]
+                if (going == null) {
+                    draw(powerUp, middle, 1f, count)
+                } else {
+                    draw(going, place(going), 1 - first, null)
+                    draw(powerUp, lerp(place(powerUp), middle, second), 1f, count)
+                }
+            }
+            2 -> {
+                val wasAlone = aside[i]
+                for ((powerUp, count) in shown) when {
+                    wasAlone == null -> draw(powerUp, place(powerUp), 1f, count)
+                    powerUp == wasAlone -> draw(powerUp, lerp(middle, place(powerUp), first), 1f, count)
+                    else -> draw(powerUp, place(powerUp), second, count.takeIf { second == 1f })
+                }
+            }
         }
     }
 }

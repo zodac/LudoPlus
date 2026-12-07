@@ -1,6 +1,7 @@
 package net.zodac.ludoplus.ui.game
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -15,11 +16,16 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import net.zodac.ludoplus.UiTest
+import net.zodac.ludoplus.data.settings.AnimationLevel
+import net.zodac.ludoplus.data.settings.FrameRate
+import net.zodac.ludoplus.data.settings.MotionGroup
+import net.zodac.ludoplus.data.settings.MotionSettings
 import net.zodac.ludoplus.game.GameState
 import net.zodac.ludoplus.game.LudoEngine
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.model.PowerUp
+import net.zodac.ludoplus.ui.common.LocalMotionSettings
 import net.zodac.ludoplus.ui.theme.LudoPlusTheme
 import net.zodac.ludoplus.ui.theme.color
 
@@ -79,6 +85,83 @@ class YardPowerUpTest : UiTest() {
     }
 
     @Test
+    fun `one power-up in force is in the middle of its yard - and two share it - Double first`() = uiTest {
+        val state = show(game(2, 0, 1).banking(0, 3, 1, 0))
+        for (seat in 0..2) assertTrue(ClassicBoardLayout.yardLoneBadge(seat, 4).centre == ClassicBoardLayout.loneYardSpot(seat))
+        // No bigger alone than one of two: clear just past a paired one's edge.
+        for (seat in 0..1) assertTrue(isClearBelow(lone(seat)), "Seat $seat's is bigger alone")
+        assertTrue(isDrawnAt(PowerUp.DOUBLE, lone(0)))
+        assertTrue(isDrawnAt(PowerUp.CALL_UP, lone(1)))
+        assertTrue(isDrawnAt(PowerUp.DOUBLE, pair(2)[0]))
+        assertTrue(isDrawnAt(PowerUp.CALL_UP, pair(2)[1]))
+        // A second one moves the first aside.
+        state.value = game(2).banking(1, 0, 0, 0)
+        frames(BADGE_ROOM_MILLIS + 5 * FRAME)
+        assertTrue(isDrawnAt(PowerUp.DOUBLE, pair(0)[0]))
+        assertTrue(isDrawnAt(PowerUp.CALL_UP, pair(0)[1]))
+        assertTrue(!isDrawnAt(PowerUp.DOUBLE, lone(0)) && !isDrawnAt(PowerUp.CALL_UP, lone(0)))
+        // And back to the middle as it goes.
+        state.value = game().banking(1, 0, 0, 0)
+        frames(BADGE_ROOM_MILLIS + 5 * FRAME)
+        assertTrue(isDrawnAt(PowerUp.CALL_UP, lone(0)))
+        assertTrue(!isDrawnAt(PowerUp.CALL_UP, pair(0)[1]))
+    }
+
+    @Test
+    fun `a lone power-up moves aside for a second - then the second grows into its place`() = uiTest {
+        val state = show(game(2))
+        state.value = game(2).banking(1, 0, 0, 0)
+        val along = List(BADGE_ROOM_MILLIS / FRAME + 5) {
+            (doubleAcross(0) to isDrawnAt(PowerUp.CALL_UP, pair(0)[1])).also { mainClock.advanceTimeByFrame() }
+        }
+        val xs = along.map { it.first }
+        val (from, to) = lone(0).centre.x to pair(0)[0].centre.x
+        assertEquals(from, xs.first(), 0.05f, "Not from the middle: $xs")
+        assertEquals(to, xs.last(), 0.05f, "Not aside: $xs")
+        assertTrue(xs.any { it < from - 0.1f && it > to + 0.1f }, "Jumped: $xs")
+        assertTrue(xs.zipWithNext().all { (a, b) -> b <= a + 0.01f }, "Went back: $xs")
+        // The Call Up comes only once the Double is aside, and is in its place at the end.
+        val aside = xs.indexOfFirst { it <= to + 0.05f }
+        val comes = along.indexOfFirst { it.second }
+        assertTrue(comes >= aside, "Came before there was room: $along")
+        assertTrue(along.last().second, "Never came: $along")
+    }
+
+    @Test
+    fun `one of two shrinks away - then the other moves back to the middle`() = uiTest {
+        val state = show(game(2).banking(1, 0, 0, 0))
+        state.value = game(2)
+        val along = List(BADGE_ROOM_MILLIS / FRAME + 5) {
+            (doubleAcross(0) to isDrawnAt(PowerUp.CALL_UP, pair(0)[1])).also { mainClock.advanceTimeByFrame() }
+        }
+        val xs = along.map { it.first }
+        val (from, to) = pair(0)[0].centre.x to lone(0).centre.x
+        assertTrue(along.first().second, "The Call Up went at once: $along")
+        assertEquals(from, xs.first(), 0.05f, "Not from its place of two: $xs")
+        assertEquals(to, xs.last(), 0.05f, "Not back in the middle: $xs")
+        assertTrue(xs.any { it > from + 0.1f && it < to - 0.1f }, "Jumped: $xs")
+        assertTrue(xs.zipWithNext().all { (a, b) -> b >= a - 0.01f }, "Went back: $xs")
+        // The Double moves only once the Call Up has gone.
+        val gone = along.indexOfFirst { !it.second }
+        val moves = xs.indexOfFirst { it > from + 0.05f }
+        assertTrue(gone in 1..moves, "Moved before the Call Up went: $along")
+        assertTrue(along.drop(gone).none { it.second }, "The Call Up came back: $along")
+    }
+
+    @Test
+    fun `power-ups move between one and two at once with pawn moves off`() = uiTest {
+        val state = show(game(2), AnimationLevel.default.motion.with(MotionGroup.PAWN_MOVE, FrameRate.OFF))
+        state.value = game(2).banking(1, 0, 0, 0)
+        frames(2 * FRAME)
+        assertTrue(isDrawnAt(PowerUp.DOUBLE, pair(0)[0]))
+        assertTrue(isDrawnAt(PowerUp.CALL_UP, pair(0)[1]))
+        state.value = game(2)
+        frames(2 * FRAME)
+        assertTrue(isDrawnAt(PowerUp.DOUBLE, lone(0)))
+        assertTrue(!isDrawnAt(PowerUp.CALL_UP, pair(0)[1]))
+    }
+
+    @Test
     fun `Call Up stays till the pawn it brings back out is out`() = uiTest {
         // Red's pawn takes green's on square 3 (42 from its start).
         val start = game().banking(0, 1, 0, 0)
@@ -115,12 +198,14 @@ class YardPowerUpTest : UiTest() {
         return pixels[at.x.toInt(), at.y.toInt()] == powerUp.color
     }
 
-    private fun ComposeUiTest.show(start: GameState): MutableState<GameState> {
+    private fun ComposeUiTest.show(start: GameState, motion: MotionSettings = AnimationLevel.default.motion): MutableState<GameState> {
         val state = mutableStateOf(start)
         mainClock.autoAdvance = false
         setContent {
-            LudoPlusTheme {
-                LudoBoard(state.value, List(4) { PlayerColour.defaultFor(it) }, emptyList(), {}, Modifier.size(330.dp).testTag(BOARD))
+            CompositionLocalProvider(LocalMotionSettings provides motion) {
+                LudoPlusTheme {
+                    LudoBoard(state.value, List(4) { PlayerColour.defaultFor(it) }, emptyList(), {}, Modifier.size(330.dp).testTag(BOARD))
+                }
             }
         }
         mainClock.advanceTimeByFrame()
@@ -134,14 +219,38 @@ class YardPowerUpTest : UiTest() {
         yardsShown(powerUp).also { mainClock.advanceTimeByFrame() }
     }
 
-    /** The seats whose yards [powerUp] is drawn on: its colour under its symbol. */
-    private fun ComposeUiTest.yardsShown(powerUp: PowerUp = PowerUp.DOUBLE): List<Int> {
+    private fun lone(seat: Int) = YardBadge(ClassicBoardLayout.yardLoneBadge(seat, 4).centre, pair(seat).first().room)
+
+    private fun pair(seat: Int) = ClassicBoardLayout.yardBadges(seat, 4)
+
+    /** The seats whose yards [powerUp] is drawn on, alone in its middle or in its place of two. */
+    private fun ComposeUiTest.yardsShown(powerUp: PowerUp = PowerUp.DOUBLE): List<Int> =
+        (0..3).filter { isDrawnAt(powerUp, lone(it)) || isDrawnAt(powerUp, pair(it)[if (powerUp == PowerUp.DOUBLE) 0 else 1]) }
+
+    /** Whether the board's yard court shows just below where a power-up's edge is at [badge], nothing of it drawn there. */
+    private fun ComposeUiTest.isClearBelow(badge: YardBadge): Boolean {
         val pixels = onNodeWithTag(BOARD).captureToImage().toPixelMap()
         val unit = pixels.width / ClassicBoardLayout.size
-        return (0..3).filter { seat ->
-            val badge = ClassicBoardLayout.yardBadges(seat, 4)[if (powerUp == PowerUp.DOUBLE) 0 else 1]
-            val at = (badge.centre + Offset(0f, yardBadgeRadius(badge) * 0.72f)) * unit
-            pixels[at.x.toInt(), at.y.toInt()] == powerUp.color
-        }
+        val near = (badge.centre + Offset(yardBadgeRadius(badge) * 1.25f, 0f)) * unit
+        val below = (badge.centre + Offset(0f, yardBadgeRadius(badge) * 1.25f)) * unit
+        // The hexagon's point is straight down, its flat sides left and right: beside it is the court, so below it is too, if clear.
+        return pixels[below.x.toInt(), below.y.toInt()] == pixels[near.x.toInt(), near.y.toInt()]
+    }
+
+    /** Where across [seat]'s yard its Double is, in squares: halfway between the first and last of its colour, along the row its colour is tested on. */
+    private fun ComposeUiTest.doubleAcross(seat: Int): Float {
+        val pixels = onNodeWithTag(BOARD).captureToImage().toPixelMap()
+        val unit = pixels.width / ClassicBoardLayout.size
+        val badge = lone(seat)
+        val y = ((badge.centre.y + yardBadgeRadius(badge) * 0.72f) * unit).toInt()
+        val court = (0..<(6 * unit).toInt()).filter { pixels[it, y] == PowerUp.DOUBLE.color }
+        return (court.first() + court.last()) / 2f / unit
+    }
+
+    /** Whether [powerUp] is drawn at [badge]: its colour under its symbol. */
+    private fun ComposeUiTest.isDrawnAt(powerUp: PowerUp, badge: YardBadge): Boolean {
+        val pixels = onNodeWithTag(BOARD).captureToImage().toPixelMap()
+        val at = (badge.centre + Offset(0f, yardBadgeRadius(badge) * 0.72f)) * (pixels.width / ClassicBoardLayout.size)
+        return pixels[at.x.toInt(), at.y.toInt()] == powerUp.color
     }
 }

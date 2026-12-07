@@ -139,8 +139,9 @@ sealed interface BoardLayout {
     }
 
     /**
-     * Where [seat]'s yard shows one thing alone, in a game of [pawns] each: its player's turns to a pawn out free. Its middle,
-     * with the room there clear of its edge and its pawns, or the first of [yardBadges] where that has more.
+     * Where [seat]'s yard shows one thing alone, in a game of [pawns] each: its player's turns to a pawn out free, or the one
+     * power-up they have in force. Its middle, with the room there clear of its edge and its pawns, or the first of [yardBadges]
+     * where that has more.
      */
     fun yardLoneBadge(seat: Int, pawns: Int): YardBadge {
         val middle = loneYardSpot(seat)

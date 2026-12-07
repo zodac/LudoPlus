@@ -270,15 +270,17 @@ fun LudoBoard(
             // What's in force for each player, on their yards: as it was while a move plays out, so a Double shows as the pawn lands on it.
             if (motion.moving == null) shownInForce[0] = state.players.map(::InForce)
             val inForce = shownInForce[0]
+            val badgesMoving = rememberBadgesMoving(inForce)
             // Each player's turns to a pawn out free, on their yards: likewise, so it goes as the pawn comes out.
             if (motion.moving == null) shownFreeIn[0] = state.players.indices.map(state::turnsToFreePawn)
             val freeIn = shownFreeIn[0].takeUnless { over || it.all { left -> left == null } }
             val freeTotal = state.rules.pityRelease
             val seats = state.players.map { it.seat }
             if (state.rules.powerUps) {
-                val places = remember(layout, seats, pawns) { seats.map { layout.yardBadges(it, pawns) } }
+                val pairs = remember(layout, seats, pawns) { seats.map { layout.yardBadges(it, pawns) } }
+                val lones = remember(layout, seats, pawns) { seats.map { layout.yardLoneBadge(it, pawns) } }
                 if (inForce.any { it.any }) {
-                    Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { }) { drawInForce(places, size.minDimension / layout.size, inForce, textMeasurer) }
+                    Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { }) { drawInForce(pairs, lones, size.minDimension / layout.size, inForce, textMeasurer, badgesMoving.aside, badgesMoving.gone, badgesMoving.progress.value) }
                 }
             }
             if (freeIn != null && freeTotal != null) {
@@ -677,6 +679,36 @@ private fun DrawScope.drawSpark(centre: Offset, size: Float, colour: Color, alph
     }
     drawPath(spark, colour.copy(alpha = alpha))
     drawPath(spark, BoardInk.copy(alpha = alpha), style = Stroke(size * 0.12f, join = StrokeJoin.Round))
+}
+
+/**
+ * Follows what's [inForce] for each player as it's shown: where one power-up alone becomes two, or two become one, they move
+ * over [BADGE_ROOM_MILLIS], at once where pawn moves are off. What's shown first is shown as it is.
+ */
+@Composable
+private fun rememberBadgesMoving(inForce: List<InForce>): BadgesMoving {
+    val reduce = groupReduceMotion(MotionGroup.PAWN_MOVE)
+    val before = remember { arrayOf(inForce) }
+    val moving = remember(inForce) {
+        val aside = mutableMapOf<Int, PowerUp>()
+        val gone = mutableMapOf<Int, PowerUp>()
+        if (!reduce) {
+            for ((i, now) in inForce.withIndex()) {
+                val was = before[0].getOrNull(i)?.shown?.map { it.first } ?: continue
+                val shown = now.shown.map { it.first }
+                if (was.size == 1 && shown.size == 2) aside[i] = was.single()
+                if (was.size == 2 && shown.size == 1) gone[i] = (was - shown.toSet()).single()
+            }
+        }
+        aside to gone
+    }
+    SideEffect { before[0] = inForce }
+    val (aside, gone) = moving
+    val clock = remember(inForce) { Animatable(if (aside.isEmpty() && gone.isEmpty()) 1f else 0f) }
+    LaunchedEffect(inForce) {
+        if (clock.value < 1f) clock.animateTo(1f, tween(BADGE_ROOM_MILLIS, easing = LinearEasing))
+    }
+    return BadgesMoving(aside, gone, clock.asState())
 }
 
 /**
