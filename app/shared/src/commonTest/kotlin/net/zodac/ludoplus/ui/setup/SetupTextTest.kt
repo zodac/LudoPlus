@@ -1,5 +1,7 @@
 package net.zodac.ludoplus.ui.setup
 
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -14,13 +16,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertHasClickAction
@@ -38,10 +37,11 @@ import net.zodac.ludoplus.Showcase
 import net.zodac.ludoplus.TestScreen
 import net.zodac.ludoplus.UiTest
 import net.zodac.ludoplus.gameViewModel
-import net.zodac.ludoplus.model.CustomMode
 import net.zodac.ludoplus.model.GameMode
+import net.zodac.ludoplus.data.InMemoryPreferences
 import net.zodac.ludoplus.data.records.GameRecordRepository
 import net.zodac.ludoplus.data.records.InMemoryGameResultDao
+import net.zodac.ludoplus.data.settings.SettingsRepository
 import net.zodac.ludoplus.model.HouseRule
 import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.model.TeamMode
@@ -381,57 +381,22 @@ class SetupTextTest : UiTest() {
     }
 
     @Test
-    fun `no custom mode can be made - one made before is picked - edited with a name and a house rule - its rules said in place of the House Rules picker - and deleted after asking`() = uiTest(SCREEN) {
-        val viewModel = gameViewModel(records = GameRecordRepository(InMemoryGameResultDao(finishedGame = true)))
-        show(viewModel)
-        compose.onAllNodesWithText("New Custom Mode").assertCountEquals(0)
-        compose.onAllNodesWithText("Edit").assertCountEquals(0)
-
-        viewModel.saveCustomMode(CustomMode("custom_1", "House", GameMode.CLASSIC, setOf(HouseRule.FREE_START)))
-        compose.waitForIdle()
-        compose.onNodeWithText("Edit").performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Edit Custom Mode").assertExists()
-        // Nothing to save until it has a name and a house rule.
-        compose.onNode(hasSetTextAction() and hasText("Name")).performTextReplacement(" ")
-        compose.onNodeWithText("Give it a name.").assertExists()
-        compose.onNode(hasText("Save") and hasClickAction()).assertIsNotEnabled()
-        compose.onNode(hasSetTextAction() and hasText("Name")).performTextReplacement("Classic")
-        compose.onNodeWithText("There's a mode by that name already.").assertExists()
-        compose.onNode(hasSetTextAction() and hasText("Name")).performTextReplacement("Cut-Throat")
-        compose.onNode(hasText("Free Start") and isToggleable()).performScrollTo().performClick()
-        compose.onNodeWithText("Switch on a house rule: without one, it's just Classic.").assertExists()
-        compose.onNode(hasText("Must Capture") and isToggleable()).performScrollTo().performClick()
-        compose.onNode(hasText("Blockades") and isToggleable()).performScrollTo().performClick()
-        compose.onNode(hasText("Save") and hasClickAction()).assertIsEnabled().performClick()
-        compose.waitForIdle()
-
-        compose.onNodeWithText("Game Mode: Cut-Throat").assertExists()
-        compose.onNodeWithText("Classic, with Blockades and Must Capture").assertExists()
-        compose.onNodeWithText("House rules set by Cut-Throat: Blockades and Must Capture.").assertExists()
-        compose.onNodeWithText("Delete").performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Delete Cut-Throat?").assertExists()
-        compose.onNodeWithText("It goes from New Game for good.").assertExists()
-        compose.onAllNodes(hasText("Delete") and hasClickAction()).onLast().performClick()
-        compose.waitForIdle()
-        assertEquals(emptyList(), viewModel.setupForm.setup.value.customModes)
-        compose.onAllNodesWithText("Cut-Throat").assertCountEquals(0)
-    }
-
-    @Test
-    fun `a custom mode's name is held to the most a name takes - and saved as typed`() = uiTest {
-        var saved: CustomMode? = null
-        compose.setContent {
-            LudoPlusTheme {
-                CustomModeEditor(CustomMode("custom_1", "House", GameMode.CLASSIC, setOf(HouseRule.FREE_START)), emptyList(), onSave = { saved = it }, onDismiss = {})
-            }
+    fun `an older version's custom modes are gone from New Game - its mode picker lists the modes alone - with no Edit or Delete`() = uiTest(SCREEN) {
+        val prefs = InMemoryPreferences()
+        prefs.edit {
+            it[stringPreferencesKey("custom_modes")] = """[{"id":"custom_1","name":"Cut-Throat","base":"classic","houseRules":["must_capture"]}]"""
+            it[stringPreferencesKey("custom_mode")] = "custom_1"
         }
-        val field = compose.onNode(hasSetTextAction() and hasText("Name"))
-        field.performTextReplacement("A".repeat(CustomMode.MAX_NAME_LENGTH + 6))
-        field.assert(hasText("A".repeat(CustomMode.MAX_NAME_LENGTH)))
-        field.performTextReplacement("Cut-Throat")
-        compose.onNode(hasText("Save") and hasClickAction()).performClick()
-        assertEquals(CustomMode("custom_1", "Cut-Throat", GameMode.CLASSIC, setOf(HouseRule.FREE_START)), saved)
+        val viewModel = gameViewModel(settings = SettingsRepository(prefs), records = GameRecordRepository(InMemoryGameResultDao(finishedGame = true)))
+        show(viewModel)
+        compose.onAllNodesWithText("Cut-Throat", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Edit").assertCountEquals(0)
+        compose.onAllNodesWithText("Delete").assertCountEquals(0)
+
+        compose.onNodeWithText("Game Mode: Classic").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Cancel").assertExists()
+        compose.onNodeWithText("Portals").assertExists()
+        compose.onAllNodesWithText("Cut-Throat", substring = true).assertCountEquals(0)
     }
 }

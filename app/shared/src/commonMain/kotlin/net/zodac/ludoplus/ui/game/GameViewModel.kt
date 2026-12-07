@@ -45,7 +45,6 @@ import net.zodac.ludoplus.game.localHourOfDay
 import net.zodac.ludoplus.game.nowEpochMillis
 import net.zodac.ludoplus.game.style.SavedStyles
 import net.zodac.ludoplus.model.AchievementCounter
-import net.zodac.ludoplus.model.CustomMode
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
@@ -322,7 +321,7 @@ class GameViewModel(
                 else -> player.copy(name = taken.name ?: player.name, colour = taken.colour)
             }
         }
-        val mode = setup.playedMode
+        val mode = setup.gameMode
         cpuTurn?.cancel()
         val previousGame = _game.value?.state
         val startedAt = now()
@@ -343,24 +342,6 @@ class GameViewModel(
         viewModelScope.launch { setup.saveTo(settingsRepository) }
         playCpuTurn()
         return true
-    }
-
-    /** Keeps [mode] among the player's custom modes, picked on the form, and saves them all at once. */
-    fun saveCustomMode(mode: CustomMode) {
-        setupForm.saveCustomMode(mode)
-        saveCustomModes()
-    }
-
-    /** Forgets the custom mode [id], and saves the rest at once. */
-    fun deleteCustomMode(id: String) {
-        setupForm.deleteCustomMode(id)
-        saveCustomModes()
-    }
-
-    private fun saveCustomModes() {
-        val modes = setupForm.setup.value.customModes
-        // Written even if the screen is left at once; one that fails costs the change, not the app.
-        viewModelScope.launch { withContext(NonCancellable) { orNullOnFailure { settingsRepository.setCustomModes(modes) } } }
     }
 
     /**
@@ -791,7 +772,7 @@ internal fun newGame(
     startedAtEpochMillis: Long = 0,
     id: String? = null,
 ): StartedGame {
-    val mode = setup.playedMode
+    val mode = setup.gameMode
     return StartedGame(
         mode = mode,
         players = players,
@@ -807,7 +788,6 @@ internal fun newGame(
             seed = seed,
         ),
         startedAtEpochMillis = startedAtEpochMillis,
-        customName = setup.customMode?.name,
         id = id,
     )
 }

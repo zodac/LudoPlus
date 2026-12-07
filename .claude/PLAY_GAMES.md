@@ -124,7 +124,7 @@ so the local Leaderboard's captures tie-break doesn't carry.
     from 0 (`LeaderboardRanking.largerIsBetter`). Ids in `playLeaderboardIds`, every board
     mapped (2026-11-27).
 - **Submitted**: the score of seat 1's win, only under the mode's own rules (`isPrimaryPlayer` and `playedUnmodified`:
-    no teams, no house rules, so no custom mode). Each reconcile sends each board the best win since the newest game
+    no teams, no house rules). Each reconcile sends each board the best win since the newest game
     that account was sent from this device (`wins_posted:<account>:<key>`, moved only once Play confirms;
     `GameRecordRepository.unpostedWin`; a Survival win from before the squares travelled were kept is never sent). So a
     first link sends the backlog, after the cloud merge. Game Over says nothing.

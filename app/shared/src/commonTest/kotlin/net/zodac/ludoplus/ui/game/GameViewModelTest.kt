@@ -1,6 +1,7 @@
 package net.zodac.ludoplus.ui.game
 
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlin.random.Random
 import kotlin.test.AfterTest
@@ -36,7 +37,6 @@ import net.zodac.ludoplus.game.Move
 import net.zodac.ludoplus.game.PawnRef
 import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.model.BoardGeometry
-import net.zodac.ludoplus.model.CustomMode
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.HouseRule
 import net.zodac.ludoplus.model.PlayerColour
@@ -499,45 +499,25 @@ class GameViewModelTest {
     }
 
     @Test
-    fun `a custom mode saved is picked - plays its base with its house rules under its name - is kept - and once deleted leaves its base`() = runTest(dispatcher) {
+    fun `a custom mode picked in an older version leaves its base picked - with the player's own house rules - under the mode's own name`() = runTest(dispatcher) {
         val prefs = InMemoryPreferences()
-        fun viewModel(finished: Boolean = true) =
-            GameViewModel(SettingsRepository(prefs), InProgressGameRepository(InMemoryPreferences(), backgroundScope), GameRecordRepository(InMemoryGameResultDao(finishedGame = finished)))
-        val viewModel = viewModel()
+        // As 1.0.1 left a custom mode picked: its base as the game mode, and the custom modes kept apart.
+        prefs.edit {
+            it[stringPreferencesKey("custom_modes")] = """[{"id":"custom_1","name":"Cut-Throat","base":"portals","houseRules":["must_capture"]}]"""
+            it[stringPreferencesKey("custom_mode")] = "custom_1"
+        }
+        SettingsRepository(prefs).batch {
+            setGameMode(GameMode.PORTALS)
+            setHouseRules(setOf(HouseRule.BLOCKADES))
+        }
+        val viewModel = GameViewModel(SettingsRepository(prefs), InProgressGameRepository(InMemoryPreferences(), backgroundScope), GameRecordRepository(InMemoryGameResultDao(finishedGame = true)))
         runCurrent()
-        val mode = CustomMode("custom_1", "Cut-Throat", GameMode.PORTALS, setOf(HouseRule.MUST_CAPTURE))
-        viewModel.setupForm.setHouseRule(HouseRule.BLOCKADES, on = true)
-        viewModel.saveCustomMode(mode)
-        assertEquals(mode, viewModel.setupForm.setup.value.customMode)
+        assertEquals(GameMode.PORTALS, viewModel.setupForm.setup.value.gameMode)
         assertTrue(viewModel.startGame { "Player $it" })
         val game = assertNotNull(viewModel.game.value)
         assertEquals(GameMode.PORTALS, game.mode)
-        assertEquals("Cut-Throat", game.customName)
-        // Its own house rules, not those switched on for the built-in modes.
-        assertEquals(setOf(HouseRule.MUST_CAPTURE), game.state.rules.houseRules)
-        assertTrue(game.state.rules.portals)
-        runCurrent()
-
-        // Kept, and picked, next time.
-        val again = viewModel()
-        runCurrent()
-        assertEquals(listOf(mode), again.setupForm.setup.value.customModes)
-        assertEquals(mode, again.setupForm.setup.value.customMode)
-        assertEquals(setOf(HouseRule.BLOCKADES), again.setupForm.setup.value.houseRules)
-        // Locked, as house rules are until a game is finished: its base, plain.
-        val locked = viewModel(finished = false)
-        runCurrent()
-        assertNull(locked.setupForm.setup.value.customMode)
-        assertTrue(locked.startGame { "Player $it" })
-        assertEquals(GameMode.PORTALS, locked.state.mode)
-        assertEquals(emptySet(), locked.state.rules.houseRules)
-        assertNull(assertNotNull(locked.game.value).customName)
-
-        again.deleteCustomMode("custom_1")
-        runCurrent()
-        assertEquals(GameMode.PORTALS, again.setupForm.setup.value.gameMode)
-        assertNull(again.setupForm.setup.value.customMode)
-        assertEquals(emptyList(), SettingsRepository(prefs).snapshot().customModes)
+        assertNull(game.customName)
+        assertEquals(setOf(HouseRule.BLOCKADES), game.state.rules.houseRules)
     }
 
     @Test

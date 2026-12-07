@@ -20,7 +20,6 @@ import net.zodac.ludoplus.game.nowEpochMillis
 import net.zodac.ludoplus.game.style.DefaultStyleIds
 import net.zodac.ludoplus.game.style.StyleCategory
 import net.zodac.ludoplus.model.BoardGeometry
-import net.zodac.ludoplus.model.CustomMode
 import net.zodac.ludoplus.model.Difficulty
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.GameRules
@@ -99,11 +98,6 @@ class SettingsRepository(
         /** How many pawns each the Pawns house rule has, or null while it's off. */
         fun setPawns(pawns: Int?) {
             if (pawns == null) prefs.remove(PAWNS_KEY) else prefs[PAWNS_KEY] = pawns
-        }
-
-        /** The custom mode New Game has picked, by id, or none for a built-in mode ([setGameMode]'s). */
-        fun setCustomModeChoice(id: String?) {
-            if (id == null) prefs.remove(CUSTOM_MODE_KEY) else prefs[CUSTOM_MODE_KEY] = id
         }
     }
 
@@ -200,21 +194,12 @@ class SettingsRepository(
         /** How many pawns each the Pawns house rule last had: null for off, or for a number no game has. */
         val pawns: Int? get() = prefs[PAWNS_KEY]?.takeIf { it in GameRules.PAWN_CHOICES }
 
-        /** The player's custom modes, in the order they were made ([CustomModesJson]). */
-        val customModes: List<CustomMode> get() = prefs[CUSTOM_MODES_KEY]?.let(CustomModesJson::decode).orEmpty()
-
-        /** The custom mode New Game last picked, by id: null for a built-in mode. */
-        val customModeId: String? get() = prefs[CUSTOM_MODE_KEY]
-
         /** The name last typed on the join page ([setOnlineName]), blank for the default one: null until a game is joined. */
         val onlineName: String? get() = prefs[ONLINE_NAME_KEY]
     }
 
     /** Keeps [name] as the one the join page offers next time: apart from New Game's names, which are local games'. */
     suspend fun setOnlineName(name: String) = set(ONLINE_NAME_KEY, name)
-
-    /** Keeps [modes] as the player's custom modes, replacing those kept before. */
-    suspend fun setCustomModes(modes: List<CustomMode>) = set(CUSTOM_MODES_KEY, CustomModesJson.encode(modes))
 
     val confirmBeforeLeavingGame: Flow<Boolean> = read(CONFIRM_BEFORE_LEAVING_GAME_KEY, default = true)
 
@@ -345,12 +330,14 @@ class SettingsRepository(
         val ROLL_FOR_PARTNERS_KEY = booleanPreferencesKey("roll_for_partners")
         val HOUSE_RULES_KEY = stringSetPreferencesKey("house_rules")
         val PAWNS_KEY = intPreferencesKey("pawns")
-        val CUSTOM_MODES_KEY = stringPreferencesKey("custom_modes")
-        val CUSTOM_MODE_KEY = stringPreferencesKey("custom_mode")
         val ONLINE_NAME_KEY = stringPreferencesKey("online_name")
 
         /** Where the seconds played were kept until they moved to the achievements' counters: retired. */
         val PLAY_SECONDS_KEY = intPreferencesKey("play_seconds")
+
+        /** The player's custom modes, and the one New Game had picked, kept until custom modes were removed: retired. */
+        val CUSTOM_MODES_KEY = stringPreferencesKey("custom_modes")
+        val CUSTOM_MODE_KEY = stringPreferencesKey("custom_mode")
 
         // Stored ids: permanent once released. The die's and background's keys came with their art.
         val BOARD_STYLE_ID_KEY = stringPreferencesKey("board_style_id")
@@ -364,8 +351,8 @@ class SettingsRepository(
         val MOTION_IDLE_TIMEOUT_KEY = stringPreferencesKey("motion_idle_timeout")
         val MOTION_KEYS = MotionGroup.entries.map(::motionKey) + MOTION_IDLE_TIMEOUT_KEY
 
-        /** Settings no version reads any more, removed at launch ([forgetRetired]). Never in the cloud save. */
-        val RETIRED_KEYS: List<Preferences.Key<*>> = listOf(PLAY_SECONDS_KEY)
+        /** Settings no version reads any more, with the stamps of those once synced, removed at launch ([forgetRetired]). Never in the cloud save. */
+        val RETIRED_KEYS: List<Preferences.Key<*>> = listOf(PLAY_SECONDS_KEY) + listOf(CUSTOM_MODES_KEY, CUSTOM_MODE_KEY).flatMap { listOf(it, stampKey(it)) }
 
         fun playerNameKey(slot: Int) = stringPreferencesKey("player_name_$slot")
         fun playerTypeKey(slot: Int) = stringPreferencesKey("player_type_$slot")
@@ -379,7 +366,7 @@ class SettingsRepository(
          */
         private val SYNCED: List<SyncedKey<*>> = buildList {
             listOf(
-                GAME_MODE_KEY, TEAM_MODE_KEY, CUSTOM_MODES_KEY, CUSTOM_MODE_KEY, ONLINE_NAME_KEY, LEADERBOARD_CHOICE_KEY, STATISTICS_CHOICE_KEY,
+                GAME_MODE_KEY, TEAM_MODE_KEY, ONLINE_NAME_KEY, LEADERBOARD_CHOICE_KEY, STATISTICS_CHOICE_KEY,
                 BOARD_STYLE_ID_KEY, PAWN_STYLE_ID_KEY, DICE_STYLE_ID_KEY, TABLE_BACKGROUND_ID_KEY,
             ).mapTo(this) { SyncedKey.Text(it) }
             for (slot in 1..BoardGeometry.MAX_PLAYERS) {

@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import net.zodac.ludoplus.data.InMemoryPreferences
 import net.zodac.ludoplus.data.Stamped
 import net.zodac.ludoplus.model.GameMode
+import net.zodac.ludoplus.model.GameRules
 import net.zodac.ludoplus.model.HouseRule
 import net.zodac.ludoplus.model.ModePage
 
@@ -79,9 +80,22 @@ class SettingsCloudTest {
         assertNull(repository.cloudSettings()["animation_level"])
         assertNull(repository.cloudSettings()["player_count"])
         // A later one is, a removal included.
-        repository.batch { setCustomModeChoice("mine") }
-        repository.mergeCloud(mapOf("sound_enabled" to Stamped(SettingValue.Flag(true), 5_000L), "custom_mode" to Stamped(null, 5_000L)))
+        repository.batch { setPawns(GameRules.PAWN_CHOICES.first()) }
+        repository.mergeCloud(mapOf("sound_enabled" to Stamped(SettingValue.Flag(true), 5_000L), "pawns" to Stamped(null, 5_000L)))
         assertEquals(true, repository.soundEnabled.first())
-        assertNull(repository.snapshot().customModeId)
+        assertNull(repository.snapshot().pawns)
+    }
+
+    @Test
+    fun `an older version's custom modes in the cloud save are not taken - nor sent back`() = runTest {
+        val repository = SettingsRepository(InMemoryPreferences())
+        repository.mergeCloud(
+            mapOf(
+                "custom_modes" to Stamped(SettingValue.Text("[]"), 5_000L),
+                "custom_mode" to Stamped(SettingValue.Text("custom_1"), 5_000L),
+            ),
+        )
+        assertNull(repository.cloudSettings()["custom_modes"])
+        assertNull(repository.cloudSettings()["custom_mode"])
     }
 }

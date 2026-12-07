@@ -18,7 +18,7 @@ The board, the player cards, the die, and the move log. The general rules are in
         without it, and so is the title in portrait at 100%. In landscape the title moves up 6dp for it. At a large font
         both shrink to fit the bar, to their 100% size at the least. It never leaves the bar: the background under that may
         be any colour.
-    - The game's title is on one line, shrunk to fit, so a long custom mode's name leaves it room.
+    - The game's title is on one line, shrunk to fit, so a long one (a custom mode's, in a game saved before they went) leaves it room.
     - TalkBack hears "Time played: 12 minutes" on reaching it, never as it counts. `GameTimeTest`.
 - **Landscape**: the board at the screen's height, and beside it, at least 280dp wide, the cards, the die, and the log.
     The page takes the screen's whole width there (`ScreenScaffold`'s `landscapeWidth`), so on a tablet the panel has

@@ -21,7 +21,7 @@ subject. Commits go under `[Netplay]`.
 - Carried over from Nearby (2026-11-18), unchanged:
     - **Seats: the host sets them**, on its New Game form, with the seat type **Online player** (was Nearby player):
         an open seat a joining phone takes, one each. The host's other seats are people passing its phone, or CPUs.
-    - **Rules: anything the host picks**: every mode, house rule, custom mode, team setting, and player count.
+    - **Rules: anything the host picks**: every mode, house rule, team setting, and player count.
     - **Counting: each phone, its own seat.** Every phone records its own player's result (Leaderboard, Statistics)
         and earns its own achievements; the host records its seats as now. A game with house rules or teams stays off
         the Leaderboard, and so on.

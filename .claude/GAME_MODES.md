@@ -13,9 +13,7 @@ rule blocks or guards) is in `GAME_MODES_AUDIT.md`.
 | `PORTALS` | `portals` | One pair of portals on the track (`portals = true`): a move ending on one comes out at the other, and the pair opens again elsewhere, its first four openings within one player's stretch | Its own, and all but a few |
 | `TWO_DICE` | `two_dice` | Two dice, each moved on its own (`dice = 2`); doubles roll again, not 6s (`rollAgainOnDoubles`, `rollAgainRolls` empty) | Its own, and all but a few |
 
-**Custom modes** (`model/CustomMode.kt`) are the player's own: a built-in base and house rules, saved under a name
-(`DESIGN.md`, "Game modes"); no new ones can be made (2026-11-24). They are data in the settings, not `GameMode`
-entries: a game of one is its base mode's, with the house rules on.
+Custom modes, the player's own base and house rules, were removed (2026-12-08; `DESIGN.md`, "Game modes").
 
 ## The one rule: a mode is data
 

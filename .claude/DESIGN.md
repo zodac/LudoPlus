@@ -41,12 +41,12 @@ The routes are `Screen` (`navigation/`); the pages are in `LudoPlusNavHost`.
     so changing the count never cuts one. No two people may have the same name (`duplicateHumanNameSlots`): the form
     flags it, and `startGame` refuses it.
 - **Colours.** Each player picks a distinct colour (`PlayerColour`).
-- **Mode**, **house rules**, **custom modes**, and **teams** (4, 6, or 8 players), in that order under the players:
+- **Mode**, **house rules**, and **teams** (4, 6, or 8 players), in that order under the players:
     "Game modes" and "Modifiers". No cards round them (the maintainer, 2026-12-04): the pickers' headlines carry their
     titles ("Game Mode: Classic", "House Rules: 1 enabled"), and teams are a segmented row, Solo, Pairs, or 2 teams.
 - **Remembered.** Everything on the form is saved for next time in `SettingsRepository`.
-- **First game.** "New to the game? Play the tutorial" shows until a person has finished a game, and house rules and
-    custom modes are locked until then ("Modifiers"). The modes aren't.
+- **First game.** "New to the game? Play the tutorial" shows until a person has finished a game, and house rules are
+    locked until then ("Modifiers"). The modes aren't.
 
 ## The tutorial
 
@@ -262,17 +262,11 @@ landed, at twice a pawn's speed (`GHOST_PUSH_STEP_MILLIS`). Games ran about 10% 
 with four, 50% with six, and 70% with eight (a simulation, before pushes). TalkBack: "Tile 2, ghost, empty"; the log adds
 "A ghost fled 18 tiles back." and "A ghost caught Sam!" to the turn's line.
 
-**Custom modes** (`model/CustomMode.kt`, the maintainer, 2026-11-18). A name (unique among the player's and the
-built-in modes', whatever its case; at most 24 characters), a base mode, and at least one house rule (without one it
-would be its base). Kept as JSON in the `custom_modes` setting (`CustomModesJson`; one that can't be read is dropped),
-the one picked as `custom_mode`. New Game's mode picker lists them after the built-in modes, each with its base and
-house rules as its line; under it, while one is picked, Edit and Delete (Delete asks first). **No new ones can be made**
-(the maintainer, 2026-11-24): those a player made before, in 1.0.1, still play, and can be changed or deleted. The
-editor is a page of its own: the name, Based On (the same picker as New Game's), and a switch a house rule, with Save offered once it
-can be. While one is picked, a line says "House rules set by Cut-Throat: Blockades and Must Capture." in place of the
-House Rules picker, which keep their own picks for the built-in modes. A game plays its base with its house rules, titled by its
-name (`StartedGame.customName`, saved with the game), and counts towards nothing, as any game with house rules. They're
-locked with the house rules until a first game is finished: hidden, and the base played plain.
+**Custom modes are gone** (the maintainer: none made from 2026-11-24, removed 2026-12-08). Those made in 1.0.1 (a name,
+a base mode, and house rules) are dropped: their settings, `custom_modes` and `custom_mode`, are retired
+(`SettingsRepository.RETIRED_KEYS`, with their cloud stamps), and New Game opens on the base of one that was picked, with
+the player's own house rules. A game saved in progress in one keeps its name as its title (`StartedGame.customName`, at
+most 24 characters); no new game has one.
 
 ## Modifiers
 
@@ -296,16 +290,16 @@ the records.
 
 - **Removed** (the maintainer, 2026-12-07): Out on a 1 (`exit_on_one`) and Three Tries (`three_tries`), with the
     engine's tries to leave the yard. Their ids are retired (`RETIRED_HOUSE_RULE_IDS`), never taken again: a saved game
-    with one on continues without it, and the choices and custom modes drop it. Netplay's protocol went to 4 with them.
+    with one on continues without it, and the choices drop it. Netplay's protocol went to 4 with them.
 - **On New Game** (the maintainer, 2026-12-07) the picker lists # of Pawns first, then the rest by name, alphabetically
-    in the player's language (`houseRulesByTitle`, also the custom mode editor's order). TalkBack says "Number of
+    in the player's language (`houseRulesByTitle`). TalkBack says "Number of
     Pawns" for its name (`ModifierSetting.spokenTitle`).
 - **# of Pawns** (the maintainer, 2026-11-24, as Quick went; named # of Pawns 2026-12-07). A number, not a
     `HouseRule`: `GameRules.withPawns`, which marks the rules `pawnsChanged`, so the game counts as having a house rule.
     Its card is the picker's first, and its choices ("3 pawns each" to TalkBack) leave out the mode's own number; a pick
     that is it isn't played there, and is kept for other modes. The board stays as it is: only the yards' spots follow
     (`BoardLayout.yardSpotOf`; `UI_BOARD.md`, "The board"), and five or six pawns home are smaller
-    (`homePawnRadiusOf`). A custom mode has none.
+    (`homePawnRadiusOf`).
 - **Blockades.** Every other player's pawns, partners' included, are stopped by one, out of the yard too when it
     stands on their start square; its own player's pass and join it. TalkBack says "Red blockade" on its square
     (`LudoEngine.blockades`).

@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.update
 import net.zodac.ludoplus.data.settings.SettingsRepository
 import net.zodac.ludoplus.game.AiNameGenerator
 import net.zodac.ludoplus.model.BoardGeometry
-import net.zodac.ludoplus.model.CustomMode
 import net.zodac.ludoplus.model.Difficulty
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.HouseRule
@@ -50,23 +49,13 @@ data class GameSetupState(
     val pawns: Int? = null,
     /** Whether the House Rules card is open to the player: once a first game is finished (`GameRecordRepository.hasFinishedGame`). */
     val houseRulesUnlocked: Boolean = false,
-    /** The player's custom modes ([CustomMode]), in the order they were made. */
-    val customModes: List<CustomMode> = emptyList(),
-    /** The custom mode picked, by id, or null for [gameMode] itself, which is then the custom mode's base. */
-    val customModeId: String? = null,
 ) {
-    /** The custom mode a game started now plays: none while house rules are locked, as custom modes are too. */
-    val customMode: CustomMode? get() = customModes.firstOrNull { it.id == customModeId }?.takeIf { houseRulesUnlocked }
-
-    /** The mode a game started now plays: the custom mode's base, or the mode picked. */
-    val playedMode: GameMode get() = customMode?.base ?: gameMode
-
-    /** The house rules a game started now plays: the custom mode's, or those switched on, and none while they're locked. */
+    /** The house rules a game started now plays: those switched on that change [gameMode], and none while they're locked. */
     val playedHouseRules: Set<HouseRule>
-        get() = (customMode?.houseRules ?: if (houseRulesUnlocked) houseRules else emptySet()).filter { it.appliesTo(playedMode.rules) }.toSet()
+        get() = if (houseRulesUnlocked) houseRules.filter { it.appliesTo(gameMode.rules) }.toSet() else emptySet()
 
-    /** How many pawns each a game started now has by the house rule, or null for the mode's own: none while locked, or with a custom mode. */
-    val playedPawns: Int? get() = pawns?.takeIf { houseRulesUnlocked && customMode == null && it != playedMode.rules.pawnsPerPlayer }
+    /** How many pawns each a game started now has by the house rule, or null for the mode's own: none while locked. */
+    val playedPawns: Int? get() = pawns?.takeIf { houseRulesUnlocked && it != gameMode.rules.pawnsPerPlayer }
 
     /** Each player's team for the game this would start, or null for none ([TeamMode.teamsFor]). */
     val teams: List<Int>? get() = teamMode.teamsFor(playerCount)
@@ -91,7 +80,6 @@ data class GameSetupState(
             setTeams(teamMode, partnerCaptures, rollForPartners)
             setHouseRules(houseRules)
             setPawns(pawns)
-            setCustomModeChoice(customModeId)
             for (slot in allSlots) {
                 setPlayerName(slot.slot, slot.name)
                 setPlayerType(slot.slot, slot.type)
@@ -139,8 +127,6 @@ class GameSetupForm {
             houseRules = saved.houseRules,
             pawns = saved.pawns,
             houseRulesUnlocked = houseRulesUnlocked,
-            customModes = saved.customModes,
-            customModeId = saved.customModeId?.takeIf { id -> saved.customModes.any { it.id == id } },
         )
         _setupRestored.value = true
     }
@@ -205,32 +191,8 @@ class GameSetupForm {
         updateSlot(slot) { it.copy(difficulty = difficulty) }
     }
 
-    /** Picks a built-in mode, putting any custom mode away. */
     fun setGameMode(gameMode: GameMode) {
-        _setup.update { it.copy(gameMode = gameMode, customModeId = null) }
-    }
-
-    /** Picks the custom mode [id]: its base becomes the mode picked under it. */
-    fun selectCustomMode(id: String) {
-        _setup.update { state ->
-            val mode = state.customModes.firstOrNull { it.id == id } ?: return@update state
-            state.copy(gameMode = mode.base, customModeId = id)
-        }
-    }
-
-    /** Keeps [mode] (replacing the one with its id, or after the rest if it's new) and picks it. */
-    fun saveCustomMode(mode: CustomMode) {
-        _setup.update { state ->
-            val modes = if (state.customModes.any { it.id == mode.id }) state.customModes.map { if (it.id == mode.id) mode else it } else state.customModes + mode
-            state.copy(customModes = modes, gameMode = mode.base, customModeId = mode.id)
-        }
-    }
-
-    /** Forgets the custom mode [id]; if it was picked, its base is left picked. */
-    fun deleteCustomMode(id: String) {
-        _setup.update { state ->
-            state.copy(customModes = state.customModes.filter { it.id != id }, customModeId = state.customModeId.takeIf { it != id })
-        }
+        _setup.update { it.copy(gameMode = gameMode) }
     }
 
     /** The players a game started now has: each unnamed Human under [defaultName], each CPU under a name generated now. */

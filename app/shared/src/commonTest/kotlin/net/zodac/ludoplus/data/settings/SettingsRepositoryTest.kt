@@ -2,6 +2,7 @@ package net.zodac.ludoplus.data.settings
 
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,13 +40,21 @@ private fun <T> TestScope.emissions(flow: Flow<T>): List<T> =
 class SettingsRepositoryTest {
 
     @Test
-    fun `a retired setting an older version left is removed at launch - and the others are kept`() = runTest {
+    fun `a retired setting an older version left is removed at launch - with its cloud stamp - and the others are kept`() = runTest {
         val store = InMemoryPreferences()
-        store.edit { it[intPreferencesKey("play_seconds")] = 90 }
+        val retired = listOf(stringPreferencesKey("custom_modes"), stringPreferencesKey("custom_mode"))
+        store.edit { prefs ->
+            prefs[intPreferencesKey("play_seconds")] = 90
+            retired.forEach { prefs[it] = "kept by 1.0.1"; prefs[longPreferencesKey("synced_at:${it.name}")] = 1_000L }
+        }
         val repository = SettingsRepository(store)
         repository.setStyleId(StyleCategory.DICE, "marble")
         repository.forgetRetired()
         assertEquals(null, store.data.first()[intPreferencesKey("play_seconds")])
+        for (key in retired) {
+            assertEquals(null, store.data.first()[key])
+            assertEquals(null, store.data.first()[longPreferencesKey("synced_at:${key.name}")])
+        }
         assertEquals("marble", repository.diceStyleId.first())
         // Nothing left to remove: run again, nothing changes.
         val before = store.data.first()
@@ -64,7 +73,6 @@ class SettingsRepositoryTest {
         assertFalse(empty.partnerCaptures)
         assertTrue(empty.rollForPartners)
         assertEquals(emptySet(), empty.houseRules)
-        assertEquals(emptyList(), empty.customModes)
 
         repository.batch {
             setPlayerCount(3)

@@ -68,7 +68,7 @@ enum class HouseRule(
 
 /**
  * The ids of house rules a release shipped, since removed: Out on a 1 and Three Tries (the maintainer, 2026-12-07). A
- * saved game, saved choices, or a custom mode with one on is read without it; no house rule may take one of these ids
+ * saved game or saved choices with one on is read without it; no house rule may take one of these ids
  * (`StoredIdTest`).
  */
 val RETIRED_HOUSE_RULE_IDS: Set<String> = setOf("exit_on_one", "three_tries")

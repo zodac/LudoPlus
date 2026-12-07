@@ -29,7 +29,6 @@ import net.zodac.ludoplus.UiTest
 import net.zodac.ludoplus.game.GameState
 import net.zodac.ludoplus.game.TutorialMessage
 import net.zodac.ludoplus.game.TutorialStep
-import net.zodac.ludoplus.model.CustomMode
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
@@ -156,8 +155,9 @@ class GameTimeTest : UiTest() {
     }
 
     @Test
-    fun `the longest custom name is on one line over it`() = uiTest(TestScreen(374, 795)) {
-        listOf(1f, 2f).forEach { assertSlotsIn(it, bar = 64f, title = "W".repeat(CustomMode.MAX_NAME_LENGTH)) }
+    fun `the longest custom mode's name a saved game can have is on one line over it`() = uiTest(TestScreen(374, 795)) {
+        // A custom mode's name was 24 characters at most.
+        listOf(1f, 2f).forEach { assertSlotsIn(it, bar = 64f, title = "W".repeat(24)) }
     }
 
     private val players = listOf(PlayerConfig(1, PlayerType.HUMAN, "Alex"), PlayerConfig(2, PlayerType.HUMAN, "Sam"))

@@ -18,7 +18,7 @@ data class StartedGame(
     val startedAtEpochMillis: Long = 0,
     val playMillis: Long = 0,
     val finishMillis: Map<Int, Long> = emptyMap(),
-    /** A custom mode's name ([net.zodac.ludoplus.model.CustomMode]), the game shown under it: null for a built-in mode. */
+    /** The name of the custom mode a game saved before they were removed was started in, shown as its title: null for any other game. */
     val customName: String? = null,
     /**
      * The game's own id, random and kept by every copy of it: a merge of two saves tells two copies of one game from two

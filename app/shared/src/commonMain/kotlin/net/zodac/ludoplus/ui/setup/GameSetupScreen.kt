@@ -1,13 +1,11 @@
 package net.zodac.ludoplus.ui.setup
 
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,7 +57,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.zodac.ludoplus.model.BoardGeometry
-import net.zodac.ludoplus.model.CustomMode
 import net.zodac.ludoplus.model.Difficulty
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.GameRules
@@ -69,18 +66,12 @@ import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.model.TeamMode
 import net.zodac.ludoplus.netplay.LocalNetplay
 import net.zodac.ludoplus.resources.Res
-import net.zodac.ludoplus.resources.common_cancel
 import net.zodac.ludoplus.resources.common_cpu_cd
 import net.zodac.ludoplus.resources.common_default_player_name
 import net.zodac.ludoplus.resources.house_rule_pawns
 import net.zodac.ludoplus.resources.house_rule_pawns_description
 import net.zodac.ludoplus.resources.house_rule_pawns_spoken_title
 import net.zodac.ludoplus.resources.house_rule_pawns_spoken
-import net.zodac.ludoplus.resources.setup_custom_delete
-import net.zodac.ludoplus.resources.setup_custom_delete_message
-import net.zodac.ludoplus.resources.setup_custom_delete_title
-import net.zodac.ludoplus.resources.setup_custom_edit
-import net.zodac.ludoplus.resources.setup_custom_mode_description
 import net.zodac.ludoplus.resources.setup_difficulty_easy
 import net.zodac.ludoplus.resources.setup_difficulty_hard
 import net.zodac.ludoplus.resources.setup_difficulty_medium
@@ -88,7 +79,6 @@ import net.zodac.ludoplus.resources.setup_game_mode
 import net.zodac.ludoplus.resources.setup_house_rule_idle
 import net.zodac.ludoplus.resources.setup_house_rules
 import net.zodac.ludoplus.resources.setup_house_rules_active_note
-import net.zodac.ludoplus.resources.setup_house_rules_custom
 import net.zodac.ludoplus.resources.setup_house_rules_description
 import net.zodac.ludoplus.resources.setup_house_rules_locked
 import net.zodac.ludoplus.resources.setup_join
@@ -114,7 +104,6 @@ import net.zodac.ludoplus.ui.common.ChoicePicker
 import net.zodac.ludoplus.ui.common.FittedSegmentedChoiceRow
 import net.zodac.ludoplus.ui.common.HoldPageCover
 import net.zodac.ludoplus.ui.common.LocalLandscapePage
-import net.zodac.ludoplus.ui.common.LudoPlusDialog
 import net.zodac.ludoplus.ui.common.MAIN_ACTION_HEIGHT
 import net.zodac.ludoplus.ui.common.SplitButton
 import net.zodac.ludoplus.ui.common.SplitHalf
@@ -125,14 +114,12 @@ import net.zodac.ludoplus.ui.common.ScreenScaffold
 import net.zodac.ludoplus.ui.common.ScrollingColumn
 import net.zodac.ludoplus.ui.common.SoraFontFamily
 import net.zodac.ludoplus.ui.common.pluralStringResource
-import net.zodac.ludoplus.ui.common.spokenList
 import net.zodac.ludoplus.ui.common.stringResource
 import net.zodac.ludoplus.ui.common.textScale
 import net.zodac.ludoplus.ui.game.GameSetupForm
 import net.zodac.ludoplus.ui.game.GameSetupState
 import net.zodac.ludoplus.ui.game.GameViewModel
 import net.zodac.ludoplus.ui.game.PlayerSetupSlot
-import net.zodac.ludoplus.ui.icons.Symbols
 import net.zodac.ludoplus.ui.common.SwitchRow
 import androidx.compose.foundation.layout.PaddingValues
 
@@ -168,8 +155,6 @@ fun GameSetupScreen(
             form = viewModel.setupForm,
             startGame = viewModel::startGame,
             hasOnlineSeats = { viewModel.setupHasOnlineSeats },
-            saveCustomMode = viewModel::saveCustomMode,
-            deleteCustomMode = viewModel::deleteCustomMode,
         )
     }
     GameSetupPage(actions, onStartGame, onBack, modifier, showTutorialLink, onTutorial, onHost, onJoin)
@@ -184,8 +169,6 @@ internal class SetupActions(
     /** Starts the game the form describes, or is false where it can't ([GameViewModel.startGame]). */
     val startGame: (defaultName: (Int) -> String) -> Boolean = { false },
     val hasOnlineSeats: () -> Boolean = { false },
-    val saveCustomMode: (CustomMode) -> Unit = {},
-    val deleteCustomMode: (String) -> Unit = {},
 )
 
 /** [GameSetupScreen], doing what [actions] do. */
@@ -341,20 +324,14 @@ private fun PlayerCards(
  */
 @Composable
 private fun GameCards(setup: GameSetupState, actions: SetupActions) {
-    GameModeChoice(setup, actions)
+    GameModeChoice(setup, actions.form)
     HouseRules(setup, actions.form)
     TeamsChoice(setup, actions.form)
 }
 
-/** The house rules: the custom mode's rules, the note while they're locked, or the picker. */
+/** The house rules: the note while they're locked, or the picker. */
 @Composable
 private fun HouseRules(setup: GameSetupState, form: GameSetupForm) {
-    // A custom mode sets the house rules itself: a line says which, in place of the switches.
-    val custom = setup.customMode
-    if (custom != null) {
-        FormNote(stringResource(Res.string.setup_house_rules_custom, custom.name, houseRuleList(custom.houseRules)))
-        return
-    }
     // Until a first game is finished, a note in place of the picker; the picks are kept, but not played.
     if (!setup.houseRulesUnlocked) {
         FormNote(stringResource(Res.string.setup_house_rules_locked), locked = true)
@@ -388,14 +365,14 @@ private fun HouseRulesPicker(setup: GameSetupState, form: GameSetupForm) {
         titled = true,
         // Pawns first: its numbers open under its switch, which at the list's foot would be out of sight. The rest by name.
         modifiers = listOf(pawnsModifier(setup, form)) + houseRulesByTitle().map { rule ->
-            val applies = rule.appliesTo(setup.playedMode.rules)
+            val applies = rule.appliesTo(setup.gameMode.rules)
             ModifierSetting(
                 title = stringResource(rule.title),
                 description = stringResource(rule.description),
                 // One that changes nothing in the mode picked isn't played there; the pick is kept for another mode.
                 enabled = applies && rule in setup.houseRules,
                 onEnabledChange = { on -> form.setHouseRule(rule, on) },
-                lockedNote = if (applies) null else idleHouseRuleNote(setup.playedMode),
+                lockedNote = if (applies) null else idleHouseRuleNote(setup.gameMode),
             )
         },
     )
@@ -404,7 +381,7 @@ private fun HouseRulesPicker(setup: GameSetupState, form: GameSetupForm) {
 /** The Pawns house rule: how many each has, of the numbers that aren't the mode's own. Switched on, it's the fewest. */
 @Composable
 private fun pawnsModifier(setup: GameSetupState, form: GameSetupForm): ModifierSetting {
-    val choices = GameRules.PAWN_CHOICES.filter { it != setup.playedMode.rules.pawnsPerPlayer }
+    val choices = GameRules.PAWN_CHOICES.filter { it != setup.gameMode.rules.pawnsPerPlayer }
     return ModifierSetting(
         title = stringResource(Res.string.house_rule_pawns),
         spokenTitle = stringResource(Res.string.house_rule_pawns_spoken_title),
@@ -783,86 +760,16 @@ private fun PlayerCountSelector(selected: Int, onSelect: (Int) -> Unit) {
     )
 }
 
-/** A pick on the Game Mode card: a built-in mode, or one of the player's own. */
-private sealed interface ModeOption {
-    data class BuiltIn(val mode: GameMode) : ModeOption
-
-    data class Custom(val mode: CustomMode) : ModeOption
-}
-
-/**
- * The mode picker: every built-in mode, then (once house rules are unlocked) the player's custom modes, each a name and
- * one line (a custom mode's: its base and house rules). Under it, while a custom mode is picked, its Edit and Delete; Delete
- * asks first. New ones can't be made: these are those made before that went.
- */
+/** The mode picker: every mode, each a name and one line. */
 @Composable
-private fun GameModeChoice(setup: GameSetupState, actions: SetupActions) {
-    val form = actions.form
-    val custom = setup.customMode
-    val options = GameMode.entries.map(ModeOption::BuiltIn) + if (setup.houseRulesUnlocked) setup.customModes.map(ModeOption::Custom) else emptyList()
+private fun GameModeChoice(setup: GameSetupState, form: GameSetupForm) {
     ChoicePicker(
         title = stringResource(Res.string.setup_game_mode),
         titled = true,
-        options = options,
-        selected = custom?.let(ModeOption::Custom) ?: ModeOption.BuiltIn(setup.gameMode),
-        onSelect = { option ->
-            when (option) {
-                is ModeOption.BuiltIn -> form.setGameMode(option.mode)
-                is ModeOption.Custom -> form.selectCustomMode(option.mode.id)
-            }
-        },
-        label = { option ->
-            when (option) {
-                is ModeOption.BuiltIn -> stringResource(option.mode.displayName)
-                is ModeOption.Custom -> option.mode.name
-            }
-        },
-        description = { option ->
-            when (option) {
-                is ModeOption.BuiltIn -> stringResource(option.mode.description)
-                is ModeOption.Custom -> stringResource(Res.string.setup_custom_mode_description, stringResource(option.mode.base.displayName), houseRuleList(option.mode.houseRules))
-            }
-        },
+        options = GameMode.entries,
+        selected = setup.gameMode,
+        onSelect = form::setGameMode,
+        label = { stringResource(it.displayName) },
+        description = { stringResource(it.description) },
     )
-    // The custom mode being changed (null for none), and the one waiting to be deleted.
-    var editing by remember { mutableStateOf<CustomMode?>(null) }
-    var deleting by remember { mutableStateOf<CustomMode?>(null) }
-    if (custom != null) {
-        // Wrapping at a large font rather than running off the card.
-        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
-            TextButton(onClick = { editing = custom }) { Text(stringResource(Res.string.setup_custom_edit)) }
-            TextButton(onClick = { deleting = custom }) { Text(stringResource(Res.string.setup_custom_delete)) }
-        }
-    }
-    editing?.let { mode ->
-        CustomModeEditor(
-            editing = mode,
-            existing = setup.customModes,
-            onSave = { changed ->
-                editing = null
-                actions.saveCustomMode(changed)
-            },
-            onDismiss = { editing = null },
-        )
-    }
-    deleting?.let { mode ->
-        LudoPlusDialog(
-            icon = Symbols.DeleteForever,
-            title = stringResource(Res.string.setup_custom_delete_title, mode.name),
-            message = stringResource(Res.string.setup_custom_delete_message),
-            confirmLabel = stringResource(Res.string.setup_custom_delete),
-            onConfirm = {
-                deleting = null
-                actions.deleteCustomMode(mode.id)
-            },
-            dismissLabel = stringResource(Res.string.common_cancel),
-            onDismiss = { deleting = null },
-            onDismissRequest = { deleting = null },
-        )
-    }
 }
-
-/** [houseRules]' names as a list ("Blockades, Must Capture, and Free Start"), in [HouseRule]'s order. */
-@Composable
-private fun houseRuleList(houseRules: Set<HouseRule>): String =
-    spokenList(HouseRule.entries.filter { it in houseRules }.map { stringResource(it.title) })

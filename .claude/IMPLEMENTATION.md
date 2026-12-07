@@ -169,8 +169,8 @@ Statistics. One player on two colours was dropped.
 ## Phase 9: Game modes and modifiers (done)
 
 Modes are data on `GameMode`, never `if (mode == X)` (`GAME_MODES.md`); the modes and house rules are in `DESIGN.md`,
-"Game modes" (custom modes at its end) and "Modifiers". Decided with the maintainer: each mode has its own Leaderboard and
-Statistics page; a game with any house rule (custom modes included) stays off the Leaderboard and out of Statistics.
+"Game modes" and "Modifiers". Decided with the maintainer: each mode has its own Leaderboard and
+Statistics page; a game with any house rule stays off the Leaderboard and out of Statistics.
 Mode and house-rule achievements are audited in `GAME_MODES_AUDIT.md`.
 
 ## Phase 10: Google Play (in progress)

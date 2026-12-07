@@ -90,7 +90,7 @@ object SavedGameJson {
             put("rounds", JsonArray(emptyList()))
             put("first", game.first)
         })
-        // A custom mode's name, for the game to be shown under; absent for a built-in mode.
+        // A custom mode's name, for a game started in one before they were removed; absent for any other game.
         game.customName?.let { put("customName", it) }
         // The game's id, for telling its copies apart from other games' in a merge; absent for a game without one.
         game.id?.let { put("id", it) }
