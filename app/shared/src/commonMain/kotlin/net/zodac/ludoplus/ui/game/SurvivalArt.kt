@@ -186,17 +186,18 @@ private fun DrawScope.drawSkull(middle: Offset, radius: Float) {
 
 /**
  * Where the last standing wins, each player's yard as a tally of their pawns: a spot a pawn, in their colour while it's
- * still in the game, and grey once it's out, with the pawn crossed through on it (but for one still [inFlight] there).
+ * still in the game, and grey once it's out, with the pawn crossed through on it. One still [inFlight] there keeps its colour,
+ * uncrossed, until it lands.
  */
 internal fun DrawScope.drawFallen(state: GameState, layout: BoardLayout, unit: Float, colourOf: (Int) -> Color, pawns: PawnStyle, inFlight: (player: Int, pawn: Int) -> Boolean) {
     state.players.forEachIndexed { player, side ->
         val radius = layout.yardSpotRadiusOf(side.pawns.size) * unit
         side.pawns.forEachIndexed { pawn, progress ->
             val centre = layout.yardSpotOf(side.seat, pawn, side.pawns.size) * unit
-            val fallen = progress == PawnPosition.OUT_PROGRESS
+            val fallen = progress == PawnPosition.OUT_PROGRESS && !inFlight(player, pawn)
             drawCircle(if (fallen) FallenPawn.copy(alpha = 0.45f) else colourOf(player).copy(alpha = 0.45f), radius, centre)
             drawCircle(BoardInk.copy(alpha = 0.45f), radius, centre, style = Stroke(unit * 0.04f))
-            if (fallen && !inFlight(player, pawn)) {
+            if (fallen) {
                 with(pawns) { drawPawn(centre, radius * 0.72f, FallenPawn, ringed = false) }
                 drawCross(centre, radius * 0.62f, FallenCross)
             }

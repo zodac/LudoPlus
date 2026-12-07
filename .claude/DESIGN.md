@@ -178,7 +178,8 @@ here, so are locked, saying so (`HouseRule.appliesTo`), and not played. The boar
 start colours, then its stars (`BoardParts`), under `SurvivalArt.kt`'s arena: crossed swords, then flames, then a skull,
 with a red cross on the squares no longer safe. A knocked-out player's yard and start square fade 75% of the way to an
 empty seat's grey once the move has played out, keeping some of their colour (`KNOCKED_OUT_FADE`; the maintainer,
-2026-11-28). Yards tally the fallen; cards' dots are the pawns left. The Leaderboard ranks
+2026-11-28). Yards tally the fallen: a pawn's spot greys and it's crossed through there once it has landed back on it,
+not before (`drawFallen`, `FallenSpotTest`); cards' dots are the pawns left. The Leaderboard ranks
 the furthest travelled (the maintainer, 2026-11-26): the most squares the winner's pawns walked in the game
 (`PlayerState.squaresMoved`, `Move.walked`: to a portal, not through it, 1 out of the yard; `GameResult.squaresMoved`),
 then captures; a win recorded before 1.2.0 kept them is last, a dash in the column, spoken "distance not recorded". Its
