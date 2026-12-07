@@ -1022,7 +1022,7 @@
     <string name="achievement_through_the_looking_glass_title">Through The Looking Glass</string>
     <string name="achievement_through_the_looking_glass_description">Win a game of `Portals` mode</string>
     <string name="achievement_there_and_back_again_title">There And Back Again</string>
-    <string name="achievement_there_and_back_again_description">In `Portals` mode, take one pawn through a portal, then back through the same pair</string>
+    <string name="achievement_there_and_back_again_description">In `Portals` mode, take a pawn forwards through a portal, then back once it reopens</string>
     <string name="achievement_last_pawn_standing_title">Last Pawn Standing</string>
     <string name="achievement_last_pawn_standing_description">Win a game of `Survival` mode</string>
     <string name="achievement_barely_a_scratch_title">Barely A Scratch</string>

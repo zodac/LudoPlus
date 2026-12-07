@@ -382,11 +382,11 @@ class AchievementTracker(
             }
         }
         move.via?.let { via ->
-            // Through a pair having been through it the other way, wherever it has opened since: there, and back.
+            // Back through a pair having been through it onwards, wherever it has opened since: there, then back again.
             before.portals.portalAt(board.trackSquare(me.seat, via))?.let { pair ->
                 val taken = portalsTaken.getOrPut(move.pawn) { mutableSetOf() }
                 val onwards = move.to > via
-                if (PortalPassage(pair.seat, pair.long, !onwards) in taken) feats += Achievement.THERE_AND_BACK_AGAIN
+                if (!onwards && PortalPassage(pair.seat, pair.long, onwards = true) in taken) feats += Achievement.THERE_AND_BACK_AGAIN
                 taken += PortalPassage(pair.seat, pair.long, onwards)
             }
         }
