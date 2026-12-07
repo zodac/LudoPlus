@@ -68,8 +68,8 @@ private const val YARD_BADGE_SHARE = 0.67f
 internal fun yardBadgeRadius(badge: YardBadge): Float = min(YARD_BADGE_RADIUS, badge.room * YARD_BADGE_SHARE)
 
 /** Where the count of a power-up in force is, up and to the right of its centre, and how big, of its radius: never smaller than a pawn's. */
-private const val YARD_COUNT_OUT = 0.74f
-private const val YARD_COUNT_SIZE = 0.44f
+internal const val YARD_COUNT_OUT = 0.74f
+internal const val YARD_COUNT_SIZE = 0.44f
 
 /** [powerUp] as a gold-edged hexagon in its colour, with its symbol in white: told by the symbol, never the colour alone. */
 internal fun DrawScope.drawPowerUp(powerUp: PowerUp, centre: Offset, radius: Float) {

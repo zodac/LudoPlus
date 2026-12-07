@@ -138,6 +138,21 @@ sealed interface BoardLayout {
         return listOf(YardBadge(first, room), YardBadge(second, room))
     }
 
+    /**
+     * Where [seat]'s yard shows one thing alone, in a game of [pawns] each: its player's turns to a pawn out free. Its middle,
+     * with the room there clear of its edge and its pawns, or the first of [yardBadges] where that has more.
+     */
+    fun yardLoneBadge(seat: Int, pawns: Int): YardBadge {
+        val middle = loneYardSpot(seat)
+        val spotReach = max(yardSpotRadiusOf(pawns), yardPawnRadiusOf(pawns) * PAWN_REACH)
+        val room = min(
+            insideSides(yardCourt(seat)).minOf { it.distanceTo(middle) },
+            List(pawns) { (yardSpotOf(seat, it, pawns) - middle).getDistance() - spotReach }.min(),
+        )
+        val badge = yardBadges(seat, pawns).first()
+        return if (room >= badge.room) YardBadge(middle, room) else badge
+    }
+
     /** The way through [seat]'s yard its badges are placed about: the first is the one further along it. */
     fun badgeAxis(seat: Int): Offset
 

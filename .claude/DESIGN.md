@@ -89,7 +89,8 @@ game's `GameRules`.
     The prompt says "Sam still has no pawn out after 5 turns, so one comes out free.", and the log "Sam brought Pawn 1
     out free, with none out after 5 turns." Saved as `"free": true` with no roll, and `pityFrom`; a game saved before it
     counts from the next pawn out. Whether a player has had a pawn out is worked out (`PlayerState.haveLeftYard`), not
-    stored. In Survival there's no yard, so No Free Release is locked there.
+    stored. In Survival there's no yard, so No Free Release is locked there. Until it comes, a stopwatch on the player's yard
+    counts the turns down (`UI_BOARD.md`, "The board").
 - **The computer** rolls and moves with a pause before each (`GamePacing`), waiting out the die and the pawns. The pauses
     stop while the game is in the background or under a dialog.
 - **The end.** The last player home (or left) ends the game, or the first with "Stop at first winner" on. Every placing,

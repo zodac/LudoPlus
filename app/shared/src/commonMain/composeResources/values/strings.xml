@@ -260,6 +260,13 @@
         <item quantity="one">%1$d doubled roll left</item>
         <item quantity="other">%1$d doubled rolls left</item>
     </plurals>
+    <!-- A player with no pawn ever out, after another player brought the game's first one out, as TalkBack says it of their yard: how many more turns they roll in before one of their pawns comes out free (game_prompt_free), shown on the yard as a stopwatch. -->
+    <plurals name="game_square_yard_free_in_spoken">
+        <item quantity="one">a pawn out free after %1$d more turn</item>
+        <item quantity="other">a pawn out free after %1$d more turns</item>
+    </plurals>
+    <!-- As game_square_yard_free_in_spoken, with no more turns to wait: the pawn comes out free as their next turn starts, or now. -->
+    <string name="game_square_yard_free_due_spoken">a pawn due out free</string>
     <!-- Chaos: how many Call Ups (the power-up, power_up_call_up) a player has banked, shown on their yard, as TalkBack says it of the yard. -->
     <plurals name="game_square_yard_call_ups_spoken">
         <item quantity="one">%1$d Call Up banked</item>

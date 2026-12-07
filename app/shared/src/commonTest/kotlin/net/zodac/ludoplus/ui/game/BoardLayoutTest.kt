@@ -179,6 +179,25 @@ class BoardLayoutTest {
     }
 
     @Test
+    fun `a yard's free-pawn timer is in its middle where that has room - clear of its edge and every pawn's spot - on every board with any number of pawns`() {
+        for (seat in 0..3) assertEquals(ClassicBoardLayout.loneYardSpot(seat), ClassicBoardLayout.yardLoneBadge(seat, 4).centre)
+        for (geometry in (2..8).map(BoardGeometry::forPlayers)) {
+            val layout = BoardLayout.of(geometry)
+            for (seat in 0..<geometry.seats) for (pawns in 1..6) {
+                val timer = layout.yardLoneBadge(seat, pawns)
+                val about = about(geometry, seat, pawns)
+                val badge = layout.yardBadges(seat, pawns).first()
+                assertTrue(timer.room >= badge.room, "$about: room for only ${timer.room}")
+                assertTrue(layout.isInYard(seat, timer.centre), "$about: off its yard")
+                for (pawn in 0..<pawns) {
+                    val gap = (layout.yardSpotOf(seat, pawn, pawns) - timer.centre).getDistance() - layout.yardSpotRadiusOf(pawns)
+                    assertTrue(gap >= timer.room - 0.01f, "$about: $gap from pawn $pawn's spot")
+                }
+            }
+        }
+    }
+
+    @Test
     fun `every pawn's whole spot is on its yard's court - none overlapping - on every board with any number of pawns`() {
         for (geometry in (2..8).map(BoardGeometry::forPlayers)) {
             val layout = BoardLayout.of(geometry)

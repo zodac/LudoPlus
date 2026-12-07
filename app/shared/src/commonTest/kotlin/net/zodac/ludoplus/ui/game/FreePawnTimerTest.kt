@@ -1,0 +1,99 @@
+package net.zodac.ludoplus.ui.game
+
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import net.zodac.ludoplus.UiTest
+import net.zodac.ludoplus.game.GameState
+import net.zodac.ludoplus.game.LudoEngine
+import net.zodac.ludoplus.game.TurnPhase
+import net.zodac.ludoplus.model.GameMode
+import net.zodac.ludoplus.model.HouseRule
+import net.zodac.ludoplus.model.PlayerColour
+import net.zodac.ludoplus.model.withHouseRules
+import net.zodac.ludoplus.ui.theme.BoardInk
+import net.zodac.ludoplus.ui.theme.BoardSparkGold
+import net.zodac.ludoplus.ui.theme.LudoPlusTheme
+
+private const val BOARD = "board"
+private const val Y = -1
+private const val FRAME = 16
+
+/** The turns to a pawn out free, as a stopwatch on the yards of those with one coming, once another player's pawn is out. */
+class FreePawnTimerTest : UiTest() {
+
+    /** A classic game of four, red's first pawn out (the game's first, unless [first] is false), green to play, under [houseRules]. */
+    private fun game(houseRules: Set<HouseRule> = emptySet(), first: Boolean = true): GameState {
+        val new = GameState.new(GameMode.CLASSIC, 4, rules = GameMode.CLASSIC.rules.withHouseRules(houseRules))
+        return new.copy(
+            current = 1,
+            pityFrom = listOf(0, 0, 0, 0).takeIf { first },
+            players = new.players.mapIndexed { i, side -> if (i == 0) side.copy(pawns = listOf(1, Y, Y, Y), turns = 1) else side },
+        )
+    }
+
+    @Test
+    fun `on the yards of those with no pawn ever out - from the game's first pawn out - not on its player's`() = uiTest {
+        val state = show(game(first = false))
+        assertEquals(emptyList(), yardsShown())
+        state.value = game()
+        waitForIdle()
+        mainClock.advanceTimeByFrame()
+        assertEquals(listOf(1, 2, 3), yardsShown())
+    }
+
+    @Test
+    fun `never with No Free Release`() = uiTest {
+        show(game(setOf(HouseRule.NO_PITY_RELEASE)))
+        assertEquals(emptyList(), yardsShown())
+    }
+
+    @Test
+    fun `it goes once the pawn out free has landed - not before`() = uiTest {
+        val due = game().let { it.copy(players = it.players.mapIndexed { i, side -> if (i == 1) side.copy(turns = 5) else side }) }
+        val waiting = due.copy(phase = TurnPhase.AwaitingMove(roll = 0, moves = LudoEngine.pityMoves(due), dice = emptyList(), rolled = emptyList()))
+        val state = show(waiting)
+        assertEquals(listOf(1, 2, 3), yardsShown())
+        state.value = LudoEngine.move(waiting, waiting.moves().first())
+        val along = List((PAWN_STEP_MILLIS + 200) / FRAME) { yardsShown().also { mainClock.advanceTimeByFrame() } }
+        assertEquals(listOf(1, 2, 3), along.first())
+        assertTrue(along.indexOfFirst { it == listOf(2, 3) } > 0, "Never gone, or gone at once: $along")
+        assertEquals(listOf(2, 3), along.last())
+    }
+
+    private fun GameState.moves() = (phase as TurnPhase.AwaitingMove).moves
+
+    private fun ComposeUiTest.show(start: GameState): MutableState<GameState> {
+        val state = mutableStateOf(start)
+        mainClock.autoAdvance = false
+        setContent {
+            LudoPlusTheme {
+                LudoBoard(state.value, List(4) { PlayerColour.defaultFor(it) }, emptyList(), {}, Modifier.size(330.dp).testTag(BOARD))
+            }
+        }
+        mainClock.advanceTimeByFrame()
+        return state
+    }
+
+    /** The seats whose yards show the stopwatch: its face, ink or the gold of turns left, where the yard's court is ivory. */
+    private fun ComposeUiTest.yardsShown(): List<Int> {
+        val pixels = onNodeWithTag(BOARD).captureToImage().toPixelMap()
+        val unit = pixels.width / ClassicBoardLayout.size
+        return (0..3).filter { seat ->
+            val badge = ClassicBoardLayout.yardLoneBadge(seat, 4)
+            val at = (badge.centre + Offset(-0.5f, 0.2f) * yardBadgeRadius(badge)) * unit
+            pixels[at.x.toInt(), at.y.toInt()] in setOf(BoardInk, BoardSparkGold)
+        }
+    }
+}

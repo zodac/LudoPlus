@@ -71,7 +71,7 @@ and [groupgames101.com](https://groupgames101.com/ludo-game-rules). Common house
     comes out free onto their start square before they roll, making itself (`LudoEngine.pityMoves`, `Move.free`). So
     never for the player who brought the first out, nor one who has had one out and lost it, and once at most. It
     captures as any pawn brought out does and earns no roll; while another player's blockade stands on the start
-    square, it waits for a turn that starts without it.
+    square, it waits for a turn that starts without it. Each such player's yard counts the turns down (`UI_BOARD.md`, "The board").
 - **Rolling a 6** gives another roll after the move. A 6 with no legal move passes the turn like any other roll
     (the maintainer, 2026-11-17), and a 6 that brings the player's last pawn home gives no roll.
 - **A capture, or a pawn brought home,** also gives another roll (one, however many pawns are captured), but not the

@@ -246,6 +246,24 @@ class BoardSemanticsTest : UiTest() {
     }
 
     @Test
+    fun `a yard with a pawn coming out free says how many more turns - and when it's due - and No Free Release says none`() = uiTest(TestScreen(411, 891)) {
+        // Alex brought the game's first pawn out; since then Gambit (green) has started 4 turns, Sam (yellow) 5, and Payout (blue) 1.
+        val start = state(listOf(10, Y, Y, Y))
+        val counted = start.copy(current = 3, pityFrom = listOf(0, 0, 0, 0), players = start.players.mapIndexed { i, p -> p.copy(turns = listOf(1, 4, 5, 1)[i]) })
+        show(counted)
+        listOf(
+            "Red yard, 3 pawns waiting",
+            "Green yard, 4 pawns waiting, a pawn out free after 1 more turn",
+            "Yellow yard, 4 pawns waiting, a pawn due out free",
+            "Blue yard, 4 pawns waiting, a pawn out free after 4 more turns",
+        ).forEach { compose.onNodeWithContentDescription(it).assertExists() }
+
+        show(counted.copy(rules = counted.rules.withHouseRules(setOf(HouseRule.NO_PITY_RELEASE))))
+        compose.onNodeWithContentDescription("Green yard, 4 pawns waiting").assertExists()
+        compose.onNodeWithContentDescription("Yellow yard, 4 pawns waiting").assertExists()
+    }
+
+    @Test
     fun `Colour Rush - a square says whose it is - a move that it claims one - and a card how many`() = uiTest(TestScreen(411, 891)) {
         val new = GameState.new(GameMode.COLOUR_RUSH, 4)
         val pawns = listOf(listOf(2, 20, 3, 31), listOf(44, Y, Y, Y))

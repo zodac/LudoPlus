@@ -79,6 +79,13 @@ The board, the player cards, the die, and the move log. The general rules are in
     `YardPowerUpTest`). Each has its own place on the yard's court, never its coloured border, clear of its pawns
     on every board with any number of them (`BoardLayout.yardBadges`), and changes as the move that changes it has played out. TalkBack: the yard
     says it, "Yellow yard, 4 pawns waiting, 1 doubled roll left, 2 Call Ups banked".
+- **A pawn coming out free counts down on its yard** (the maintainer, 2026-12-08): from the game's first pawn out, the yard of
+    each player who has never had one out shows a stopwatch in its middle (the maintainer, 2026-12-08), or where its pawns
+    leave the middle less room, in its first badge place (`BoardLayout.yardLoneBadge`, `drawFreePawnTimers`,
+    `GameState.turnsToFreePawn`), its face gold for the turns left of 5 and the count at its top right, one fewer as each of
+    their turns starts, 0 once it's due. It goes as the free pawn lands, and never shows with No Free Release
+    (`FreePawnTimerTest`). The power-ups' places are free there, as no pawn of theirs has been out to take one. TalkBack: "Green
+    yard, 4 pawns waiting, a pawn out free after 3 more turns", and at 0 "a pawn due out free" (`BoardSemanticsTest`).
 - **A player with every pawn home** has their yard and start square faded as a knocked-out player's are (`KNOCKED_OUT_FADE`),
     with their place in the yard's middle, "1st": gold, silver, and bronze for the first three (the Leaderboard's), ivory
     after, edged in ink, sized to the room there (`BoardLayout.yardMiddleRoom`; the maintainer, 2026-12-05). A team game's

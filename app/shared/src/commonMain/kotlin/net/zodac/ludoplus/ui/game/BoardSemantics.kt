@@ -50,6 +50,8 @@ import net.zodac.ludoplus.resources.game_square_track_spoken
 import net.zodac.ludoplus.resources.game_player_place
 import net.zodac.ludoplus.resources.game_square_yard_call_ups_spoken
 import net.zodac.ludoplus.resources.game_square_yard_doubled_spoken
+import net.zodac.ludoplus.resources.game_square_yard_free_due_spoken
+import net.zodac.ludoplus.resources.game_square_yard_free_in_spoken
 import net.zodac.ludoplus.resources.game_square_yard_lost_spoken
 import net.zodac.ludoplus.resources.game_square_yard_pawns_spoken
 import net.zodac.ludoplus.resources.game_square_yard_spoken
@@ -133,6 +135,9 @@ private fun boardSpots(state: GameState, seatColours: List<PlayerColour?>, moves
                 },
                 state.players[player].doubledRolls.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.game_square_yard_doubled_spoken, it, it) },
                 state.players[player].callUps.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.game_square_yard_call_ups_spoken, it, it) },
+                state.turnsToFreePawn(player)?.takeUnless { state.isFinished }?.let {
+                    if (it == 0) stringResource(Res.string.game_square_yard_free_due_spoken) else pluralStringResource(Res.plurals.game_square_yard_free_in_spoken, it, it)
+                },
             ),
         )
         val move = movableAt(player, waiting)

@@ -176,7 +176,37 @@ class PityReleaseEngineTest {
         repeat(8) {
             state = state.round()
             assertFalse(state.awaitsFree)
+            for (player in state.players.indices) assertNull(state.turnsToFreePawn(player))
         }
+    }
+
+    @Test
+    fun `the turns to a pawn out free - from the first pawn out - one fewer as each of the player's turns starts - 0 while it's due`() {
+        var state = game().play(1)
+        // Before the first pawn out, none is coming.
+        for (player in state.players.indices) assertNull(state.turnsToFreePawn(player))
+        state = state.play(1).play(1).play(1).redOut()
+        assertEquals(listOf(null, 5, 5, 5), state.players.indices.map(state::turnsToFreePawn))
+        // Green's roll starts their first turn: a 1, with no move.
+        state = state.play(1)
+        assertEquals(YELLOW, state.current)
+        assertEquals(listOf(null, 4, 5, 5), state.players.indices.map(state::turnsToFreePawn))
+        state = state.play(1).play(1).play(1)
+        assertEquals(GREEN, state.current)
+        assertEquals(listOf(null, 4, 4, 4), state.players.indices.map(state::turnsToFreePawn))
+        repeat(4) { state = state.round() }
+        // Green's 6th turn starts with theirs coming out: 0, as for yellow and blue, due as theirs start.
+        assertTrue(state.awaitsFree)
+        assertEquals(listOf(null, 0, 0, 0), state.players.indices.map(state::turnsToFreePawn))
+        state = LudoEngine.move(state, state.moves.first())
+        assertEquals(listOf(null, null, 0, 0), state.players.indices.map(state::turnsToFreePawn))
+    }
+
+    @Test
+    fun `no turns to a pawn out free - for a player who has had one out - nor one knocked out`() {
+        var state = game().redOut()
+        state = state.copy(players = state.players.mapIndexed { i, it -> if (i == BLUE) it.copy(timesCaptured = 1) else it }, knockedOut = listOf(YELLOW))
+        assertEquals(listOf(null, 5, null, null), state.players.indices.map(state::turnsToFreePawn))
     }
 
     @Test

@@ -96,6 +96,20 @@ data class GameState(
     /** In the Cataclysm, how many turns are left before squares next vanish, or null with no more to. */
     val turnsToLoss: Int? get() = if (cataclysm && !Cataclysm.isOver(this)) Cataclysm.TURNS - (suddenDeathTurns - Cataclysm.STARTS) % Cataclysm.TURNS else null
 
+    /**
+     * How many more turns [player] rolls in before one of their pawns comes out free ([GameRules.pityRelease]), one fewer as
+     * the first roll of each starts it: 0 once it's due, as their next turn starts (or this one, if it's waiting there). Null where none
+     * is coming: with No Free Release, before the game's first pawn is out, for a player who has had a pawn out, and for one
+     * knocked out.
+     */
+    fun turnsToFreePawn(player: Int): Int? {
+        val turns = rules.pityRelease ?: return null
+        val from = pityFrom ?: return null
+        val side = players[player]
+        if (side.haveLeftYard || player in knockedOut) return null
+        return (turns - (side.turns - from[player])).coerceAtLeast(0)
+    }
+
     /** The progress of a pawn of [player] at progress [from] (on the track, or home column) moved [steps] squares on, over any [lostSquares]. */
     fun stepOn(player: Int, from: Int, steps: Int): Int {
         if (lostSquares.isEmpty()) return from + steps

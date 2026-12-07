@@ -173,6 +173,8 @@ fun LudoBoard(
     val shownPowerUps = remember { arrayOf(state.powerUps) }
     // What's in force for each player, as it's shown: likewise.
     val shownInForce = remember { arrayOf(state.players.map(::InForce)) }
+    // Each player's turns to a pawn out free, as they're shown: likewise.
+    val shownFreeIn = remember { arrayOf(state.players.indices.map(state::turnsToFreePawn)) }
     // The portal being pressed, and the power-up whose popup is up.
     var pressedPortal by remember { mutableStateOf<Portal?>(null) }
     // The player whose yard is being held.
@@ -268,12 +270,20 @@ fun LudoBoard(
             // What's in force for each player, on their yards: as it was while a move plays out, so a Double shows as the pawn lands on it.
             if (motion.moving == null) shownInForce[0] = state.players.map(::InForce)
             val inForce = shownInForce[0]
+            // Each player's turns to a pawn out free, on their yards: likewise, so it goes as the pawn comes out.
+            if (motion.moving == null) shownFreeIn[0] = state.players.indices.map(state::turnsToFreePawn)
+            val freeIn = shownFreeIn[0].takeUnless { over || it.all { left -> left == null } }
+            val freeTotal = state.rules.pityRelease
+            val seats = state.players.map { it.seat }
             if (state.rules.powerUps) {
-                val seats = state.players.map { it.seat }
                 val places = remember(layout, seats, pawns) { seats.map { layout.yardBadges(it, pawns) } }
                 if (inForce.any { it.any }) {
                     Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { }) { drawInForce(places, size.minDimension / layout.size, inForce, textMeasurer) }
                 }
+            }
+            if (freeIn != null && freeTotal != null) {
+                val places = remember(layout, seats, pawns) { seats.map { layout.yardLoneBadge(it, pawns) } }
+                Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { }) { drawFreePawnTimers(places, size.minDimension / layout.size, freeIn, freeTotal, textMeasurer) }
             }
             // The pawns standing still, on a layer of their own: drawn again as a move starts and ends, not on its frames.
             val animating = motion.moving
