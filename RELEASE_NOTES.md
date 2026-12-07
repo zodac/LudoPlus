@@ -1,0 +1,5 @@
+- Removed deprectaed custom game modes
+- Added a  stopwatch on a player's yard when waiting for a pity release
+- A roll with no possible move now fades the player's die
+- In `Survival` mode, a knocked-out pawn's yard spot now greys out when the pawn lands on it, not before
+- Fixed the `There And Back Again` achievement: take a pawn forwards through a portal, then back through it once it reopens

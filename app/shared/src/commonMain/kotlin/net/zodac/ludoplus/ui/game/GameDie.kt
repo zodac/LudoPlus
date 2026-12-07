@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.random.Random
 import net.zodac.ludoplus.data.settings.MotionGroup
 import net.zodac.ludoplus.ui.common.groupReduceMotion
+import net.zodac.ludoplus.ui.common.joinClauses
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,7 +71,9 @@ val LocalDieLongPress = compositionLocalOf<(() -> Unit)?> { null }
  * unless the Die roll motion is off ([MotionGroup.DIE_ROLL]). A style that tumbles itself (the D20, the Egg) turns
  * through its own solid instead, from the tumble's clock ([LocalDieTumbleMillis]). TalkBack hears only the result.
  *
- * One of two dice ([TwoDice]) says which it is in its [description], and is faded once [used]. While [onSelect] is set
+ * One of two dice ([TwoDice]) says which it is in its [description]. A die is faded once [used] (of two, once its move is
+ * made; any die, once its roll has no move), and TalkBack hears [usedSpoken] after the rest: not while it tumbles, so
+ * neither gives the roll away before the die lands. While [onSelect] is set
  * it is a button choosing the die the next move uses, ringed in full once [selected].
  */
 @Composable
@@ -82,6 +85,7 @@ fun GameDie(
     modifier: Modifier = Modifier,
     description: String? = null,
     used: Boolean = false,
+    usedSpoken: String? = null,
     selected: Boolean = false,
     onSelect: (() -> Unit)? = null,
     ringColour: Color = Primary,
@@ -98,7 +102,9 @@ fun GameDie(
     val tumbling by remember(tumble) { derivedStateOf { tumble.value < 1f } }
     val faceIndex by remember(tumble) { derivedStateOf { (tumble.value * TUMBLE_FACES).toInt().coerceAtMost(TUMBLE_FACES - 1) } }
     val tumbleFace = if (tumbling && !style.tumblesItself) faces[faceIndex] else null
-    val spoken = description ?: if (value == null) stringResource(Res.string.game_die_cd) else stringResource(Res.string.game_die_showing_cd, value)
+    val named = description ?: if (value == null) stringResource(Res.string.game_die_cd) else stringResource(Res.string.game_die_showing_cd, value)
+    val faded = used && !tumbling
+    val spoken = if (faded && usedSpoken != null) joinClauses(listOf(named, usedSpoken)) else named
     val rollLabel = stringResource(Res.string.game_roll_action)
     val selectLabel = stringResource(Res.string.game_die_select_action)
     // A tap rolls while it can; otherwise, where it can, it picks this die.
@@ -136,7 +142,7 @@ fun GameDie(
                     else -> Modifier
                 },
             )
-            .graphicsLayer { alpha = if (used) USED_DIE_ALPHA else 1f }
+            .graphicsLayer { alpha = if (faded) USED_DIE_ALPHA else 1f }
             .padding(RING_ROOM),
         contentAlignment = Alignment.Center,
     ) {
@@ -166,7 +172,7 @@ fun GameDie(
 private val EmptySlotRing = OnSurface.copy(alpha = 0.5f)
 private val EMPTY_SLOT_RING_WIDTH = 2.dp
 
-/** How faint a die already moved is, of two. */
+/** How faint a used die is: one of two already moved, or a roll with no move. */
 private const val USED_DIE_ALPHA = 0.35f
 
 /** How much rounder the ring's corners are than the die's, as it sits a little way out from them. */

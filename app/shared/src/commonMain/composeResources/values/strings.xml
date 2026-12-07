@@ -210,6 +210,8 @@
     <!-- The die under the board: TalkBack's name for it before anyone has rolled, then with the roll it shows, and its action. -->
     <string name="game_die_cd">Die</string>
     <string name="game_die_showing_cd">Die showing %1$d</string>
+    <!-- After a die's name and roll ("Die showing 4, no move"), once the roll had no move and the turn has passed on. -->
+    <string name="game_die_no_move_spoken">no move</string>
     <!-- Two dice (the Two Dice mode): each named, then what it shows (%1$s the name, %2$d the face), then whether it's been moved, and whether it's the one the next move uses. -->
     <string name="game_die_first_cd">First die</string>
     <string name="game_die_second_cd">Second die</string>

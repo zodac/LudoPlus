@@ -184,7 +184,9 @@ whose turn it is has an outline in their colour.
 - **A roll with no move** (or that ends a run of 6s) is seen before it counts (the maintainer, 2026-11-25): while the die
     tumbles (`GameViewModel.actionShown`) the turn stays its roller's, in the line ("Alex is rolling."), the die's ring, the
     card, and the yard, and the log doesn't tell of it. One that passes the turn on is shown for `TURN_PASSED_MILLIS` more.
-    With the Die roll motion off, the turn passes at once.
+    With the Die roll motion off, the turn passes at once. As the die lands, still on its roller's turn, it (both,
+    with two) is faded as a moved die is, until the next roll, and TalkBack hears "Die showing 3, no move" (the
+    maintainer, 2026-12-08). No die fades, nor says so, while it tumbles.
 - **A roll with a move** looks the same while the die tumbles (the maintainer, 2026-12-05), so neither gives the roll away
     before the die does: the line says "Alex is rolling.", and no pawn is ringed or offered to tap or to TalkBack until
     it's shown ("Alex rolled 4. Pick a pawn to move.").

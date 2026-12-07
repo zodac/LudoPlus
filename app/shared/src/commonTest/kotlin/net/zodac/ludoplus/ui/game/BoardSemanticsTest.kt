@@ -593,7 +593,7 @@ class BoardSemanticsTest : UiTest() {
 
         // After a roll the die names it; on a CPU's turn it can't be rolled.
         show(state().copy(current = 1, lastEvent = GameEvent.NoMove(0, 4)))
-        compose.onNodeWithContentDescription("Die showing 4").assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+        compose.onNodeWithContentDescription("Die showing 4, no move").assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
         compose.onNodeWithContentDescription("Alex rolled 4 and had no move.", useUnmergedTree = true).assertDoesNotExist()
     }
 
@@ -668,6 +668,8 @@ class BoardSemanticsTest : UiTest() {
             val (event, next, prompt) = roll
             val state = state().copy(current = next, rollingAgain = next == 0, lastEvent = event)
             show(state, listOf(first, LogEntry(event)), actionShown = false)
+            // Landed, the die is faded on its roller's turn.
+            compose.onNodeWithContentDescription("Die showing ${event.rollOf()}, no move").assertExists()
             val waiting = compose.onNodeWithContentDescription("Alex is rolling.").fetchSemanticsNode()
             assertEquals(PlayerColour.defaultFor(0).color, waiting.config[SemanticsProperties.Text].single().spanStyles.single().item.color)
             compose.onNodeWithContentDescription(prompt).assertDoesNotExist()
@@ -677,12 +679,58 @@ class BoardSemanticsTest : UiTest() {
             assertEquals(listOf("Alex"), compose.playing())
 
             show(state, listOf(first, LogEntry(event)))
+            compose.onNodeWithContentDescription("Die showing ${event.rollOf()}, no move").assertExists()
             compose.onNodeWithContentDescription("Alex is rolling.").assertDoesNotExist()
             compose.onNodeWithContentDescription(prompt).assertExists()
             compose.onNode(hasContentDescription(line)).assertExists()
             compose.onNode(onClickLabel("Roll")).assertExists()
             assertEquals(listOf(if (next == 0) "Alex" else "Sam"), compose.playing())
         }
+    }
+
+    @Test
+    fun `a roll with no move fades the die as it lands - not while it tumbles - before the turn passes on`() = uiTest(TestScreen(411, 891)) {
+        val before = state()
+        var state by mutableStateOf(before)
+        compose.mainClock.autoAdvance = false
+        showcase.show {
+            CompositionLocalProvider(LocalPlatformServices provides SilentPlatformServices) {
+                LudoPlusTheme { GameContent(StartedGame(GameMode.CLASSIC, players, state, first = 0), onRoll = {}, onMove = {}, onBack = {}, onResults = {}, actionShown = false) }
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        state = before.copy(current = 1, lastEvent = GameEvent.NoMove(0, 4))
+        compose.mainClock.advanceTimeBy(DIE_TUMBLE_MILLIS / 2L)
+        compose.onNodeWithContentDescription("Die showing 4").assertExists()
+        compose.onNodeWithContentDescription("Alex is rolling.").assertExists()
+        compose.mainClock.advanceTimeBy(DIE_TUMBLE_MILLIS.toLong())
+        compose.onNodeWithContentDescription("Die showing 4, no move").assertExists()
+        compose.onNodeWithContentDescription("Alex is rolling.").assertExists()
+    }
+
+    private fun GameEvent.rollOf() = when (this) {
+        is GameEvent.NoMove -> roll
+        is GameEvent.RollAgainLimit -> roll
+        else -> error("Not a roll with no move: $this")
+    }
+
+    @Test
+    fun `two dice with no move - both fade once landed - before the turn passes on - and the next roll shows them afresh`() = uiTest(TestScreen(411, 891)) {
+        val new = GameState.new(GameMode.TWO_DICE, 4)
+        val event = GameEvent.NoMove(0, 3, second = 5)
+        val passed = new.copy(current = 1, lastEvent = event)
+        show(passed, listOf(LogEntry(event)), actionShown = false)
+        compose.onNodeWithContentDescription("First die showing 3, no move").assertExists()
+        compose.onNodeWithContentDescription("Second die showing 5, no move").assertExists()
+
+        show(passed, listOf(LogEntry(event)))
+        compose.onNodeWithContentDescription("First die showing 3, no move").assertExists()
+        compose.onNodeWithContentDescription("Second die showing 5, no move").assertExists()
+
+        val rolled = new.copy(current = 1, lastEvent = GameEvent.Rolled(1, 2, second = 4))
+        show(rolled, listOf(LogEntry(event)))
+        compose.onNodeWithContentDescription("First die showing 2").assertExists()
+        compose.onNodeWithContentDescription("Second die showing 4").assertExists()
     }
 
     @Test

@@ -109,6 +109,7 @@ import net.zodac.ludoplus.resources.game_die_selected_spoken
 import net.zodac.ludoplus.resources.game_die_showing_named_cd
 import net.zodac.ludoplus.resources.game_captures_action
 import net.zodac.ludoplus.resources.game_die_used_spoken
+import net.zodac.ludoplus.resources.game_die_no_move_spoken
 import net.zodac.ludoplus.resources.game_over_results
 import net.zodac.ludoplus.resources.game_over_team_winner
 import net.zodac.ludoplus.resources.game_over_winner
@@ -1050,6 +1051,8 @@ private fun TurnPanel(
     LaunchedEffect(latest) { if (latest != null) kept = latest }
     val roll = latest ?: kept
     val canRoll = phase == TurnPhase.AwaitingRoll && settled && unshown == null && !game.currentPlaysElsewhere && (tutorial == null || rollStep)
+    // A roll with no move is faded once the die lands, on its roller's turn, until the next roll.
+    val wasted = state.lastEvent.let { it is GameEvent.NoMove || it is GameEvent.RollAgainLimit }
     val seat = state.players[unshown?.player ?: state.current].seat
     val turnColour = (seatColours.getOrNull(seat) ?: PlayerColour.defaultFor(seat)).color
     Row(
@@ -1058,13 +1061,15 @@ private fun TurnPanel(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (state.rules.dice > 1) {
-            TwoDice(state, canRoll, onRoll, dice, dieSize, turnColour)
+            TwoDice(state, canRoll, onRoll, dice, dieSize, turnColour, wasted)
         } else {
             GameDie(
                 value = roll,
                 roll = state.lastEvent.takeIf { it !is GameEvent.Moved },
                 canRoll = canRoll,
                 onRoll = onRoll,
+                used = wasted,
+                usedSpoken = stringResource(Res.string.game_die_no_move_spoken),
                 ringColour = turnColour,
                 turnRing = true,
                 modifier = Modifier
@@ -1173,10 +1178,11 @@ class DiceChoice(val selected: Int? = null, val onSelect: ((Int) -> Unit)? = nul
  * (of a double, the first die first), and stays faded after the roll's last move, until the next roll; while
  * both are still to move, a tap on one picks it for the next move (ringed in full in [turnColour], the turn's ring
  * faint round the other), and TalkBack hears "First die showing 3,
- * selected". Before a roll, a tap on either rolls both.
+ * selected". Before a roll, a tap on either rolls both. A roll with no move ([wasted]) fades both once they land, before
+ * the turn passes on, until the next roll: "First die showing 3, no move".
  */
 @Composable
-private fun TwoDice(state: GameState, canRoll: Boolean, onRoll: () -> Unit, choice: DiceChoice, dieSize: Dp, turnColour: Color) {
+private fun TwoDice(state: GameState, canRoll: Boolean, onRoll: () -> Unit, choice: DiceChoice, dieSize: Dp, turnColour: Color, wasted: Boolean) {
     val phase = (state.phase as? TurnPhase.AwaitingMove)?.takeUnless { it.free }
     val current = phase?.rolled ?: lastDice(state.lastEvent)
     var kept by remember { mutableStateOf(current) }
@@ -1197,7 +1203,7 @@ private fun TwoDice(state: GameState, canRoll: Boolean, onRoll: () -> Unit, choi
     LaunchedEffect(left) { keptLeft = left }
     // Matched from the second die back, so of a double the first die fades first, as with two different dice.
     val unmoved = left?.toMutableList()
-    val used = listOf(1, 0).map { index -> unmoved != null && shown != null && !unmoved.remove(shown[index]) }.reversed()
+    val used = listOf(1, 0).map { index -> wasted || unmoved != null && shown != null && !unmoved.remove(shown[index]) }.reversed()
     val selectedIndex = shown?.indices?.firstOrNull { !used[it] && shown[it] == choice.selected }
     val tumble = state.lastEvent.takeIf { it !is GameEvent.Moved }
     val names = listOf(Res.string.game_die_first_cd, Res.string.game_die_second_cd)
@@ -1207,7 +1213,6 @@ private fun TwoDice(state: GameState, canRoll: Boolean, onRoll: () -> Unit, choi
             val description = joinClauses(
                 listOfNotNull(
                     value?.let { stringResource(Res.string.game_die_showing_named_cd, stringResource(names[index]), it) } ?: stringResource(names[index]),
-                    stringResource(Res.string.game_die_used_spoken).takeIf { used[index] },
                     stringResource(Res.string.game_die_selected_spoken).takeIf { index == selectedIndex && choice.onSelect != null },
                 ),
             )
@@ -1219,6 +1224,7 @@ private fun TwoDice(state: GameState, canRoll: Boolean, onRoll: () -> Unit, choi
                 modifier = Modifier.size(dieSize * TWO_DICE_SCALE),
                 description = description,
                 used = used[index],
+                usedSpoken = stringResource(if (wasted) Res.string.game_die_no_move_spoken else Res.string.game_die_used_spoken),
                 selected = index == selectedIndex && choice.onSelect != null,
                 onSelect = choice.onSelect?.takeIf { !used[index] && value != null && index != selectedIndex }?.let { pick -> { pick(value!!) } },
                 ringColour = turnColour,
