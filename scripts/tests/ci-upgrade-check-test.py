@@ -177,6 +177,21 @@ class UpgradeCheckTest(unittest.TestCase):
             check.differences(before, check.snapshot(board())),
         )
 
+    def test_a_yard_that_comes_to_say_when_a_pawn_comes_out_free_reads_the_same_board(self):
+        # TEMPORARY: until a release that says it is the last one (FREE_PAWN).
+        before = check.snapshot(board(*LEFT))
+        for spoken in ("a pawn out free after 1 more turn", "a pawn out free after 3 more turns", "a pawn due out free"):
+            told = replaced(LEFT, "Green yard", ("", f"Green yard, 4 pawns, {spoken}", "false"))
+            self.assertEqual([], check.differences(before, check.snapshot(board(*told))))
+        lost = replaced(LEFT, "Green yard", ("", "Green yard, 3 pawns, a pawn out free after 3 more turns", "false"))
+        self.assertEqual(["place 2: was [4], now [3]"], check.differences(before, check.snapshot(board(*lost))))
+
+    def test_a_die_whose_roll_had_no_move_is_the_die_and_rolls_on_the_players_turn(self):
+        wasted = replaced(LEFT, "Die showing 4", ("", "Die showing 4, no move", "true"))
+        self.assertEqual("Die showing 4, no move", check.player_action(board(*wasted)).get("content-desc"))
+        self.assertTrue(check.ready_to_leave(board(*wasted)))
+        self.assertEqual([], check.differences(check.snapshot(board(*LEFT)), check.snapshot(board(*wasted))))
+
     def test_the_players_action_is_the_rollable_die_else_a_movable_place(self):
         self.assertEqual("Die showing 4", check.player_action(board(*LEFT)).get("content-desc"))
         moving = replaced(LEFT, "Die showing 4", ("", "Die showing 6", "false"))

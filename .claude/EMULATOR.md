@@ -121,6 +121,10 @@ minutes in the sandbox.
 - **"Square" or "Tile"** (`PLACE_DESCRIPTION`, `PAWN_OUT`): releases up to 1.3.0 speak a board place as "Square 16", later
     ones "Tile 16". Temporary: drop "Square" once a release that says "Tile" is the last one. Rewording what TalkBack says
     of a place breaks the check the same way, so keep both words through one release.
+- **A yard's free pawn isn't compared** (`FREE_PAWN`): releases up to 1.4.6 don't say "a pawn out free after 3 more
+    turns" of a yard. Temporary: remove it once a release that does is the last one.
+- **A die with no move** says "Die showing 5, no move" from 1.5.0, until the next roll, the player's own included:
+    `DIE_DESCRIPTION` here and `DIE`/`PLAYERS_ACTION` in `Journeys.kt` take both, or the die isn't found.
 - **A retired package.** 1.0.0 went out as `net.zodac.ludo.github`, before the package became `net.zodac.ludoplus`, so
     no later release can upgrade it (the maintainer, 2026-11-19, let it go). The script reads both APKs' packages with
     `aapt2` and passes a last release in `RETIRED_PACKAGES` with a notice; any other mismatch fails.

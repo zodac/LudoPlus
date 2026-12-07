@@ -40,8 +40,9 @@ PLAY_LABELS = ("Play",)
 START_GAME_LABELS = ("Start Game",)
 CONTINUE_LABELS = ("Continue",)
 CRASH_TITLE_LABELS = ("Something went wrong",)
-# The die (GameDie), whatever it shows; a button only while the player can roll it.
-DIE_DESCRIPTION = re.compile(r"Die( showing \d+)?$")
+# The die (GameDie), whatever it shows; a button only while the player can roll it. A roll with no move adds ", no move"
+# until the next roll, the player's own included (releases from 1.5.0).
+DIE_DESCRIPTION = re.compile(r"Die( showing \d+)?(, no move)?$")
 # The board's places for a screen reader (BoardSemantics): each yard, track square, and home-column square, and home.
 # A place is a button only while it holds a pawn the player can move. TEMPORARY: releases up to 1.3.0 call a place on the
 # track or in a home column a "Square", and later ones a "Tile". Once a release that says "Tile" is the last one, no
@@ -50,6 +51,10 @@ PLACE_DESCRIPTION = re.compile(r"(\w+ yard|(Square|Tile) \d+|\w+ home column, (s
 # A pawn named at a place on the track or in a home column: the board's pawns aren't all in their yards.
 PAWN_OUT = re.compile(r"^((Square|Tile) \d+|\w+ home column, (square|tile) \d+),.* pawn \d")
 BANNER_DESCRIPTION = re.compile(r"(Achievement earned|Styles? unlocked): ")
+# TEMPORARY: what a yard says of a pawn coming out free (the yard's stopwatch). Releases up to 1.4.6 don't say it, so it
+# isn't compared. Once a release that says it is the last one, no upgrade check starts from one that doesn't: remove this,
+# and what it's used for in snapshot.
+FREE_PAWN = re.compile(r", a pawn (out free after \d+ more turns?|due out free)")
 # The board's prompt ("Player 1, tap the die to roll."), told from a name by its full stop.
 SENTENCE = re.compile(r"[.!?]$")
 # The move log (MoveLogPanel): its title, and the time that starts each line, a text of its own before the line's.
@@ -227,7 +232,7 @@ def snapshot(nodes, log=None):
     names = sorted(node.get("text") for node in nodes if is_name(node.get("text")))
     return {
         "names": names,
-        "places": [numbers_in(description) for description, _ in places(nodes)],
+        "places": [numbers_in(FREE_PAWN.sub("", description)) for description, _ in places(nodes)],
         "log": None if log is None else [log_entry(line, names) for line in log],
     }
 
