@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -82,6 +81,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.drop
 import androidx.compose.ui.window.Dialog
 import net.zodac.ludoplus.resources.Res
 import net.zodac.ludoplus.resources.common_cancel
@@ -511,21 +511,26 @@ private fun ModifierStepperRow(stepper: ModifierStepper, enabled: Boolean, modif
 
 @Composable
 private fun ModifierNumberFieldRow(field: ModifierNumberField, enabled: Boolean, modifier: Modifier = Modifier) {
-    var text by rememberSaveable { mutableStateOf(field.initial) }
+    val state = rememberTextFieldState(field.initial)
+    // Any script's digits are taken (a keyboard in Arabic types "٣"), and read as the number they are.
+    val maxDigits = field.maxDigits
+    val digitsOnly = remember(maxDigits) {
+        rewriteInput { typed -> typed.filter { it.isDigit() }.take(maxDigits) }
+    }
+    // The caller hears each change typed, not the text the field starts with (or is restored to).
+    val currentOnValueChange by rememberUpdatedState(field.onValueChange)
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.drop(1).collect { currentOnValueChange(it.digitsToInt()) }
+    }
     OutlinedTextField(
-        value = text,
-        onValueChange = { typed ->
-            // Any script's digits are taken (a keyboard in Arabic types "٣"), and read as the number they are.
-            val digits = typed.filter { it.isDigit() }.take(field.maxDigits)
-            text = digits
-            field.onValueChange(digits.digitsToInt())
-        },
+        state = state,
+        inputTransformation = digitsOnly,
         label = { Text(field.label) },
         placeholder = { Text(field.hint) },
         // The typed number in the brand face, like the other modifiers' values; its label and hint stay plain.
         textStyle = LocalTextStyle.current.copy(fontFamily = SoraFontFamily, fontWeight = FontWeight.Bold),
         enabled = enabled,
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = modifier,
     )
@@ -560,10 +565,9 @@ private fun ModifierCustomValueField(custom: ModifierCustomValue, labelTaps: Int
     // the field is blank and the caller is back on a label.
     val maxDigits = custom.maxDigits
     val digitsOnly = remember(maxDigits) {
-        InputTransformation {
-            val digits = asCharSequence().filter { it.isDigit() }.take(maxDigits).toString()
-            val kept = if ((digits.digitsToInt() ?: 0) > 0) digits else ""
-            if (kept != asCharSequence().toString()) replace(0, length, kept)
+        rewriteInput { typed ->
+            val digits = typed.filter { it.isDigit() }.take(maxDigits)
+            if ((digits.digitsToInt() ?: 0) > 0) digits else ""
         }
     }
     // The value is set like the preset buttons' labels beside it; only the hint is smaller.

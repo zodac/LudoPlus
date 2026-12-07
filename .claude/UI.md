@@ -168,6 +168,10 @@ palette per M3's mapping. That's what makes `primary`/`onPrimary` and the other 
 - **Settings' switch and reset cards use compact rows** (`SettingRow`, the maintainer's choice): a `ListItem`'s
     layout at 48dp for one line and about 52dp for two, under M3's 56dp and 72dp, with 4dp above and below the rows.
     48dp is the touch-target minimum, so a row never goes below it, and it grows with a large font.
+- **Text fields are state-based**: a `TextFieldState` (`rememberTextFieldState`), never `value`/`onValueChange`,
+    which material3 1.6 deprecates. What a field holds to (digits, a name's characters, a length) is an
+    `InputTransformation` (`rewriteInput`, `ui/common/TextInput.kt`). A caller told of each change collects
+    `snapshotFlow { state.text }`, which arrives a frame after the keystroke.
 - **Cards group sections.** A `ListItem` in a Card needs `ListItemDefaults.colors(containerColor = Color.Transparent)`,
     or it paints a second surface.
 - **`CONTENT_MAX_WIDTH` (460dp)** caps page width for tablets.

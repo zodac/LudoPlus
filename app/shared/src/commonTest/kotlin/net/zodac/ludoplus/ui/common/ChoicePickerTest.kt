@@ -10,10 +10,13 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.AnnotatedString
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -209,5 +212,35 @@ class ChoicePickerTest : UiTest() {
         assertEquals(before, passed)
         assertEquals(null, custom)
         assertEquals(1, timer)
+    }
+
+    @Test
+    fun `a number field takes only digits of any script up to its most - and passes on what's typed - not what it starts with`() = uiTest {
+        val passed = mutableListOf<Int?>()
+        compose.setContent {
+            LudoPlusTheme {
+                ModifierPicker(
+                    title = "Mods",
+                    description = "Extras",
+                    modifiers = listOf(
+                        ModifierSetting(
+                            "Seed", "A start", true, {},
+                            numberField = ModifierNumberField(label = "Seed", hint = "Any number", initial = "7", maxDigits = 3, onValueChange = { passed += it }),
+                        ),
+                    ),
+                )
+            }
+        }
+        compose.onNodeWithText("1 enabled").performClick()
+        val field = compose.onNode(hasSetTextAction() and hasText("Seed"))
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("7")))
+        assertEquals(emptyList(), passed)
+        // Letters go; Arabic-Indic digits are read as the number they are; no more than three are kept.
+        field.performTextReplacement("1a٢b34")
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("1٢3")))
+        assertEquals(123, passed.last())
+        field.performTextReplacement("")
+        compose.waitForIdle()
+        assertEquals(null, passed.last())
     }
 }

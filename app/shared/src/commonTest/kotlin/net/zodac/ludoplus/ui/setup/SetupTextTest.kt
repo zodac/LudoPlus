@@ -418,4 +418,20 @@ class SetupTextTest : UiTest() {
         assertEquals(emptyList(), viewModel.setupForm.setup.value.customModes)
         compose.onAllNodesWithText("Cut-Throat").assertCountEquals(0)
     }
+
+    @Test
+    fun `a custom mode's name is held to the most a name takes - and saved as typed`() = uiTest {
+        var saved: CustomMode? = null
+        compose.setContent {
+            LudoPlusTheme {
+                CustomModeEditor(CustomMode("custom_1", "House", GameMode.CLASSIC, setOf(HouseRule.FREE_START)), emptyList(), onSave = { saved = it }, onDismiss = {})
+            }
+        }
+        val field = compose.onNode(hasSetTextAction() and hasText("Name"))
+        field.performTextReplacement("A".repeat(CustomMode.MAX_NAME_LENGTH + 6))
+        field.assert(hasText("A".repeat(CustomMode.MAX_NAME_LENGTH)))
+        field.performTextReplacement("Cut-Throat")
+        compose.onNode(hasText("Save") and hasClickAction()).performClick()
+        assertEquals(CustomMode("custom_1", "Cut-Throat", GameMode.CLASSIC, setOf(HouseRule.FREE_START)), saved)
+    }
 }

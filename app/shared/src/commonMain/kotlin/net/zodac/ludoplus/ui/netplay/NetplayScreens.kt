@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
@@ -89,6 +92,7 @@ import net.zodac.ludoplus.resources.netplay_share_title
 import net.zodac.ludoplus.resources.netplay_start
 import net.zodac.ludoplus.resources.netplay_try_again
 import net.zodac.ludoplus.ui.common.ScreenScaffold
+import net.zodac.ludoplus.ui.common.rewriteInput
 import net.zodac.ludoplus.ui.common.stringResource
 import net.zodac.ludoplus.ui.game.GameSetupForm
 import net.zodac.ludoplus.ui.game.GameViewModel
@@ -180,12 +184,17 @@ fun HostLobbyScreen(viewModel: GameViewModel, onStart: () -> Unit, onBack: () ->
 fun JoinScreen(viewModel: GameViewModel, onPlaying: () -> Unit, onBack: () -> Unit) {
     val netplay = LocalNetplay.current
     val defaultName = stringResource(Res.string.common_default_player_name, 1)
-    var code by rememberSaveable { mutableStateOf("") }
-    // Null until the saved name is read, so a name typed before then isn't overwritten by it.
-    var name by rememberSaveable { mutableStateOf<String?>(null) }
+    val codeState = rememberTextFieldState()
+    val code = codeState.text.toString()
+    val nameState = rememberTextFieldState()
+    // The saved name is put in the field once, when read: a name typed since (kept over a rotation) isn't overwritten by it.
+    var nameLoaded by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         viewModel.setupForm.setupRestored.first { it }
-        if (name == null) name = viewModel.onlineName()
+        if (!nameLoaded) {
+            nameState.setTextAndPlaceCursorAtEnd(viewModel.onlineName())
+            nameLoaded = true
+        }
     }
     val state by viewModel.guestState.collectAsStateWithLifecycle()
     LaunchedEffect(state) { if (state is GuestState.Playing) onPlaying() }
@@ -219,36 +228,40 @@ fun JoinScreen(viewModel: GameViewModel, onPlaying: () -> Unit, onBack: () -> Un
         if (!over) return@ScreenScaffold
         Text(stringResource(Res.string.netplay_join_hint), style = MaterialTheme.typography.bodyLarge)
         OutlinedTextField(
-            value = code,
-            onValueChange = { code = JoinCode.normalise(it) },
+            state = codeState,
+            inputTransformation = JoinCodeInput,
             label = { Text(stringResource(Res.string.netplay_code_field)) },
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
             modifier = Modifier.fillMaxWidth(),
         )
-        val typedName = name
         OutlinedTextField(
-            value = typedName.orEmpty(),
-            // Held to a name's characters and the most a name takes at a full table, as New Game's are.
-            onValueChange = { name = sanitizePlayerName(it).takeNameWidth(GameSetupForm.NAME_CAP) },
+            state = nameState,
+            inputTransformation = OnlineNameInput,
             label = { Text(stringResource(Res.string.netplay_name_field)) },
             placeholder = { Text(defaultName) },
-            enabled = typedName != null,
-            singleLine = true,
+            enabled = nameLoaded,
+            lineLimits = TextFieldLineLimits.SingleLine,
             // Content: a name typed in a right-to-left script runs and aligns that way, whatever the app's own language.
             textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             modifier = Modifier.fillMaxWidth(),
         )
         Button(
-            onClick = { viewModel.joinOnline(netplay, code, typedName.orEmpty(), defaultName) },
-            enabled = JoinCode.isValid(code) && typedName != null,
+            onClick = { viewModel.joinOnline(netplay, code, nameState.text.toString(), defaultName) },
+            enabled = JoinCode.isValid(code) && nameLoaded,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         ) {
             Text(stringResource(Res.string.netplay_join_action), style = MaterialTheme.typography.titleMedium)
         }
     }
 }
+
+/** What's typed for a join code, as [JoinCode.normalise] has it. */
+private val JoinCodeInput = rewriteInput(JoinCode::normalise)
+
+/** What's typed for an online name, held to a name's characters and the most a name takes at a full table, as New Game's are. */
+private val OnlineNameInput = rewriteInput { sanitizePlayerName(it).takeNameWidth(GameSetupForm.NAME_CAP) }
 
 /**
  * A room's join code, large, under the lobby's words asking for it to be shared: TalkBack hears its characters one by

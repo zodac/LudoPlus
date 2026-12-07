@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +42,7 @@ import net.zodac.ludoplus.ui.common.ChoicePicker
 import net.zodac.ludoplus.ui.common.MAIN_ACTION_HEIGHT
 import net.zodac.ludoplus.ui.common.ScreenScaffold
 import net.zodac.ludoplus.ui.common.ScrollingColumn
+import net.zodac.ludoplus.ui.common.rewriteInput
 import net.zodac.ludoplus.ui.common.fullScreenDialogProperties
 import net.zodac.ludoplus.ui.common.stringResource
 import net.zodac.ludoplus.ui.common.SwitchRow
@@ -54,7 +57,8 @@ import net.zodac.ludoplus.ui.common.SwitchRow
  */
 @Composable
 internal fun CustomModeEditor(editing: CustomMode, existing: List<CustomMode>, onSave: (CustomMode) -> Unit, onDismiss: () -> Unit) {
-    var name by remember { mutableStateOf(editing.name) }
+    val nameState = remember { TextFieldState(editing.name) }
+    val name = nameState.text.toString()
     var base by remember { mutableStateOf(editing.base) }
     var pickedRules by remember { mutableStateOf(editing.houseRules) }
     // Only those that change anything in the mode it's based on.
@@ -72,12 +76,11 @@ internal fun CustomModeEditor(editing: CustomMode, existing: List<CustomMode>, o
         ScreenScaffold(title = stringResource(Res.string.setup_custom_editor_edit_title), onBack = onDismiss) {
             ScrollingColumn(modifier = Modifier.weight(1f, fill = false).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
-                    value = name,
-                    // Held to a name's characters and the most a name takes.
-                    onValueChange = { name = sanitizePlayerName(it).take(CustomMode.MAX_NAME_LENGTH) },
+                    state = nameState,
+                    inputTransformation = ModeNameInput,
                     label = { Text(stringResource(Res.string.setup_custom_name)) },
                     placeholder = { Text(stringResource(Res.string.setup_custom_name_hint)) },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     isError = nameTaken,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     modifier = Modifier.fillMaxWidth().semantics { if (nameProblem != null) error(nameProblem) },
@@ -123,6 +126,9 @@ internal fun CustomModeEditor(editing: CustomMode, existing: List<CustomMode>, o
         }
     }
 }
+
+/** What's typed for a mode's name, held to a name's characters and the most a name takes. */
+private val ModeNameInput = rewriteInput { sanitizePlayerName(it).take(CustomMode.MAX_NAME_LENGTH) }
 
 /** A titled group of the editor's choices, as New Game's cards are. */
 @Composable
