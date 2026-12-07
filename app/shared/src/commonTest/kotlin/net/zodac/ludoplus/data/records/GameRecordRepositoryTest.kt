@@ -149,6 +149,18 @@ class GameRecordRepositoryTest {
     }
 
     @Test
+    fun `Grand Tour's finished modes are those with a game finished without house rules - in the modes' order`() = runTest {
+        val repository = GameRecordRepository(InMemoryGameResultDao())
+        assertEquals(emptySet(), repository.finishedModes())
+        val plain = game(order = listOf(0, 1, 2, 3))
+        repository.recordGame(plain.copy(mode = GameMode.PORTALS))
+        repository.recordGame(plain)
+        repository.recordGame(plain.copy(mode = GameMode.CHAOS, state = plain.state.copy(rules = plain.state.rules.withHouseRules(setOf(HouseRule.BLOCKADES)))))
+        assertEquals(listOf(GameMode.CLASSIC, GameMode.PORTALS), repository.finishedModes().toList())
+        assertEquals(2, repository.modesFinished())
+    }
+
+    @Test
     fun `a Portals game has its own Leaderboard - and Statistics adds up every mode's games or one mode's`() = runTest {
         val repository = GameRecordRepository(InMemoryGameResultDao())
         repository.recordGame(game(order = listOf(0, 1, 2, 3)))

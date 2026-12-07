@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -20,18 +22,29 @@ import net.zodac.ludoplus.app.AchievementEvents
 import net.zodac.ludoplus.app.AchievementUnlocker
 import net.zodac.ludoplus.app.AppContainer
 import net.zodac.ludoplus.data.achievements.AchievementStore
+import net.zodac.ludoplus.data.orNullOnFailure
 import net.zodac.ludoplus.data.settings.SettingsRepository
 import net.zodac.ludoplus.game.AchievementEngine
 import net.zodac.ludoplus.model.Achievement
 import net.zodac.ludoplus.model.AchievementCategory
+import net.zodac.ludoplus.model.AchievementCounter
 import net.zodac.ludoplus.model.AchievementsState
+import net.zodac.ludoplus.model.GameMode
 
 /** One row on the achievements list. [unlockedAt] is null while it's still locked. */
 data class AchievementItem(
     val achievement: Achievement,
     val unlockedAt: Long? = null,
     val progress: Int = 0,
+    /** For Grand Tour, the modes player 1 has finished a game of; empty for any other achievement. */
+    val finishedModes: Set<GameMode> = emptySet(),
 ) {
+    /** Whether this lists the modes it needs a game finished in: Grand Tour's. */
+    val listsModes: Boolean get() = achievement.counter == AchievementCounter.MODES_FINISHED
+
+    /** For Grand Tour, the modes with no game finished yet, in the modes' order; empty for any other achievement. */
+    val missingModes: List<GameMode> get() = if (listsModes) GameMode.entries.filterNot { it in finishedModes } else emptyList()
+
     val progressFraction: Float get() = progress.toFloat() / achievement.target
 }
 
@@ -57,6 +70,8 @@ class AchievementsViewModel(
     lockedOnly: StateFlow<Boolean?>? = null,
     /** Where its achievements are earned: the app's one ([AppContainer.achievementUnlocker]); a test's own otherwise. */
     private val achievementUnlocker: AchievementUnlocker = AchievementUnlocker(achievementsRepository),
+    /** The modes player 1 has finished a game of, for Grand Tour's list: the game records' ([AppContainer.gameRecordRepository]). */
+    finishedModes: Flow<Set<GameMode>> = flowOf(emptySet()),
 ) : ViewModel() {
 
     /** Whether only the achievements not yet unlocked are shown - null until it has loaded, when the page shows them all. */
@@ -88,7 +103,7 @@ class AchievementsViewModel(
     val toastMessages: Flow<String> = _toastMessages.receiveAsFlow()
 
     val uiState: StateFlow<AchievementsUiState> =
-        combine(achievementsRepository.state, superuserProgressOverride, ::toUiState)
+        combine(achievementsRepository.state, superuserProgressOverride, finishedModes, ::toUiState)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), AchievementsUiState())
 
     /** The unlocked-count banner's tap-5-times entry point into superuser mode. */
@@ -178,11 +193,12 @@ class AchievementsViewModel(
         }
     }
 
-    private fun toUiState(state: AchievementsState, progressOverride: Map<Achievement, Int>): AchievementsUiState {
+    private fun toUiState(state: AchievementsState, progressOverride: Map<Achievement, Int>, finishedModes: Set<GameMode>): AchievementsUiState {
         val items = Achievement.entries
             .map {
                 val progress = (AchievementEngine.progressOf(it, state.counters) + (progressOverride[it] ?: 0)).coerceAtMost(it.target)
-                AchievementItem(it, state.unlockedAt[it], progress)
+                val modes = if (it.counter == AchievementCounter.MODES_FINISHED) finishedModes else emptySet()
+                AchievementItem(it, state.unlockedAt[it], progress, modes)
             }
 
         return AchievementsUiState(
@@ -221,6 +237,10 @@ class AchievementsViewModel(
                     settingsRepository = container.settingsRepository,
                     lockedOnly = container.lockedOnlyAchievements,
                     achievementUnlocker = container.achievementUnlocker,
+                    // Read again with each game recorded; a read that fails lists none finished.
+                    finishedModes = container.gameRecordRepository.writes.map {
+                        orNullOnFailure { container.gameRecordRepository.finishedModes() } ?: emptySet()
+                    },
                 )
             }
         }

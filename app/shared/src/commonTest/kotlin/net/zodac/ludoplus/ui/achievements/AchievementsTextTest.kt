@@ -44,6 +44,7 @@ import net.zodac.ludoplus.inMemoryAppContainer
 import net.zodac.ludoplus.model.Achievement
 import net.zodac.ludoplus.model.AchievementCategory
 import net.zodac.ludoplus.model.AchievementsState
+import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.platform.LocalPlatformServices
 import net.zodac.ludoplus.ui.common.SilentPlatformServices
 import net.zodac.ludoplus.ui.theme.LudoPlusTheme
@@ -233,5 +234,44 @@ class AchievementsTextTest : UiTest() {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Who Made This?"))
         val plain = compose.onNode(hasText("Who Made This?")).fetchSemanticsNode()
         assertTrue(SemanticsActions.OnClick !in plain.config)
+    }
+
+    @Test
+    fun `Grand Tour's tap says how many modes are left - and its long press, TalkBack's one action, lists them all`() = uiTest {
+        showAchievements(achievementsViewModel(finishedModes = setOf(GameMode.CLASSIC, GameMode.PORTALS)))
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Grand Tour"))
+        val left = GameMode.entries.size - 2
+        val tip = "Modes with no game finished yet: $left left"
+        val row = compose.onNode(hasContentDescription(tip) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick))
+        val config = row.fetchSemanticsNode().config
+        assertEquals("Show the missing modes", config[SemanticsActions.OnClick].label)
+        assertEquals("Show the missing modes", config[SemanticsActions.OnLongClick].label)
+        // Heard with the row, not seen until a tap.
+        compose.onNodeWithText(tip).assertDoesNotExist()
+
+        row.performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.onNodeWithText("Modes with no game finished yet ($left left):").assertExists()
+        // Every mode, one to a line: the finished ones said so, the rest by name alone.
+        compose.onNodeWithText("Classic").assert(hasContentDescription("Classic, finished"))
+        compose.onNodeWithText("Portals").assert(hasContentDescription("Portals, finished"))
+        compose.onNodeWithText("Colour Rush").assert(hasContentDescription("Colour Rush"))
+        compose.onNodeWithText("Two Dice").assert(hasContentDescription("Two Dice"))
+        compose.onNodeWithText("OK").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Modes with no game finished yet ($left left):").assertDoesNotExist()
+
+        // A long press opens it too.
+        row.performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.waitForIdle()
+        compose.onNodeWithText("Modes with no game finished yet ($left left):").assertExists()
+    }
+
+    @Test
+    fun `Grand Tour once earned has no tap - there is nothing left to list`() = uiTest {
+        val earned = InMemoryAchievementStore(AchievementsState(unlockedAt = mapOf(Achievement.GRAND_TOUR to 0L)))
+        showAchievements(achievementsViewModel(store = earned, finishedModes = GameMode.entries.toSet()))
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Grand Tour"))
+        assertTrue(SemanticsActions.OnClick !in compose.onNode(hasText("Grand Tour")).fetchSemanticsNode().config)
     }
 }

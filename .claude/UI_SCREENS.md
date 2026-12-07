@@ -26,6 +26,14 @@ Easter Eggs, which come last.
     "42 of 100 earned, button, double-tap to open Google Play Games"; the mark is decorative. Signed out it's plain
     text, with no ripple, button role, or mark. A tap still counts toward a debug build's superuser mode.
 
+**Grand Tour lists its modes** (from DiceFive), while it's locked and outside superuser mode.
+
+- A tap shows a tip with how many are left ("Modes with no game finished yet: 4 left").
+- A long press opens a dialog listing every mode, one to a line, with the finished ones struck through and faded
+    (`MissingModesDialog`). TalkBack's one action is that dialog, and it hears a finished mode as "Classic, finished".
+- The list comes from the game records (`GameRecordRepository.finishedModes`, read again on each write), the same
+    figure the `MODES_FINISHED` counter is raised to (`AchievementsTextTest`).
+
 **Category headers** are `stickyHeader`s styled as a plain `Card`. A bare `Surface` has square corners.
 
 - Up and down arrows glide to the previous or next header (`smoothScrollToItem`: one eased animation, 350-800ms by

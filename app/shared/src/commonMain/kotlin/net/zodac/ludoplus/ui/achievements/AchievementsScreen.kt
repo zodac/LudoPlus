@@ -2,6 +2,15 @@ package net.zodac.ludoplus.ui.achievements
 
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.text.style.TextDecoration
+import net.zodac.ludoplus.resources.achievements_missing_modes_action
+import net.zodac.ludoplus.resources.achievements_missing_modes_message
+import net.zodac.ludoplus.resources.achievements_missing_modes_tooltip
+import net.zodac.ludoplus.resources.achievements_mode_finished
+import net.zodac.ludoplus.resources.common_ok
+import net.zodac.ludoplus.model.GameMode
+import net.zodac.ludoplus.ui.common.LudoPlusDialog
+import net.zodac.ludoplus.ui.common.accessibleCombinedClickable
 import net.zodac.ludoplus.resources.achievements_online_action
 import net.zodac.ludoplus.online.LocalGameServices
 import net.zodac.ludoplus.online.GameServicesState
@@ -739,12 +748,27 @@ private fun AchievementRow(
     fun ink(normal: Color): Color = lerp(normal, flashInk, flash)
     // The style(s) it unlocks: a tap's tip, and read with the row by TalkBack. Not while superuser mode holds the row.
     val rewardMessage = rewardTooltipMessage(item.achievement, unlocked)
+    // Grand Tour, while locked, lists the modes it still needs: a tap's tip says how many, and a long press shows them.
+    val missingModes = item.missingModes.takeUnless { unlocked || superuserModeActive }.orEmpty()
+    val missingMessage = if (missingModes.isEmpty()) {
+        null
+    } else {
+        stringResource(Res.string.achievements_missing_modes_tooltip, missingModes.size.grouped())
+    }
     // And the modes it's limited to, where it's kept out of some.
-    val tipMessage = listOfNotNull(modeTooltipMessage(item.achievement, unlocked), rewardMessage)
+    val tipMessage = listOfNotNull(modeTooltipMessage(item.achievement, unlocked), rewardMessage, missingMessage)
         .joinToString("\n").ifEmpty { null }?.takeUnless { superuserModeActive }
     val tooltipState = rememberAppTooltipState(persistent = true)
     val scope = rememberCoroutineScope()
-    val showTip = stringResource(if (rewardMessage != null) Res.string.achievements_reward_show_action else Res.string.achievements_mode_show_action)
+    val showTip = stringResource(
+        when {
+            missingMessage != null -> Res.string.achievements_missing_modes_action
+            rewardMessage != null -> Res.string.achievements_reward_show_action
+            else -> Res.string.achievements_mode_show_action
+        },
+    )
+    var showMissingModes by remember { mutableStateOf(false) }
+    if (showMissingModes && missingMessage != null) MissingModesDialog(item, onDismiss = { showMissingModes = false })
 
     AppTooltip(message = tipMessage.orEmpty(), state = tooltipState, enabled = false) {
         Card(
@@ -754,7 +778,16 @@ private fun AchievementRow(
                 // style it unlocks.
                 .semantics(mergeDescendants = true) {}
                 .then(
-                    if (tipMessage != null) {
+                    if (missingMessage != null) {
+                        // A tooltip isn't announced, so a screen reader's one action is the dialog, which says the same and more.
+                        Modifier.accessibleCombinedClickable(
+                            onClick = { scope.launch { tooltipState.show() } },
+                            onClickLabel = showTip,
+                            onLongClick = { showMissingModes = true },
+                            onLongClickLabel = showTip,
+                            screenReaderClick = { showMissingModes = true },
+                        )
+                    } else if (tipMessage != null) {
                         Modifier.clickable(onClickLabel = showTip) { scope.launch { tooltipState.show() } }
                     } else {
                         Modifier
@@ -869,6 +902,47 @@ private fun AchievementRow(
         }
     }
 }
+
+/**
+ * Grand Tour's pop-up: every game mode, one to a line, the ones with a game finished struck through and faded, under how
+ * many are left. TalkBack hears a finished one as "Classic, finished".
+ */
+@Composable
+private fun MissingModesDialog(item: AchievementItem, onDismiss: () -> Unit) {
+    val achievement = item.achievement
+    LudoPlusDialog(
+        icon = achievement.icon,
+        iconTint = achievement.iconTintOrUnspecified(MaterialTheme.colorScheme.primary),
+        title = stringResource(achievement.title),
+        message = stringResource(Res.string.achievements_missing_modes_message, item.missingModes.size.grouped()),
+        confirmLabel = stringResource(Res.string.common_ok),
+        onConfirm = onDismiss,
+        onDismissRequest = onDismiss,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            GameMode.entries.forEach { mode ->
+                val finished = mode in item.finishedModes
+                val name = stringResource(mode.displayName)
+                val spoken = if (finished) stringResource(Res.string.achievements_mode_finished, name) else name
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (finished) FINISHED_MODE_ALPHA else 1f),
+                    textDecoration = if (finished) TextDecoration.LineThrough else null,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { contentDescription = spoken },
+                )
+            }
+        }
+    }
+}
+
+/** A finished mode's fade in Grand Tour's pop-up: Material's disabled-content alpha. */
+private const val FINISHED_MODE_ALPHA = 0.38f
 
 /** The progress bar on a locked, countable achievement - a win streak, or a running total. */
 @Composable

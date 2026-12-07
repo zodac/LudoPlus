@@ -1,6 +1,8 @@
 package net.zodac.ludoplus
 
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
+import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.game.style.SavedStyles
 import net.zodac.ludoplus.app.UnlockedStyle
 import net.zodac.ludoplus.ui.style.StyleFamily
@@ -33,7 +35,8 @@ internal fun gameViewModel(
 internal fun achievementsViewModel(
     store: AchievementStore = InMemoryAchievementStore(),
     settings: SettingsRepository = SettingsRepository(InMemoryPreferences()),
-) = AchievementsViewModel(store, settingsRepository = settings)
+    finishedModes: Set<GameMode> = emptySet(),
+) = AchievementsViewModel(store, settingsRepository = settings, finishedModes = flowOf(finishedModes))
 
 /** The app's container over in-memory settings, saved game, records, and achievements, for a screen that reads it through `LocalAppContainer`. */
 internal fun inMemoryAppContainer(

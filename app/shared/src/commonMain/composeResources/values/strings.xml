@@ -1619,6 +1619,14 @@
     <string name="achievements_mode_quoted">'%1$s'</string>
     <!-- TalkBack's name for tapping an achievement only some game modes can earn. -->
     <string name="achievements_mode_show_action">Show which modes can earn this</string>
+    <!-- Grand Tour's pop-up, over every game mode, the finished ones struck through. %1$s is how many are left. -->
+    <string name="achievements_missing_modes_message">Modes with no game finished yet (%1$s left):</string>
+    <!-- TalkBack's name for tapping Grand Tour, and for its long press. -->
+    <string name="achievements_missing_modes_action">Show the missing modes</string>
+    <!-- The short tip on tapping Grand Tour; a long press opens the full list. %1$s is how many modes are left. -->
+    <string name="achievements_missing_modes_tooltip">Modes with no game finished yet: %1$s left</string>
+    <!-- TalkBack: a game mode already finished, drawn struck through and faded in Grand Tour's pop-up. %1$s is the mode's name. -->
+    <string name="achievements_mode_finished">%1$s, finished</string>
     <!-- The tooltip on an unlocked achievement's star. %1$s is what it unlocked, from styles_reward_*. -->
     <string name="achievements_reward_unlocked">You've unlocked %1$s!</string>
 </resources>
