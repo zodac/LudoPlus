@@ -210,6 +210,11 @@ class SettingsRepository(
 
     suspend fun setShowMoveLog(show: Boolean) = set(SHOW_MOVE_LOG_KEY, show)
 
+    /** The player's "Die side" - see [DieSide]. */
+    val dieSide: Flow<DieSide> = read { prefs -> prefs.stored<DieSide>(DIE_SIDE_KEY) ?: DieSide.default }
+
+    suspend fun setDieSide(side: DieSide) = set(DIE_SIDE_KEY, side.id)
+
     /** Whether a new game ends as soon as one player has every pawn home ([net.zodac.ludoplus.model.GameRules.stopAtFirstWinner]). */
     val stopAtFirstWinner: Flow<Boolean> = read(STOP_AT_FIRST_WINNER_KEY, default = false)
 
@@ -314,6 +319,7 @@ class SettingsRepository(
     private companion object {
         val CONFIRM_BEFORE_LEAVING_GAME_KEY = booleanPreferencesKey("confirm_before_leaving_game")
         val SHOW_MOVE_LOG_KEY = booleanPreferencesKey("show_move_log")
+        val DIE_SIDE_KEY = stringPreferencesKey("die_side")
         val STOP_AT_FIRST_WINNER_KEY = booleanPreferencesKey("stop_at_first_winner")
         val LOCKED_ONLY_ACHIEVEMENTS_KEY = booleanPreferencesKey("locked_only_achievements")
         val LEADERBOARD_CHOICE_KEY = stringPreferencesKey("leaderboard_choice")
@@ -366,7 +372,7 @@ class SettingsRepository(
          */
         private val SYNCED: List<SyncedKey<*>> = buildList {
             listOf(
-                GAME_MODE_KEY, TEAM_MODE_KEY, ONLINE_NAME_KEY, LEADERBOARD_CHOICE_KEY, STATISTICS_CHOICE_KEY,
+                GAME_MODE_KEY, TEAM_MODE_KEY, ONLINE_NAME_KEY, LEADERBOARD_CHOICE_KEY, STATISTICS_CHOICE_KEY, DIE_SIDE_KEY,
                 BOARD_STYLE_ID_KEY, PAWN_STYLE_ID_KEY, DICE_STYLE_ID_KEY, TABLE_BACKGROUND_ID_KEY,
             ).mapTo(this) { SyncedKey.Text(it) }
             for (slot in 1..BoardGeometry.MAX_PLAYERS) {

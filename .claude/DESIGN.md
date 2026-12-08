@@ -724,8 +724,14 @@ Each category is two lists in the same order:
 ## Settings
 
 - **Contents.** The online account card (the play app) or the progress files card (the github app), at the top; switches
-    for Sound effects, Vibration, Move log, Confirm leaving game, and Stop at first winner; the **Graphics** row; in
-    the play app, Remove ads and the ad privacy choices (`ADS.md`); and **Reset leaderboard**.
+    for Sound effects, Vibration, Move log, Confirm leaving game, and Stop at first winner, then **Die side**, in one
+    card; the **Graphics** row; in the play app, Remove ads and the ad privacy choices (`ADS.md`); and **Reset
+    leaderboard**.
+- **Die side** (`DieSide`, `die_side`; the maintainer, 2026-12-09): Left (the default) or Right, a two-way choice under
+    its title (Graphics' `TitledChoice`): the side of the game screen's turn panel the die (or Two Dice's pair) is on,
+    beside the line saying what to do (`UI_BOARD.md`, "The die and its line"). The screen's own sides, in a
+    right-to-left language too. Synced, as the page's other settings are. Tests: `DieSideSettingTest`,
+    `SettingsDieSideTest`, `DieSideTest`.
 - **Reset leaderboard**: a row in the error colour, its whole width a button (TalkBack: "Reset leaderboard, Delete every
     recorded game, button, double-tap to reset"), opening a confirmation. Reset deletes every game recorded, emptying the
     Leaderboard and Statistics, and asks for a sync, which takes the reset to the account's other devices

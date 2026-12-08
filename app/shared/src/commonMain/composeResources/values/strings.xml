@@ -845,6 +845,10 @@
     <string name="settings_confirm_leaving">Confirm leaving game</string>
     <!-- Ends a new game as soon as one player has every pawn home; the others are placed as they stand. -->
     <string name="settings_stop_at_first_winner">Stop at first winner</string>
+    <!-- The "Die side" setting, last of the switches card, under Stop at first winner: which side of the game screen the die is on, beside the line saying what to do - the screen's left or right. -->
+    <string name="settings_die_side">Die side</string>
+    <string name="settings_die_side_left">Left</string>
+    <string name="settings_die_side_right">Right</string>
     <!-- Progress files, in a build with no online game service (the GitHub APK): the player's own copy of their progress, to keep or carry to another device. -->
     <string name="settings_export_progress">Export progress</string>
     <!-- What a screen reader says a tap on the export row does (it opens the system's "save as" picker). -->

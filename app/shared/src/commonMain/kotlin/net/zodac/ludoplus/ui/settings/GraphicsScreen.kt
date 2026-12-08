@@ -91,7 +91,7 @@ import net.zodac.ludoplus.ui.icons.Symbols
  * takes no taps, still showing its pick.
  */
 @Composable
-private fun <T> TitledChoice(
+internal fun <T> TitledChoice(
     icon: ImageVector,
     title: String,
     options: List<T>,

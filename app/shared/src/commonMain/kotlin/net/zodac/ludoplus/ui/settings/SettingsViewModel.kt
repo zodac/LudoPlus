@@ -21,6 +21,7 @@ import net.zodac.ludoplus.app.AppContainer
 import net.zodac.ludoplus.data.achievements.AchievementStore
 import net.zodac.ludoplus.data.orNullOnFailure
 import net.zodac.ludoplus.data.records.GameRecordRepository
+import net.zodac.ludoplus.data.settings.DieSide
 import net.zodac.ludoplus.data.settings.SettingsRepository
 import net.zodac.ludoplus.game.nowEpochMillis
 import net.zodac.ludoplus.model.Achievement
@@ -33,13 +34,14 @@ import net.zodac.ludoplus.platform.ProgressFileResult
 import net.zodac.ludoplus.platform.ProgressFiles
 import net.zodac.ludoplus.ui.common.formatTimestamp
 
-/** The Settings screen's switches, as saved. */
+/** The Settings screen's switches and its Die side, as saved. */
 data class SettingsToggles(
     val soundEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
     val showMoveLog: Boolean = true,
     val confirmBeforeLeavingGame: Boolean = true,
     val stopAtFirstWinner: Boolean = false,
+    val dieSide: DieSide = DieSide.default,
 )
 
 /**
@@ -65,13 +67,16 @@ class SettingsViewModel(
      * draws a setting in its default position for a frame before flipping it to the player's own.
      */
     val toggles: StateFlow<SettingsToggles?> = combine(
-        settingsRepository.soundEnabled,
-        settingsRepository.vibrationEnabled,
-        settingsRepository.showMoveLog,
-        settingsRepository.confirmBeforeLeavingGame,
-        settingsRepository.stopAtFirstWinner,
-        ::SettingsToggles,
-    ).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        combine(
+            settingsRepository.soundEnabled,
+            settingsRepository.vibrationEnabled,
+            settingsRepository.showMoveLog,
+            settingsRepository.confirmBeforeLeavingGame,
+            settingsRepository.stopAtFirstWinner,
+            ::SettingsToggles,
+        ),
+        settingsRepository.dieSide,
+    ) { toggles, dieSide -> toggles.copy(dieSide = dieSide) }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun setConfirmBeforeLeavingGame(confirm: Boolean) {
         viewModelScope.launch { settingsRepository.setConfirmBeforeLeavingGame(confirm) }
@@ -79,6 +84,10 @@ class SettingsViewModel(
 
     fun setShowMoveLog(show: Boolean) {
         viewModelScope.launch { settingsRepository.setShowMoveLog(show) }
+    }
+
+    fun setDieSide(side: DieSide) {
+        viewModelScope.launch { settingsRepository.setDieSide(side) }
     }
 
     fun setStopAtFirstWinner(stop: Boolean) {

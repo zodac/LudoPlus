@@ -176,6 +176,9 @@ whose turn it is has an outline in their colour.
 
 ## The die and its line
 
+- **Which side** (`LocalDieSide`, Settings' Die side; `DESIGN.md`, "Settings"): the die is left of the line by
+    default, or right of it, at the screen's edge past the tutorial's Next, in portrait and landscape alike. TalkBack
+    goes through the panel as it's laid out, so with the die on the right it hears the line before the die. `DieSideTest`.
 - `GameDie` draws the player's die style, with a ring in the turn's colour: in full while it can be rolled, and faint the
     rest of the turn. It can't be rolled until the last action has played out (`GameViewModel.settled`: the die's tumble, a
     pawn's move, a ghost's drift, or squares vanishing). Two Dice draws two, at 0.8 of the size; a tap on one picks it

@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.flowOf
 import net.zodac.ludoplus.ads.LocalAds
 import net.zodac.ludoplus.app.LocalAppContainer
+import net.zodac.ludoplus.data.settings.DieSide
 import net.zodac.ludoplus.online.GameServicesState
 import net.zodac.ludoplus.online.LocalGameServices
 import net.zodac.ludoplus.online.LocalOnlineSyncStatus
@@ -56,6 +57,9 @@ import net.zodac.ludoplus.resources.settings_ad_privacy_action
 import net.zodac.ludoplus.resources.settings_ads_removed
 import net.zodac.ludoplus.resources.settings_already_developer
 import net.zodac.ludoplus.resources.settings_confirm_leaving
+import net.zodac.ludoplus.resources.settings_die_side
+import net.zodac.ludoplus.resources.settings_die_side_left
+import net.zodac.ludoplus.resources.settings_die_side_right
 import net.zodac.ludoplus.resources.settings_graphics
 import net.zodac.ludoplus.resources.settings_import_progress_confirm
 import net.zodac.ludoplus.resources.settings_import_progress_message
@@ -166,6 +170,14 @@ internal fun SwitchSetting(icon: ImageVector, label: String, checked: Boolean, o
     )
 }
 
+@Composable
+private fun dieSideLabel(side: DieSide): String = stringResource(
+    when (side) {
+        DieSide.LEFT -> Res.string.settings_die_side_left
+        DieSide.RIGHT -> Res.string.settings_die_side_right
+    },
+)
+
 /**
  * A row that opens a page of its own - the Graphics page: its icon and label, and a gold arrow pointing onward
  * (mirrored right to left), as a picker field has. The whole row is the button, named by its label.
@@ -249,6 +261,14 @@ fun SettingsScreen(
                     stringResource(Res.string.settings_stop_at_first_winner),
                     toggles.stopAtFirstWinner,
                     viewModel::setStopAtFirstWinner,
+                )
+                TitledChoice(
+                    icon = Symbols.Casino,
+                    title = stringResource(Res.string.settings_die_side),
+                    options = DieSide.entries,
+                    selected = toggles.dieSide,
+                    onSelect = viewModel::setDieSide,
+                    optionLabel = { dieSideLabel(it) },
                 )
             }
         }

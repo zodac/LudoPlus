@@ -39,6 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +53,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -72,6 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -83,6 +86,7 @@ import net.zodac.ludoplus.ui.style.visualTheme
 import net.zodac.ludoplus.ui.style.TableBackground
 import net.zodac.ludoplus.ui.style.LocalGameVisualTheme
 import net.zodac.ludoplus.ui.style.GameVisualTheme
+import net.zodac.ludoplus.data.settings.DieSide
 import net.zodac.ludoplus.data.settings.MotionGroup
 import net.zodac.ludoplus.game.GameEvent
 import net.zodac.ludoplus.game.GameState
@@ -1012,7 +1016,10 @@ private fun GameEvent?.holdsTurn(current: Int): Boolean = when (this) {
     is GameEvent.Moved -> player != current
 }
 
-/** The die, and the line saying what to do now, with a button not to swap while a swap is picked ([onDeclineSwap]); once the game is over and [reviewing] it, the winner and the way back to the results. While the last action is [unshown], it's still the turn of the player who acted. */
+/** The player's "Die side" setting ([DieSide]), provided once at the root: which side of the turn panel the die is on. */
+val LocalDieSide = staticCompositionLocalOf { DieSide.default }
+
+/** The die, on the screen's side [LocalDieSide] names, and the line saying what to do now, with a button not to swap while a swap is picked ([onDeclineSwap]); once the game is over and [reviewing] it, the winner and the way back to the results. While the last action is [unshown], it's still the turn of the player who acted. */
 @Composable
 private fun TurnPanel(
     game: StartedGame,
@@ -1055,11 +1062,9 @@ private fun TurnPanel(
     val wasted = state.lastEvent.let { it is GameEvent.NoMove || it is GameEvent.RollAgainLimit }
     val seat = state.players[unshown?.player ?: state.current].seat
     val turnColour = (seatColours.getOrNull(seat) ?: PlayerColour.defaultFor(seat)).color
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    // The screen's own left or right: a Row starts at the right in a right-to-left language.
+    val dieFirst = (LocalDieSide.current == DieSide.LEFT) == (LocalLayoutDirection.current == LayoutDirection.Ltr)
+    val die = @Composable {
         if (state.rules.dice > 1) {
             TwoDice(state, canRoll, onRoll, dice, dieSize, turnColour, wasted)
         } else {
@@ -1077,6 +1082,13 @@ private fun TurnPanel(
                     .size(dieSize),
             )
         }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (dieFirst) die()
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StatusLines(game, moves, seatColours, onMove, unshown, tutorial = tutorial != null, selectedDie = dice.selected, swapping = onDeclineSwap != null)
             // Under the prompt, not beside it: a large font has room for only one of them across.
@@ -1090,6 +1102,8 @@ private fun TurnPanel(
                 modifier = if (tutorial.nextReady) Modifier.tutorialOutline(rememberTutorialPulse(), NEXT_CORNER) else Modifier,
             ) { Text(stringResource(Res.string.game_tutorial_next)) }
         }
+        // At the screen's edge on the other side, past the tutorial's Next.
+        if (!dieFirst) die()
     }
 }
 
