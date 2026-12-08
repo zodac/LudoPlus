@@ -286,7 +286,7 @@ fun LudoBoard(
             }
             if (freeIn != null && freeTotal != null) {
                 val places = remember(layout, seats, pawns) { seats.map { layout.yardLoneBadge(it, pawns) } }
-                Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { }) { drawFreePawnTimers(places, size.minDimension / layout.size, freeIn, freeTotal, textMeasurer) }
+                Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { }) { drawFreePawnTimers(places, size.minDimension / layout.size, freeIn, pawnColours, freeTotal, textMeasurer) }
             }
             // The pawns standing still, on a layer of their own: drawn again as a move starts and ends, not on its frames.
             val animating = motion.moving

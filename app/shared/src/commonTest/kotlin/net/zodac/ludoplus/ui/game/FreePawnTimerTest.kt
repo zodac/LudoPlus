@@ -5,6 +5,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
@@ -23,8 +24,8 @@ import net.zodac.ludoplus.model.HouseRule
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.model.withHouseRules
 import net.zodac.ludoplus.ui.theme.BoardInk
-import net.zodac.ludoplus.ui.theme.BoardSparkGold
 import net.zodac.ludoplus.ui.theme.LudoPlusTheme
+import net.zodac.ludoplus.ui.theme.color
 
 private const val BOARD = "board"
 private const val Y = -1
@@ -51,6 +52,12 @@ class FreePawnTimerTest : UiTest() {
         waitForIdle()
         mainClock.advanceTimeByFrame()
         assertEquals(listOf(1, 2, 3), yardsShown())
+    }
+
+    @Test
+    fun `its face is filled in its player's colour - never gold`() = uiTest {
+        show(game())
+        assertEquals(listOf(1, 2, 3).map { PlayerColour.defaultFor(it).color }, listOf(1, 2, 3).map { faceAt(it) })
     }
 
     @Test
@@ -86,14 +93,15 @@ class FreePawnTimerTest : UiTest() {
         return state
     }
 
-    /** The seats whose yards show the stopwatch: its face, ink or the gold of turns left, where the yard's court is ivory. */
-    private fun ComposeUiTest.yardsShown(): List<Int> {
+    /** The seats whose yards show the stopwatch: its face, ink or the player's colour of turns left, where the yard's court is ivory. */
+    private fun ComposeUiTest.yardsShown(): List<Int> = (0..3).filter { seat -> faceAt(seat) in setOf(BoardInk, PlayerColour.defaultFor(seat).color) }
+
+    /** The colour of the stopwatch's face on [seat]'s yard, low on its left. */
+    private fun ComposeUiTest.faceAt(seat: Int): Color {
         val pixels = onNodeWithTag(BOARD).captureToImage().toPixelMap()
         val unit = pixels.width / ClassicBoardLayout.size
-        return (0..3).filter { seat ->
-            val badge = ClassicBoardLayout.yardLoneBadge(seat, 4)
-            val at = (badge.centre + Offset(-0.5f, 0.2f) * yardBadgeRadius(badge)) * unit
-            pixels[at.x.toInt(), at.y.toInt()] in setOf(BoardInk, BoardSparkGold)
-        }
+        val badge = ClassicBoardLayout.yardLoneBadge(seat, 4)
+        val at = (badge.centre + Offset(-0.5f, 0.2f) * yardBadgeRadius(badge)) * unit
+        return pixels[at.x.toInt(), at.y.toInt()]
     }
 }
