@@ -146,7 +146,7 @@ internal object StoreState {
 
     /** Resets everything (the achievements too), then seeds the history and Sam's name for player 1. Waits until it's all on disk. */
     fun seed(container: AppContainer) = runBlocking {
-        container.gameRecordRepository.reset()
+        container.gameRecordRepository.wipe()
         // The time played with them, which would add up from part to part.
         container.achievementsRepository.resetAll()
         container.inProgressGameRepository.clear()

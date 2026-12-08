@@ -15,6 +15,7 @@ import net.zodac.ludoplus.data.ints
 import net.zodac.ludoplus.data.jsonInts
 import net.zodac.ludoplus.data.jsonLongs
 import net.zodac.ludoplus.data.long
+import net.zodac.ludoplus.data.longOrNull
 import net.zodac.ludoplus.data.longs
 import net.zodac.ludoplus.data.objOrNull
 import net.zodac.ludoplus.data.parseJson
@@ -38,8 +39,11 @@ import okio.use
  */
 object CloudSaveCodec {
 
-    /** This app's format. */
-    const val VERSION = 1
+    /**
+     * This app's format. 2 added `recordsReset` ([CloudSave.recordsResetAt]): an app on 1 would bring back the records a
+     * reset forgot, and write the save without it.
+     */
+    const val VERSION = 2
 
     /** The snapshot's name on the online service. Permanent: another name would be another, empty, save. */
     const val SNAPSHOT_NAME = "ludo-progress"
@@ -63,6 +67,7 @@ object CloudSaveCodec {
             put("version", maxOf(save.version, VERSION))
             put("achievements", encode(save.achievements))
             put("records", encodeRecords(save.records))
+            put("recordsReset", save.recordsResetAt)
             put("settings", JsonObject(save.settings.mapValues { (_, stamped) -> stamped(stamped, ::encodeSetting) }))
             put("game", stamped(save.inProgressGame) { game -> game?.let(::JsonString) ?: JsonNull })
         }
@@ -111,6 +116,7 @@ object CloudSaveCodec {
                 latestCounters = achievements.section("latest").fields.mapValues { (_, value) -> decodeStamped(value) { (it as JsonNumber).toInt() } },
             ),
             records = decodeRecords(root.section("records")),
+            recordsResetAt = root.longOrNull("recordsReset") ?: 0,
             settings = root.section("settings").fields.mapValues { (_, value) -> decodeStamped(value, ::decodeSetting) },
             inProgressGame = root.objOrNull("game")?.let { game -> decodeStamped(game) { (it as? JsonString)?.value } } ?: Stamped(null, 0),
         )

@@ -44,6 +44,18 @@ class CloudSaveMergeTest {
     }
 
     @Test
+    fun `a reset on either drops every record of a game that ended by it - the later reset kept - in either order`() {
+        val phoneReset = phone.copy(recordsResetAt = 15L)
+        val tabletReset = tablet.copy(recordsResetAt = 25L)
+        val merged = CloudSaveMerge.merge(phoneReset, tabletReset)
+        assertEquals(25L, merged.recordsResetAt)
+        assertEquals(listOf("bb"), merged.records.map { it.uuidLabel })
+        assertEquals(merged, CloudSaveMerge.merge(tabletReset, phoneReset))
+        // A device that hasn't heard of the reset brings nothing back.
+        assertEquals(merged, CloudSaveMerge.merge(merged, phone))
+    }
+
+    @Test
     fun `either order gives the same - and merging one in twice changes nothing`() {
         val merged = CloudSaveMerge.merge(phone, tablet)
         assertEquals(merged, CloudSaveMerge.merge(tablet, phone))

@@ -29,6 +29,7 @@ import net.zodac.ludoplus.data.game.SAVED_GAME_LOG_FILE_NAME
 import net.zodac.ludoplus.data.game.SavedGameDiscard
 import net.zodac.ludoplus.data.records.AppDatabase
 import net.zodac.ludoplus.data.records.GameRecordRepository
+import net.zodac.ludoplus.data.records.PreferencesRecordsResetStore
 import net.zodac.ludoplus.data.records.buildAppDatabase
 import net.zodac.ludoplus.data.orNullOnFailure
 import net.zodac.ludoplus.data.settings.SettingsRepository
@@ -162,13 +163,18 @@ class AppContainer(
         ): AppContainer {
             fun dataStore(file: PreferencesFile) = createPreferencesDataStore("$dataDir/${file.fileName}")
 
-            val settings = SettingsRepository(dataStore(PreferencesFile.SETTINGS))
+            val settingsStore = dataStore(PreferencesFile.SETTINGS)
+            val settings = SettingsRepository(settingsStore)
             val inProgressGame = InProgressGameRepository(
                 dataStore(PreferencesFile.IN_PROGRESS_GAME),
                 discard = savedGameDiscard,
                 log = FileSavedGameLog(FileSystem.SYSTEM, "$dataDir/$SAVED_GAME_LOG_FILE_NAME".toPath()),
             )
-            val records = GameRecordRepository(databaseBuilder.buildAppDatabase().gameResultDao(), computeContext = Dispatchers.Default)
+            val records = GameRecordRepository(
+                databaseBuilder.buildAppDatabase().gameResultDao(),
+                computeContext = Dispatchers.Default,
+                resets = PreferencesRecordsResetStore(settingsStore),
+            )
             val achievements = AchievementsRepository(dataStore(PreferencesFile.ACHIEVEMENTS))
             return AppContainer(
                 settingsRepository = settings,

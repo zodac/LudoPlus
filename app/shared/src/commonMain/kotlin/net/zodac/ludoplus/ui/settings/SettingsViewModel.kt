@@ -19,10 +19,13 @@ import kotlinx.coroutines.launch
 import net.zodac.ludoplus.app.AchievementUnlocker
 import net.zodac.ludoplus.app.AppContainer
 import net.zodac.ludoplus.data.achievements.AchievementStore
+import net.zodac.ludoplus.data.orNullOnFailure
+import net.zodac.ludoplus.data.records.GameRecordRepository
 import net.zodac.ludoplus.data.settings.SettingsRepository
 import net.zodac.ludoplus.game.nowEpochMillis
 import net.zodac.ludoplus.model.Achievement
 import net.zodac.ludoplus.online.ImportStep
+import net.zodac.ludoplus.online.OnlineSyncRequests
 import net.zodac.ludoplus.online.PROGRESS_FILE_EXTENSION
 import net.zodac.ludoplus.online.ProgressImport
 import net.zodac.ludoplus.online.ProgressTransfer
@@ -40,8 +43,8 @@ data class SettingsToggles(
 )
 
 /**
- * Backs the Settings screen's switches, its progress files card, and the two achievements found there: opening About,
- * and tapping the version.
+ * Backs the Settings screen's switches, its progress files card, its Reset leaderboard, and the two achievements found
+ * there: opening About, and tapping the version.
  */
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
@@ -50,6 +53,10 @@ class SettingsViewModel(
     private val achievementUnlocker: AchievementUnlocker = AchievementUnlocker(achievementsRepository),
     /** This device's progress to and from a file, for a build with progress files ([net.zodac.ludoplus.platform.PlatformServices.progressFiles]). */
     private val progressTransfer: ProgressTransfer? = null,
+    /** The game records Reset leaderboard forgets: the app's ([AppContainer.gameRecordRepository]); a test's own otherwise. */
+    private val records: GameRecordRepository? = null,
+    /** Where a reset asks for an online sync: the app's ([AppContainer.syncRequests]), or, in a test, none heard. */
+    private val syncRequests: OnlineSyncRequests = OnlineSyncRequests(),
     private val now: () -> Long = ::nowEpochMillis,
 ) : ViewModel() {
 
@@ -84,6 +91,19 @@ class SettingsViewModel(
 
     fun setVibrationEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setVibrationEnabled(enabled) }
+    }
+
+    /**
+     * Forgets every game recorded, emptying the Leaderboard and Statistics, here and, by the next sync, on every device
+     * of the account ([GameRecordRepository.reset]). Achievements, settings, and the game in progress stay. A database that
+     * can't be written leaves the records as they were.
+     */
+    fun resetLeaderboard() {
+        val records = records ?: return
+        viewModelScope.launch {
+            orNullOnFailure { records.reset(now()) } ?: return@launch
+            syncRequests.request()
+        }
     }
 
     /** Earns the achievement for opening the About dialog ("Who Made This?"). */
@@ -195,6 +215,8 @@ class SettingsViewModel(
                     achievementsRepository = container.achievementsRepository,
                     achievementUnlocker = container.achievementUnlocker,
                     progressTransfer = container.cloudSave?.let { ProgressTransfer(it, container.achievementsRepository) },
+                    records = container.gameRecordRepository,
+                    syncRequests = container.syncRequests,
                 )
             }
         }

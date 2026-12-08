@@ -71,4 +71,8 @@ class InMemoryGameResultDao(finishedGame: Boolean = false) : GameResultDao {
     override suspend fun hasAny(): Boolean = rows.isNotEmpty()
 
     override suspend fun clearAll() = rows.clear()
+
+    override suspend fun deleteThrough(epochMillis: Long) {
+        rows.removeAll { it.endedAtEpochMillis <= epochMillis }
+    }
 }

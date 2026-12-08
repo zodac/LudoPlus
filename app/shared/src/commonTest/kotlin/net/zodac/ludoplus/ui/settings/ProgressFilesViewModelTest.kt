@@ -38,7 +38,7 @@ private class MemoryCloudSave(var local: CloudSave = CloudSave()) : CloudSaveSto
     override suspend fun mergeSettings(save: CloudSave) = mergeIn(CloudSave(settings = save.settings))
     override suspend fun mergeGame(save: CloudSave) = mergeIn(CloudSave(inProgressGame = save.inProgressGame))
     override suspend fun mergeAchievements(save: CloudSave) = mergeIn(CloudSave(achievements = save.achievements))
-    override suspend fun mergeRecords(save: CloudSave) = mergeIn(CloudSave(records = save.records))
+    override suspend fun mergeRecords(save: CloudSave) = mergeIn(CloudSave(records = save.records, recordsResetAt = save.recordsResetAt))
     override suspend fun wipe() = Unit
 }
 

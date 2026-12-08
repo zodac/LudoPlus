@@ -33,6 +33,7 @@ class CloudSaveCodecTest {
             "custom_mode" to Stamped(null, 11L),
         ),
         inProgressGame = Stamped("{\"players\":[]}", 11L),
+        recordsResetAt = 1_789_000_000_000L,
     )
 
     @Test
@@ -48,8 +49,17 @@ class CloudSaveCodecTest {
         assertEquals(DecodedSave.Corrupt, CloudSaveCodec.read("not gzip".encodeToByteArray()))
         assertEquals(DecodedSave.Corrupt, CloudSaveCodec.read(gzip("{}")))
         assertEquals(DecodedSave.Corrupt, CloudSaveCodec.read(gzip("""{"version":1,"records":{"names":[],"modes":[],"table":"x"}}""")))
-        assertEquals(DecodedSave.Readable(CloudSave(version = 2)), CloudSaveCodec.read(gzip("""{"version":2,"records":{"table":"x"}}""")))
-        assertTrue(CloudSave(version = 2).writableHere.not())
+        val newer = CloudSaveCodec.VERSION + 1
+        assertEquals(DecodedSave.Readable(CloudSave(version = newer)), CloudSaveCodec.read(gzip("""{"version":$newer,"records":{"table":"x"}}""")))
+        assertTrue(CloudSave(version = newer).writableHere.not())
+    }
+
+    @Test
+    fun `a save from before resets were kept has none - and is written over in this app's format`() {
+        val old = CloudSaveCodec.decode(gzip("""{"version":1,"records":{"names":[],"modes":[],"table":""}}"""))!!
+        assertEquals(0L, old.recordsResetAt)
+        assertTrue(old.writableHere)
+        assertEquals(CloudSaveCodec.VERSION, CloudSaveCodec.decode(CloudSaveCodec.encode(old))!!.version)
     }
 
     @Test

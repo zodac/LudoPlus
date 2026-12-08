@@ -90,4 +90,8 @@ interface GameResultDao {
 
     @Query("DELETE FROM results")
     suspend fun clearAll()
+
+    /** Drops every row of a game that ended at or before [epochMillis]: a reset made then, here or on another device. */
+    @Query("DELETE FROM results WHERE endedAtEpochMillis <= :epochMillis")
+    suspend fun deleteThrough(epochMillis: Long)
 }

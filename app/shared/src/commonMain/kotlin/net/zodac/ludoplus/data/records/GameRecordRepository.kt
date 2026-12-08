@@ -36,6 +36,8 @@ class GameRecordRepository(
     private val dao: GameResultDao,
     /** Where [statistics] adds up the rows it has read: off the main thread in the app. */
     private val computeContext: CoroutineContext = EmptyCoroutineContext,
+    /** Where the time of the last [reset] is kept: the settings file in the app, memory in a test. */
+    private val resets: RecordsResetStore = InMemoryRecordsResetStore(),
 ) : LeaderboardSource {
 
     private val writeCount = MutableStateFlow(0L)
@@ -112,8 +114,8 @@ class GameRecordRepository(
     /** The modes player 1 has finished a game of, with no house rules on: Grand Tour's list. */
     suspend fun finishedModes(): Set<GameMode> = dao.modesFinished().let { finished -> GameMode.entries.filterTo(LinkedHashSet()) { it.id in finished } }
 
-    /** Whether any game has been recorded: a person has finished one. */
-    suspend fun hasFinishedGame(): Boolean = dao.hasAny()
+    /** Whether a person has finished a game: one is recorded, or the records have been [reset] since. */
+    suspend fun hasFinishedGame(): Boolean = dao.hasAny() || resets.resetAt() > 0
 
     /**
      * Player 1's best win in [mode] with [playerCount] players under the mode's own rules, by its [GameMode.ranking], from
@@ -132,18 +134,44 @@ class GameRecordRepository(
     suspend fun cloudRecords(): List<GameResult> = dao.all()
 
     /**
-     * Adds another device's [rows] (a merge's), in one write: a row already here (by [GameResult.uuid]) is kept as it is,
-     * so merging the same rows twice adds nothing. Each row's [GameResult.playerKey] is worked out again here.
+     * When the records were last [reset], here or on a device whose progress was merged in ([mergeCloud]), or 0 if they
+     * never have been: every game that ended by then is gone, and no merge brings one back.
      */
-    suspend fun mergeCloud(rows: List<GameResult>) {
-        if (rows.isEmpty()) return
-        dao.insertMerged(rows.map { it.copy(id = 0, playerKey = playerNameKey(it.playerName)) })
+    suspend fun resetAt(): Long = resets.resetAt()
+
+    /**
+     * Adds another device's [rows] (a merge's), in one write: a row already here (by [GameResult.uuid]) is kept as it is,
+     * so merging the same rows twice adds nothing. Each row's [GameResult.playerKey] is worked out again here. A reset at
+     * [resetAt] there, later than this device's, drops this device's games that ended by then; no row that ended by the
+     * later of the two is added.
+     */
+    suspend fun mergeCloud(rows: List<GameResult>, resetAt: Long = 0) {
+        val local = resets.resetAt()
+        val through = maxOf(local, resetAt)
+        if (through > local) {
+            dao.deleteThrough(through)
+            resets.setResetAt(through)
+        }
+        val kept = if (through > 0) rows.filter { it.endedAtEpochMillis > through } else rows
+        if (kept.isNotEmpty()) dao.insertMerged(kept.map { it.copy(id = 0, playerKey = playerNameKey(it.playerName)) })
+        if (through > local || kept.isNotEmpty()) writeCount.update { it + 1 }
+    }
+
+    /**
+     * Forgets every game that ended by [atEpochMillis], which is every game: Settings' Reset leaderboard. The Leaderboard
+     * and Statistics are both empty after, and the reset goes with this device's progress ([resetAt]), so a device it's
+     * merged into forgets the same games, and none comes back from one that still has them.
+     */
+    suspend fun reset(atEpochMillis: Long = nowEpochMillis()) {
+        dao.deleteThrough(atEpochMillis)
+        resets.setResetAt(maxOf(resets.resetAt(), atEpochMillis))
         writeCount.update { it + 1 }
     }
 
-    /** Forgets every game: the Leaderboard and Statistics are both empty after. */
-    suspend fun reset() {
+    /** Forgets every game and every reset, as on a new device: for another account's progress to replace this one's. */
+    suspend fun wipe() {
         dao.clearAll()
+        resets.setResetAt(0)
         writeCount.update { it + 1 }
     }
 

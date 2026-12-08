@@ -2,6 +2,7 @@ package net.zodac.ludoplus.data.records
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
@@ -16,6 +17,8 @@ import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.model.TeamMode
 import net.zodac.ludoplus.model.withHouseRules
+import net.zodac.ludoplus.online.cloudRecord
+import net.zodac.ludoplus.online.uuidLabel
 import net.zodac.ludoplus.game.StartedGame
 
 class GameRecordRepositoryTest {
@@ -220,5 +223,47 @@ class GameRecordRepositoryTest {
         assertEquals(0, dao.count())
         assertEquals(emptyList(), repository.playerStatistics())
         assertEquals(2, repository.writes.value)
+    }
+
+    @Test
+    fun `a reset forgets every game for good - no merge brings back one that ended by it - and a game still counts as finished`() = runTest {
+        val dao = InMemoryGameResultDao()
+        val repository = GameRecordRepository(dao)
+        repository.recordGame(game(order = listOf(0, 1, 2, 3)), endedAtEpochMillis = 100)
+        repository.reset(atEpochMillis = 200)
+        assertEquals(0, dao.count())
+        assertEquals(200, repository.resetAt())
+        // New Game's house rules stay open, and the ad banner stays.
+        assertTrue(repository.hasFinishedGame())
+        repository.mergeCloud(listOf(cloudRecord("before", at = 150), cloudRecord("at", at = 200), cloudRecord("after", at = 250)))
+        assertEquals(listOf("after"), repository.cloudRecords().map { it.uuidLabel })
+    }
+
+    @Test
+    fun `a later reset merged in forgets the games here that ended by it - an earlier one changes nothing`() = runTest {
+        val repository = GameRecordRepository(InMemoryGameResultDao())
+        repository.mergeCloud(listOf(cloudRecord("a", at = 100), cloudRecord("b", at = 300)))
+        repository.mergeCloud(emptyList(), resetAt = 200)
+        assertEquals(listOf("b"), repository.cloudRecords().map { it.uuidLabel })
+        assertEquals(200, repository.resetAt())
+        val writes = repository.writes.value
+        repository.mergeCloud(emptyList(), resetAt = 150)
+        assertEquals(200, repository.resetAt())
+        assertEquals(writes, repository.writes.value)
+    }
+
+    @Test
+    fun `a wipe forgets every game and the reset - as on a new device`() = runTest {
+        val repository = GameRecordRepository(InMemoryGameResultDao())
+        repository.mergeCloud(listOf(cloudRecord("a", at = 100)))
+        repository.reset(atEpochMillis = 200)
+        repository.wipe()
+        assertEquals(0, repository.resetAt())
+        assertFalse(repository.hasFinishedGame())
+        repository.mergeCloud(listOf(cloudRecord("a", at = 100)))
+        assertEquals(listOf("a"), repository.cloudRecords().map { it.uuidLabel })
+        // With no reset, even a game stamped at 0 is kept.
+        repository.mergeCloud(listOf(cloudRecord("zero", at = 0)))
+        assertEquals(listOf("zero", "a"), repository.cloudRecords().map { it.uuidLabel })
     }
 }

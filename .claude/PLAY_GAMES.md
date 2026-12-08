@@ -78,7 +78,7 @@ app/android/src/play/.../online/  PlayGamesServices, PlayGamesIds, PlayGamesAchi
 - **Choosing the account** is Play's: its default, or long-press the icon > Choose profile. No in-app picker.
 - **Accounts are kept apart.** `synced_account` (salted hash) is the last account to sync. That account, or the first
     ever, **merges**. A different one **wipes** the synced data (achievements, counters, records, synced settings, the
-    game in progress; no reset marker) and restores its own, once the service has answered. Signing out wipes nothing.
+    game in progress, and the records' reset) and restores its own, once the service has answered. Signing out wipes nothing.
 
 ## Achievements
 
@@ -130,7 +130,8 @@ so the local Leaderboard's captures tie-break doesn't carry.
     first link sends the backlog, after the cloud merge. Game Over says nothing.
 - **Viewing**: "Global leaderboard" under the Leaderboard's player counts, while signed in, opens Play's board for the
     mode and count on show (spoken "Global leaderboard for Classic, 4 players, on Google Play Games"). The local tables stay.
-- **No reset**: Ludo has no Reset leaderboard, so no reset marker.
+- **Reset leaderboard** (Settings) resets the local records only: Play's boards can't be reset, and keep what was
+    sent. `wins_posted` is a time, so the wins after a reset are still sent.
 - **A new mode** needs seven console boards, their icons, and an `onlineLeaderboardKey`.
 
 ## Cloud save
@@ -143,7 +144,7 @@ Every sync merges; nothing is picked or thrown away.
 | --- | --- |
 | Achievement unlocks | Union, earliest time |
 | Achievement counters | `CounterMerge`: `SUM` keeps one share per install (`counter_share_id`) and adds them; the streaks `LATEST` |
-| Game records | Union by `GameResult.uuid` (`GameRecordRepository.mergeCloud`) |
+| Game records | Union by `GameResult.uuid` (`GameRecordRepository.mergeCloud`), less every row that ended by the later reset (`recordsReset`) |
 | Synced settings (`SettingsRepository.SYNCED_KEYS`) | Last writer wins per key (`synced_at:<key>`); an unstamped one beats one never set |
 | In-progress game | Newest wins (`saved_at`, never earlier than the last); of two copies of one game (`StartedGame.id`) the one with more `steps` wins (`furtherOn`), so neither a clock set back nor another device takes back a move; one finished here (`finished_id`) or one this app can't read is never taken |
 | The Graphics page's settings and the list filters | Not saved: they're about the device |
@@ -151,8 +152,10 @@ Every sync merges; nothing is picked or thrown away.
 - **Ids, not enums**, so an older app carries a newer one's achievements, counters and settings through a merge.
 - **Versions.** Fields are only added within a `version`. An app reads a newer version's known fields but never writes
     over it (`CloudSave.writableHere`). A corrupt save is replaced by this device's.
-- **Format.** Version 1 packs the records: `names` and `modes` hold each value once, and `table` is one string of rows
-    (`CloudSaveCodec.encodeRecords`), each about 70 bytes, so tens of thousands fit in the service's 3 MB.
+- **Format.** Version 2 added `recordsReset` (Settings' Reset leaderboard), so an app on version 1, which would bring the
+    reset records back, never writes over a save from 2. Version 1 packs the records: `names` and `modes` hold each value
+    once, and `table` is one string of rows (`CloudSaveCodec.encodeRecords`), each about 70 bytes, so tens of thousands
+    fit in the service's 3 MB.
 - **Size.** A save inflating past `MAX_INFLATED_BYTES` (32 MiB), or too large for the device's memory, is
     `DecodedSave.TooLarge`: it is never written over or wiped for, and the sync counts as unreachable. A save over
     `MAX_SAVE_BYTES` isn't sent: it stays on the device, and the sync counts as unreachable.

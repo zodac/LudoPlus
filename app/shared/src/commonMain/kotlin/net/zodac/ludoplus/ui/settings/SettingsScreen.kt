@@ -65,6 +65,12 @@ import net.zodac.ludoplus.resources.settings_remove_ads
 import net.zodac.ludoplus.resources.settings_remove_ads_action
 import net.zodac.ludoplus.resources.settings_remove_ads_dialog_message
 import net.zodac.ludoplus.resources.settings_remove_ads_dialog_title
+import net.zodac.ludoplus.resources.settings_reset_action
+import net.zodac.ludoplus.resources.settings_reset_leaderboard
+import net.zodac.ludoplus.resources.settings_reset_leaderboard_description
+import net.zodac.ludoplus.resources.settings_reset_leaderboard_message
+import net.zodac.ludoplus.resources.settings_reset_leaderboard_online_note
+import net.zodac.ludoplus.resources.settings_reset_leaderboard_title
 import net.zodac.ludoplus.resources.settings_sound
 import net.zodac.ludoplus.resources.settings_steps_from_developer
 import net.zodac.ludoplus.resources.settings_stop_at_first_winner
@@ -174,6 +180,23 @@ private fun PageLinkSetting(icon: ImageVector, label: String, onClick: () -> Uni
     )
 }
 
+/**
+ * One destructive action, in a [SettingRow]: its icon and label in the error colour (no filled background: a red slab
+ * would be the loudest thing on the page), a line saying what it does, and the whole row as the button. It only opens a
+ * confirmation; the tap itself deletes nothing. TalkBack hears "Reset leaderboard, Delete every recorded game, button,
+ * double-tap to reset".
+ */
+@Composable
+private fun ResetSetting(icon: ImageVector, label: String, description: String, onClick: () -> Unit) {
+    SettingRow(
+        icon = icon,
+        headline = { SettingLabel(label, color = MaterialTheme.colorScheme.error) },
+        supporting = description,
+        modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(Res.string.settings_reset_action), onClick = onClick),
+        iconColor = MaterialTheme.colorScheme.error,
+    )
+}
+
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -186,6 +209,7 @@ fun SettingsScreen(
     var showLicenses by rememberSaveable { mutableStateOf(false) }
     var showAbout by rememberSaveable { mutableStateOf(false) }
     var showImportConfirmation by rememberSaveable { mutableStateOf(false) }
+    var showResetLeaderboardConfirmation by rememberSaveable { mutableStateOf(false) }
     val platform = LocalPlatformServices.current
     val progressFiles = platform.progressFiles
     val progressFilesStatus by viewModel.progressFilesStatus.collectAsStateWithLifecycle()
@@ -285,6 +309,16 @@ fun SettingsScreen(
                 PageLinkSetting(Symbols.AutoAwesome, stringResource(Res.string.settings_graphics), onGraphics)
             }
         }
+        val resetsCard = @Composable {
+            CompactSettingsCard {
+                ResetSetting(
+                    icon = Symbols.DeleteForever,
+                    label = stringResource(Res.string.settings_reset_leaderboard),
+                    description = stringResource(Res.string.settings_reset_leaderboard_description),
+                    onClick = { showResetLeaderboardConfirmation = true },
+                )
+            }
+        }
         // Quiet links, not a Card section: these aren't settings, just where the standalone About
         // screen's content moved once it was folded in here. The version is the scaffold's footer.
         val aboutLink = @Composable { linkModifier: Modifier ->
@@ -315,7 +349,8 @@ fun SettingsScreen(
         }
 
         if (LocalLandscapePage.current) {
-            // Side by side: the online account or the progress files, the switches, and About; then the Graphics row and Licences.
+            // Side by side: the online account or the progress files, the switches, and About; then the Graphics row, the ads,
+            // the reset, and Licences.
             TwoPanes(
                 start = {
                     onlineCard()
@@ -326,6 +361,7 @@ fun SettingsScreen(
                 end = {
                     graphicsCard()
                     removeAdsCard()
+                    resetsCard()
                     licencesLink(Modifier.fillMaxWidth())
                 },
             )
@@ -335,6 +371,7 @@ fun SettingsScreen(
             switchesCard()
             graphicsCard()
             removeAdsCard()
+            resetsCard()
             // Side by side, each taking half the width, so a label that wraps at a large font stays inside its half.
             // Raised into the page's gap above it: a button's 48dp touch target has air round its text, which the gap
             // would otherwise double. The target stays whole, and inside the gap.
@@ -376,6 +413,27 @@ fun SettingsScreen(
             dismissLabel = stringResource(Res.string.common_cancel),
             onDismiss = { showImportConfirmation = false },
             onDismissRequest = { showImportConfirmation = false },
+        )
+    }
+
+    if (showResetLeaderboardConfirmation) {
+        // The service's own leaderboards can't be reset: said while signed in to it.
+        val services = LocalGameServices.current
+        val signedIn = services.state.collectAsStateWithLifecycle().value is GameServicesState.SignedIn
+        val message = stringResource(Res.string.settings_reset_leaderboard_message)
+        LudoPlusDialog(
+            icon = Symbols.DeleteForever,
+            iconTint = MaterialTheme.colorScheme.error,
+            title = stringResource(Res.string.settings_reset_leaderboard_title),
+            message = if (signedIn) "$message ${stringResource(Res.string.settings_reset_leaderboard_online_note, services.serviceName)}" else message,
+            confirmLabel = stringResource(Res.string.settings_reset_action),
+            onConfirm = {
+                viewModel.resetLeaderboard()
+                showResetLeaderboardConfirmation = false
+            },
+            dismissLabel = stringResource(Res.string.common_cancel),
+            onDismiss = { showResetLeaderboardConfirmation = false },
+            onDismissRequest = { showResetLeaderboardConfirmation = false },
         )
     }
 

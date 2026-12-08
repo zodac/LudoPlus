@@ -1574,6 +1574,16 @@
     <string name="settings_ad_privacy">Ad privacy choices</string>
     <!-- What a screen reader says a tap on the row does. -->
     <string name="settings_ad_privacy_action">Change ad privacy choices</string>
+    <!-- A row in Settings that opens the "are you sure" dialog below: nothing is deleted by the tap itself. -->
+    <string name="settings_reset_leaderboard">Reset leaderboard</string>
+    <string name="settings_reset_leaderboard_description">Delete every recorded game</string>
+    <!-- What a screen reader says a tap on the row does (it opens the "are you sure" dialog), and that dialog's confirming button. -->
+    <string name="settings_reset_action">Reset</string>
+    <string name="settings_reset_leaderboard_title">Reset leaderboard?</string>
+    <!-- The games are gone from every device the player's progress reaches: a cloud save, or a progress file, from before the reset doesn't bring them back. -->
+    <string name="settings_reset_leaderboard_message">Every recorded game will be deleted, emptying the Leaderboard and Statistics. This can't be undone, and another device's progress won't bring them back. Achievements, settings, and a game in progress are not affected.</string>
+    <!-- Added to the message while signed in to the online service. %1$s is its name ("Google Play Games"), whose own leaderboards can't be reset. -->
+    <string name="settings_reset_leaderboard_online_note">Scores already sent to %1$s stay there.</string>
     <string name="styles_unlocked_count_short">%1$d of %2$d</string>
     <string name="styles_category_count">%1$d/%2$d</string>
     <string name="styles_unlocked_only">Unlocked</string>

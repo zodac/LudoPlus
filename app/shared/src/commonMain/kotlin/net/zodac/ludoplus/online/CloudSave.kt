@@ -18,6 +18,11 @@ data class CloudSave(
     val achievements: CloudAchievements = CloudAchievements(),
     /** Every game record, oldest first. Each row's [GameResult.id] is the device's own, and means nothing here. */
     val records: List<GameResult> = emptyList(),
+    /**
+     * When the records were last reset (Settings' Reset leaderboard, on any device merged in), or 0 if never: no record
+     * of a game that ended by then is kept ([net.zodac.ludoplus.data.records.GameRecordRepository.resetAt]).
+     */
+    val recordsResetAt: Long = 0,
     /** The synced settings ([net.zodac.ludoplus.data.settings.SettingsRepository.cloudSettings]), by preference key name. */
     val settings: Map<String, Stamped<SettingValue?>> = emptyMap(),
     /** The game in progress (`SavedGameJson`), or null once it finished or was abandoned. */
@@ -35,7 +40,7 @@ data class CloudSave(
  * - A [net.zodac.ludoplus.model.CounterMerge.SUM] counter keeps each device's share and adds them up; a share only grows,
  *   so the larger of two copies is the newer. A streak ([net.zodac.ludoplus.model.CounterMerge.LATEST]) is the one written
  *   last.
- * - Records are a union by [GameResult.uuid].
+ * - Records are a union by [GameResult.uuid], less every game that ended by the later of the two resets, which is kept.
  * - Each setting, and the game in progress, is whichever was set last; an unstamped one beats one never set. Of two
  *   copies of the same game, though, the one further on wins ([furtherOn]).
  */
@@ -45,7 +50,10 @@ object CloudSaveMerge {
         // The newer format's: a merge with a newer app's save is still one this app mustn't write.
         version = maxOf(a.version, b.version),
         achievements = merge(a.achievements, b.achievements),
-        records = (a.records + b.records).distinctBy { it.uuid }.sortedWith(compareBy({ it.endedAtEpochMillis }, { it.uuid })),
+        records = maxOf(a.recordsResetAt, b.recordsResetAt).let { resetAt ->
+            (a.records + b.records).filter { resetAt == 0L || it.endedAtEpochMillis > resetAt }.distinctBy { it.uuid }.sortedWith(compareBy({ it.endedAtEpochMillis }, { it.uuid }))
+        },
+        recordsResetAt = maxOf(a.recordsResetAt, b.recordsResetAt),
         settings = unionBy(a.settings, b.settings) { x, y -> newerOf(x, y) { it.toString() } },
         inProgressGame = furtherOn(a.inProgressGame, b.inProgressGame) ?: newerOf(a.inProgressGame, b.inProgressGame) { it.orEmpty() },
     )

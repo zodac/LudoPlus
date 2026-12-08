@@ -95,7 +95,7 @@ private class SyncCloudSave(var local: CloudSave = CloudSave()) : CloudSaveStore
     override suspend fun mergeSettings(save: CloudSave) = mergeIn("settings", CloudSave(settings = save.settings))
     override suspend fun mergeGame(save: CloudSave) = mergeIn("game", CloudSave(inProgressGame = save.inProgressGame))
     override suspend fun mergeAchievements(save: CloudSave) = mergeIn("achievements", CloudSave(achievements = save.achievements))
-    override suspend fun mergeRecords(save: CloudSave) = mergeIn("records", CloudSave(records = save.records))
+    override suspend fun mergeRecords(save: CloudSave) = mergeIn("records", CloudSave(records = save.records, recordsResetAt = save.recordsResetAt))
     override suspend fun wipe() {
         wipes++
         local = CloudSave(achievements = local.achievements)

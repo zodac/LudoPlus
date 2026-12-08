@@ -46,10 +46,10 @@ class LocalCloudSave(
     private val inProgressGame: InProgressGameRepository,
 ) : CloudSaveStore {
 
-    override suspend fun snapshot(): CloudSave = withoutRecords().copy(records = records.cloudRecords())
+    override suspend fun snapshot(): CloudSave = withoutRecords().copy(records = records.cloudRecords(), recordsResetAt = records.resetAt())
 
     /**
-     * The [snapshot] but for the records, which aren't read, every row of them, just to see that none has changed, and
+     * The [snapshot] but for the records and their reset, which aren't read, every row of them, just to see that none has changed, and
      * the time played, which moves every few minutes: it goes with the next save that has something else to send.
      */
     override suspend fun changeStamp(): Any = records.writes.value to withoutRecords().let { save ->
@@ -69,10 +69,10 @@ class LocalCloudSave(
     // Under the store's lock, so no game reads the counters before this and writes them after.
     override suspend fun mergeAchievements(save: CloudSave) = achievements.locked { achievements.mergeCloud(save.achievements) }
 
-    override suspend fun mergeRecords(save: CloudSave) = records.mergeCloud(save.records)
+    override suspend fun mergeRecords(save: CloudSave) = records.mergeCloud(save.records, save.recordsResetAt)
 
     override suspend fun wipe() {
-        records.reset()
+        records.wipe()
         settings.wipeSynced()
         inProgressGame.wipe()
     }

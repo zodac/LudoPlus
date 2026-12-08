@@ -344,6 +344,11 @@ will map to Play Games.
 - **Game records**: Room, `ludo.db`, table `results` (`GameResult`), version 3. Each row has a random `uuid` (32 hex
     digits, unique index), its id on every device; `id` is the device's own. Version 3's migration gives every older row
     one. A merge inserts rows by uuid, ignoring one already there (`GameRecordRepository.mergeCloud`).
+- **Reset leaderboard** (Settings) deletes every row and keeps its time, `records_reset_at` in the `settings` file
+    (`PreferencesRecordsResetStore`, not a synced setting). The save carries it as `recordsReset`: a merge keeps the
+    later of two, and drops every row that ended by it, so another device, a cloud save, or a progress file from before
+    never brings one back. Signing in with another account clears it with the records (`GameRecordRepository.wipe`).
+    `hasFinishedGame` stays true after a reset, so New Game's House Rules stay open and the ad banner stays.
 - **Settings**: every key but the Graphics page's and the two list filters is synced (`SettingsRepository.SYNCED_KEYS`,
     house rules as a string set), stamped `synced_at:<key>` when it changes, and merged last writer wins.
 - **The saved game**: stamped `saved_at` on every save and clear, never earlier than the last; `finished_id` is the last
@@ -352,8 +357,8 @@ will map to Play Games.
 - **Achievements**: counters `SUM` (a share each device, `counter_share_id` and `counter_shares`) or `LATEST` (the two
     streaks, stamped `counter_at:<id>`). The time played is the `PLAY_SECONDS` counter, out of `AchievementsState`; an
     older build's `play_seconds` setting is moved into it at launch, then removed.
-- **The save** (`online/CloudSave`, `CloudSaveCodec` version 1): achievements, records (packed rows: names and modes once
-    each, then one string of rows), the synced settings, and the saved game, gzipped JSON. `CloudSaveMerge` combines two
+- **The save** (`online/CloudSave`, `CloudSaveCodec` version 2): achievements, records (packed rows: names and modes once
+    each, then one string of rows) and their last reset, the synced settings, and the saved game, gzipped JSON. `CloudSaveMerge` combines two
     without picking. Progress files carry it ("Distribution"), and so will Play Games' cloud save once it's wired (`PLAY_GAMES.md`, "Cloud
     save").
 
@@ -719,8 +724,13 @@ Each category is two lists in the same order:
 ## Settings
 
 - **Contents.** The online account card (the play app) or the progress files card (the github app), at the top; switches
-    for Sound effects, Vibration, Move log, Confirm leaving game, and Stop at first winner; the **Graphics** row; and in
-    the play app, Remove ads and the ad privacy choices (`ADS.md`).
+    for Sound effects, Vibration, Move log, Confirm leaving game, and Stop at first winner; the **Graphics** row; in
+    the play app, Remove ads and the ad privacy choices (`ADS.md`); and **Reset leaderboard**.
+- **Reset leaderboard**: a row in the error colour, its whole width a button (TalkBack: "Reset leaderboard, Delete every
+    recorded game, button, double-tap to reset"), opening a confirmation. Reset deletes every game recorded, emptying the
+    Leaderboard and Statistics, and asks for a sync, which takes the reset to the account's other devices
+    ("Persistence"). Achievements (Grand Tour's level included), settings, and the game in progress stay. While signed in,
+    the dialog adds that Play Games' own leaderboards keep what was sent. Tests: `ResetLeaderboardTest`.
 - **Graphics** (`GraphicsScreen`, `GraphicsViewModel`, route `settings/graphics`): a page of its own, opened by a button
     row with an onward arrow. The Orientation, then the Animations level, each under its title, in one card; then the
     Advanced graphics settings, under their own heading in three cards, each collapsed until opened (`UI.md`, "Reduced
