@@ -99,15 +99,21 @@ data class GameState(
     /**
      * How many more turns [player] rolls in before one of their pawns comes out free ([GameRules.pityRelease]), one fewer as
      * the first roll of each starts it: 0 once it's due, as their next turn starts (or this one, if it's waiting there). Null where none
-     * is coming: with No Free Release, before the game's first pawn is out, for a player who has had a pawn out, and for one
-     * knocked out.
+     * is coming: with No Free Release, before the game's first pawn is out, for a player who has had a pawn out, for one
+     * knocked out, and for one with a roll awaiting a move that brings a pawn of theirs out of the yard.
      */
     fun turnsToFreePawn(player: Int): Int? {
         val turns = rules.pityRelease ?: return null
         val from = pityFrom ?: return null
         val side = players[player]
-        if (side.haveLeftYard || player in knockedOut) return null
+        if (side.haveLeftYard || player in knockedOut || rolledOut(player)) return null
         return (turns - (side.turns - from[player])).coerceAtLeast(0)
+    }
+
+    /** Whether a roll awaits a move bringing a pawn of [player]'s out of the yard (not a free one). */
+    private fun rolledOut(player: Int): Boolean {
+        val awaiting = phase as? TurnPhase.AwaitingMove ?: return false
+        return awaiting.moves.any { !it.free && it.from == PawnPosition.YARD_PROGRESS && it.ownerIn(this) == player }
     }
 
     /** The progress of a pawn of [player] at progress [from] (on the track, or home column) moved [steps] squares on, over any [lostSquares]. */

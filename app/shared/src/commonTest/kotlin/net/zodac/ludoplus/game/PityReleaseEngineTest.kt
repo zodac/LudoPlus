@@ -210,6 +210,17 @@ class PityReleaseEngineTest {
     }
 
     @Test
+    fun `no turns to a pawn out free - for a player whose roll brings one out - before they move it`() {
+        val rolled = LudoEngine.applyRoll(game().redOut(), 6)
+        assertEquals(GREEN, rolled.current)
+        assertTrue(rolled.moves.all { it.from == Y })
+        assertEquals(listOf(null, null, 5, 5), rolled.players.indices.map(rolled::turnsToFreePawn))
+        // A roll that brings none out counts the turn down as ever.
+        val none = LudoEngine.applyRoll(LudoEngine.applyRoll(game().redOut(), 1), 1)
+        assertEquals(listOf(null, 4, 4, 5), none.players.indices.map(none::turnsToFreePawn))
+    }
+
+    @Test
     fun `two dice - the pawn out free has no dice - and the roll after it rolls both`() {
         fun GameState.playDice(vararg dice: Int): GameState {
             var state = LudoEngine.applyDice(this, dice.toList())
