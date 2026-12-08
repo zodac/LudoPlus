@@ -121,7 +121,8 @@ private const val HOME_SPARKS = 10
  * seat's yard, start square, home column, and pawns (null for a seat nobody sits at); a player knocked out has their yard
  * and start square faded most of the way to an empty seat's grey, once the move that took their last pawn has played out,
  * and so has a player with every pawn home, once their last pawn has landed, with their place in their yard's middle
- * ("1st": gold, silver, and bronze for the first three, ivory after, edged in ink). Until the game is shown as [over], the yard of
+ * ("1st": gold, silver, and bronze for the first three, ivory after, edged in ink), but for the one whose last pawn home
+ * ends the game ([playersHome]). Until the game is shown as [over], the yard of
  * the player whose [turn] it is has a ring round its inside edge, and that of one with a power-up in force has it, and how
  * many are left ([InForce]). The pawns that [moves] can move
  * are ringed (a partner's too, when the player rolls for one), and a tap near one, or anywhere in its yard, or a screen reader's action on its
@@ -813,8 +814,14 @@ internal fun DrawScope.drawCount(textMeasurer: TextMeasurer, count: Int, badgeCe
     drawText(text, topLeft = badgeCentre - Offset(text.size.width / 2f, text.size.height / 2f))
 }
 
-/** The players with every pawn home, first place first. */
-private fun playersHome(state: GameState): List<Int> = state.finishingOrder.filter { state.players[it].isFinished(state.board) }
+/**
+ * The players with every pawn home whose yards show their place, first place first: all of them, but for the player (and
+ * their team) whose last pawn home ended the game, whose place is left to the results.
+ */
+internal fun playersHome(state: GameState): List<Int> {
+    val ender = (state.lastEvent as? GameEvent.Moved)?.takeIf { state.isFinished && it.finished }?.let { state.rules.teamOf(it.mover.player) }
+    return state.finishingOrder.filter { state.players[it].isFinished(state.board) && state.rules.teamOf(it) != ender }
+}
 
 /** [place] ([text], "1st") in the middle of [seat]'s yard, on a board of [unit] per square: gold, silver, bronze, then ivory, edged in ink. */
 private fun DrawScope.drawPlace(textMeasurer: TextMeasurer, layout: BoardLayout, seat: Int, unit: Float, place: Int, text: String) {

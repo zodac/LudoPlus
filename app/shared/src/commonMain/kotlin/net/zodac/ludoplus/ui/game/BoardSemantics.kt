@@ -118,6 +118,7 @@ private fun boardSpots(state: GameState, seatColours: List<PlayerColour?>, moves
     val empty = stringResource(Res.string.game_square_empty_spoken)
     val spots = mutableListOf<Spot>()
     // The yards.
+    val placedYards = playersHome(state)
     for (player in state.players.indices) {
         val seat = state.players[player].seat
         val waiting = state.players[player].pawns.indices.filter { state.position(player, it) == PawnPosition.Yard }
@@ -130,8 +131,8 @@ private fun boardSpots(state: GameState, seatColours: List<PlayerColour?>, moves
                 } else if (waiting.isNotEmpty()) {
                     pluralStringResource(Res.plurals.game_square_yard_pawns_spoken, waiting.size, waiting.size)
                 } else {
-                    // A player with every pawn home has their place on their yard.
-                    state.placeOf(player)?.takeIf { state.players[player].isFinished(board) }?.let { stringResource(Res.string.game_player_place, ordinal(it)) } ?: empty
+                    // A player with every pawn home has their place on their yard, as it's drawn.
+                    state.placeOf(player)?.takeIf { player in placedYards }?.let { stringResource(Res.string.game_player_place, ordinal(it)) } ?: empty
                 },
                 state.players[player].doubledRolls.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.game_square_yard_doubled_spoken, it, it) },
                 state.players[player].callUps.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.game_square_yard_call_ups_spoken, it, it) },

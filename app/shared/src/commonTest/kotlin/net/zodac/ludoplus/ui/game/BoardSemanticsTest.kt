@@ -121,6 +121,19 @@ class BoardSemanticsTest : UiTest() {
     }
 
     @Test
+    fun `the player whose last pawn home ends the game has no place on their yard - it's left to the results`() = uiTest(TestScreen(411, 891)) {
+        val home = listOf(H, H, H, H)
+        val last = GameEvent.Moved(0, 3, Move(0, 53, 56), finished = true)
+        show(state(home, listOf(Y, Y, 0, 9), home, listOf(Y, Y, Y, 4)).copy(phase = TurnPhase.Finished, finishingOrder = listOf(2, 0, 3, 1), lastEvent = last))
+        listOf(
+            "Red yard, empty",
+            "Green yard, 2 pawns waiting",
+            "Yellow yard, 1st place",
+            "Blue yard, 3 pawns waiting",
+        ).forEach { compose.onNodeWithContentDescription(it).assertExists() }
+    }
+
+    @Test
     fun `with house rules - a guarded start is safe for its colour alone - and a blockade is said as one`() = uiTest(TestScreen(411, 891)) {
         val rules = GameMode.CLASSIC.rules.withHouseRules(setOf(HouseRule.GUARDED_STARTS, HouseRule.BLOCKADES))
         val new = GameState.new(GameMode.CLASSIC, 4, rules = rules)
