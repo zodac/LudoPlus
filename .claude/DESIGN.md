@@ -533,8 +533,9 @@ in `GameRecordRepository.statistics`, off the main thread. Each figure is read w
         or caught by a ghost), Hungry For 6s (every pawn of player 1's out of the yard before any other player, a partner
         included, has brought one out), Midnight Run (a new game from midnight to 6am), One By One (every pawn home, none
         ever brought out with another on the track, by a move or Call Up, banked or not, seen from the first roll; one in
-        its home column is off the track), The Great Escape (all four pawns out together, each brought out within the last
-        four turns), and Time Flies (an hour of one game on screen).
+        its home column is off the track, and it's earned as the last pawn enters its home column), The Great Escape (all
+        four pawns out together, each brought out within the last four turns), and Time Flies (an hour of one game on
+        screen).
     - Wire To Wire needs the whole game seen (from player 1's first roll). A game continued from its save still has it
         seen, by what the tracker kept (below); only one saved without that, by an older app, can't earn it.
     - Opening About (Who Made This?) earns a hidden one. So does tapping the menu's logo pawn (Can't Wait To Get Going,

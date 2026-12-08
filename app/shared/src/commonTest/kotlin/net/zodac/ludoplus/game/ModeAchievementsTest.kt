@@ -207,12 +207,12 @@ class ModeAchievementsTest {
 
     @Test
     fun `One By One brings every pawn home with no other on the track as one comes out - a capture starting one again - seen from the start`() {
-        /** From the first roll: [others] on the board as another pawn comes out, the last then 2 from home. */
+        /** From the first roll: [others] on the board as another pawn comes out, the last then 2 from its home column. */
         fun game(others: Int, mode: GameMode = GameMode.CLASSIC, seen: Boolean = true): Set<Achievement> {
             val steps = Steps(game(mode))
             if (seen) steps.roll(1)
             steps.skip { red { it.copy(pawns = listOf(HOME, others, Y, Y), turns = 20) }.copy(current = RED, rollingAgain = false) }.play(6, pawn = 2)
-            return steps.skip { red { it.copy(pawns = listOf(HOME, HOME, HOME, HOME - 2), turns = 60) }.copy(current = RED, rollingAgain = false, rollAgainRun = 0) }.play(2, pawn = 3).earned
+            return steps.skip { red { it.copy(pawns = listOf(HOME, HOME, HOME, COLUMN - 2), turns = 60) }.copy(current = RED, rollingAgain = false, rollAgainRun = 0) }.play(2, pawn = 3).earned
         }
         assertTrue(ONE_BY_ONE in game(others = HOME))
         assertTrue(ONE_BY_ONE in game(others = Y))
@@ -227,13 +227,23 @@ class ModeAchievementsTest {
     }
 
     @Test
+    fun `One By One is earned as the last pawn enters its home column - not while one is still on the track`() {
+        val steps = Steps(game(GameMode.CLASSIC)).roll(1)
+        steps.skip { red { it.copy(pawns = listOf(HOME, HOME, COLUMN - 1, COLUMN - 1), turns = 60) }.copy(current = RED, rollingAgain = false, rollAgainRun = 0) }.play(2, pawn = 2)
+        assertFalse(ONE_BY_ONE in steps.earned)
+        steps.skip { copy(current = RED, rollingAgain = false, rollAgainRun = 0) }.play(1, pawn = 3)
+        assertTrue(ONE_BY_ONE in steps.earned)
+        assertEquals(listOf(HOME, HOME, COLUMN + 1, COLUMN), steps.state.players[RED].pawns)
+    }
+
+    @Test
     fun `One By One is earned in a game continued from its save - as it would have been had it never stopped`() {
         /** From the first roll, one pawn home with [others] on the board as another comes out, then saved: continued, the last brought home. */
         fun continued(others: Int): Set<Achievement> {
             val before = Steps(game(GameMode.CLASSIC)).roll(1)
             before.skip { red { it.copy(pawns = listOf(HOME, others, Y, Y), turns = 20) }.copy(current = RED, rollingAgain = false) }.play(6, pawn = 2)
             val after = Steps(before.state, memory = before.tracker.memory())
-            return after.skip { red { it.copy(pawns = listOf(HOME, HOME, HOME, HOME - 2), turns = 60) }.copy(current = RED, rollingAgain = false, rollAgainRun = 0) }.play(2, pawn = 3).earned
+            return after.skip { red { it.copy(pawns = listOf(HOME, HOME, HOME, COLUMN - 2), turns = 60) }.copy(current = RED, rollingAgain = false, rollAgainRun = 0) }.play(2, pawn = 3).earned
         }
         assertTrue(ONE_BY_ONE in continued(others = COLUMN))
         assertFalse(ONE_BY_ONE in continued(others = 30))
@@ -243,7 +253,7 @@ class ModeAchievementsTest {
     fun `One By One isn't a game where Call Up brought one out`() {
         val steps = Steps(game(GameMode.CHAOS)).roll(1)
         steps.skip { red { it.copy(pawns = listOf(1, Y, Y, Y)) }.copy(current = RED, rollingAgain = false, powerUps = mapOf(3 to PowerUp.CALL_UP)) }.play(2)
-        steps.skip { red { it.copy(pawns = listOf(HOME, HOME, HOME, HOME - 2)) }.copy(current = RED, rollingAgain = false, rollAgainRun = 0, powerUps = emptyMap()) }.play(2, pawn = 3)
+        steps.skip { red { it.copy(pawns = listOf(HOME, HOME, HOME, COLUMN - 2)) }.copy(current = RED, rollingAgain = false, rollAgainRun = 0, powerUps = emptyMap()) }.play(2, pawn = 3)
         assertFalse(ONE_BY_ONE in steps.earned)
     }
 
@@ -255,7 +265,7 @@ class ModeAchievementsTest {
             val taking = steps.skip { red { it.copy(pawns = listOf(4, others, others, others), callUps = 1) }.copy(current = GREEN, rollingAgain = false, powerUps = emptyMap()) }
             taking.skip { copy(players = players.mapIndexed { i, side -> if (i == GREEN) side.copy(pawns = listOf(41, Y, Y, Y)) else side }) }.play(2)
             assertEquals(0, steps.state.players[RED].pawns[0])
-            steps.skip { red { it.copy(pawns = listOf(HOME, HOME, HOME, HOME - 2)) }.copy(current = RED, rollingAgain = false, rollAgainRun = 0, powerUps = emptyMap()) }.play(2, pawn = 3)
+            steps.skip { red { it.copy(pawns = listOf(HOME, HOME, HOME, COLUMN - 2)) }.copy(current = RED, rollingAgain = false, rollAgainRun = 0, powerUps = emptyMap()) }.play(2, pawn = 3)
             return steps.earned
         }
         assertFalse(ONE_BY_ONE in game(others = 30))
