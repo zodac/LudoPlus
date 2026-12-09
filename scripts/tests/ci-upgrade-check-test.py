@@ -192,6 +192,13 @@ class UpgradeCheckTest(unittest.TestCase):
         self.assertTrue(check.ready_to_leave(board(*wasted)))
         self.assertEqual([], check.differences(check.snapshot(board(*LEFT)), check.snapshot(board(*wasted))))
 
+    def test_a_die_whose_move_is_made_is_the_die_and_rolls_on_the_players_turn(self):
+        spent = replaced(LEFT, "Die showing 4", ("", "Die showing 4, moved", "true"))
+        self.assertTrue(check.has_board(board(*spent)))
+        self.assertEqual("Die showing 4, moved", check.player_action(board(*spent)).get("content-desc"))
+        self.assertTrue(check.ready_to_leave(board(*spent)))
+        self.assertEqual([], check.differences(check.snapshot(board(*LEFT)), check.snapshot(board(*spent))))
+
     def test_the_players_action_is_the_rollable_die_else_a_movable_place(self):
         self.assertEqual("Die showing 4", check.player_action(board(*LEFT)).get("content-desc"))
         moving = replaced(LEFT, "Die showing 4", ("", "Die showing 6", "false"))

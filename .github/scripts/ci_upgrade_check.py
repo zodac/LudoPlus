@@ -41,8 +41,9 @@ START_GAME_LABELS = ("Start Game",)
 CONTINUE_LABELS = ("Continue",)
 CRASH_TITLE_LABELS = ("Something went wrong",)
 # The die (GameDie), whatever it shows; a button only while the player can roll it. A roll with no move adds ", no move"
-# until the next roll, the player's own included (releases from 1.5.0).
-DIE_DESCRIPTION = re.compile(r"Die( showing \d+)?(, no move)?$")
+# until the next roll, the player's own included (releases from 1.5.0), and a die whose move is made adds ", moved" until
+# the next roll (releases after 1.5.2).
+DIE_DESCRIPTION = re.compile(r"Die( showing \d+)?(, no move|, moved)?$")
 # The board's places for a screen reader (BoardSemantics): each yard, track square, and home-column square, and home.
 # A place is a button only while it holds a pawn the player can move. TEMPORARY: releases up to 1.3.0 call a place on the
 # track or in a home column a "Square", and later ones a "Tile". Once a release that says "Tile" is the last one, no

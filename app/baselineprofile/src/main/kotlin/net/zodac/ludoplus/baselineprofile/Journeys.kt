@@ -200,15 +200,18 @@ private fun MacrobenchmarkScope.hasText(text: String): Boolean = device.hasObjec
 /** The menu's "LudoPlus" wordmark (AppLogo): only the menu shows it, so its going says the menu has. */
 private val MENU = By.text("LudoPlus")
 
-/** The die, whatever it shows (", no move" after a roll with none, until the next roll): on screen means the board is. */
-private val DIE = By.desc(Pattern.compile("Die( showing \\d)?(, no move)?"))
+/**
+ * The die, whatever it shows (", no move" after a roll with none, and ", moved" once its move is made, each until the next
+ * roll): on screen means the board is.
+ */
+private val DIE = By.desc(Pattern.compile("Die( showing \\d)?(, no move|, moved)?"))
 
 /**
  * What the player can act on: the die while it can be rolled (a button only then, GameDie), or a square with a pawn that
  * can be moved (the board's squares are buttons only then, BoardSemantics) - a yard, a track square, or a home column
  * square, in any colour. One selector, as each lookup reads the whole screen.
  */
-private val PLAYERS_ACTION = By.clickable(true).desc(Pattern.compile("Die( showing \\d)?(, no move)?|(.* yard|Tile \\d+|.* home column).*", Pattern.DOTALL))
+private val PLAYERS_ACTION = By.clickable(true).desc(Pattern.compile("Die( showing \\d)?(, no move|, moved)?|(.* yard|Tile \\d+|.* home column).*", Pattern.DOTALL))
 
 private val GAME_OVER = By.text("Game Over")
 
