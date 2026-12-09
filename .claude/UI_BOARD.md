@@ -169,7 +169,7 @@ whose turn it is has an outline in their colour.
     - The card whose popup is up has a dashed outline in its player's colour, as DiceFive's viewed
         tab had (the maintainer, 2026-11-25), in place of the solid one if it's also their turn. Its spoken twin is the name the popup's
         totals start with.
-    - `AppTooltip(wide = true)`: a rich tooltip's width, 8dp clear of the screen's edges. It scrolls where a large font makes it
+    - `AppTooltip(wide = true)`: a rich tooltip's width, 8dp clear of the screen's edges, as every tooltip is. It scrolls where a large font makes it
         taller than the screen.
 - **Names** are held to the most players' cap (`model/NameWidth.kt`: 8), in widths, not UTF-16 units: full-width
     characters count two, combining marks none. CPU names are shorter, so the cap never

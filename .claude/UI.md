@@ -565,7 +565,8 @@ Nothing shows it yet; anything that marks a mode by colour uses it.
 - **Every tooltip is `AppTooltip`**, never `TooltipBox` directly.
     - `rememberAppTooltipState()` lets a tap show one.
     - Pass `message`, or `body` for a custom layout.
-    - The deprecated `rememberPlainTooltipPositionProvider` (no replacement until 1.5.0) is suppressed once, there.
+    - Its own placement (`TooltipPosition`): centred on the anchor, above it where there's room or else below, and 8dp
+        clear of the window's edges, so one by an edge tile stays on screen. Material's plain provider doesn't clamp.
     - `TooltipBox`'s anchor merges its content and drops the role, so put `Role.Button` on the tooltip's modifier too.
 - **No `@Preview`s that build a view model.** A view model takes its repositories as
     required, and the app ships no fakes, so a preview can't make one. Use the `render` skill instead.

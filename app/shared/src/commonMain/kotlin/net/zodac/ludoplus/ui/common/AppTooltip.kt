@@ -59,11 +59,9 @@ fun rememberAppTooltipState(persistent: Boolean = false): AppTooltipState {
  * something else too, such as a tap: `state.show()` in a coroutine. Give the content a matching action
  * for a screen reader - a tooltip isn't announced, so it can't be the only way to reach what it says.
  * With [focusable] false, a tap outside it reaches what's under it (as well as closing it) instead of only closing it.
- * [wide] is for a layout too big for a plain tooltip: up to a rich tooltip's width, and kept clear of the screen's edges.
+ * [wide] is for a layout too big for a plain tooltip: up to a rich tooltip's width, and further from its anchor.
+ * Every tooltip is kept clear of the window's edges, so one over an anchor at the edge (a board tile) stays on screen.
  */
-// rememberPlainTooltipPositionProvider is deprecated in favour of rememberTooltipPositionProvider,
-// which doesn't exist yet in material3 1.4.0 - it arrives with the 1.5.0 line. Swap it over then.
-@Suppress("DEPRECATION")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppTooltip(
@@ -75,10 +73,12 @@ fun AppTooltip(
     wide: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val margin = with(LocalDensity.current) { WIDE_TOOLTIP_MARGIN.roundToPx() }
+    val density = LocalDensity.current
+    val gap = with(density) { (if (wide) WIDE_TOOLTIP_GAP else TOOLTIP_GAP).roundToPx() }
+    val edge = with(density) { TOOLTIP_EDGE_MARGIN.roundToPx() }
     val shape = if (wide) MaterialTheme.shapes.medium else MaterialTheme.shapes.small
     TooltipBox(
-        positionProvider = if (wide) remember(margin) { WideTooltipPosition(margin) } else TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        positionProvider = remember(gap, edge) { TooltipPosition(gap, edge) },
         tooltip = {
             // Raised off the dark page by a lighter container, a gold outline and a shadow - branded
             // (gold is the app's one accent) yet plainly not part of the content it floats over. The
@@ -128,22 +128,27 @@ fun AppTooltip(
     content: @Composable () -> Unit,
 ) = AppTooltip(AnnotatedString(message), modifier, state, enabled, content)
 
-/** Centred on its anchor, above it where there's room or else below, and [margin] pixels clear of it and of the window's edges. */
-private class WideTooltipPosition(private val margin: Int) : PopupPositionProvider {
+/**
+ * Centred on its anchor, above it where there's room or else below, [gap] pixels from it, and [edge] pixels clear of the
+ * window's edges.
+ */
+internal class TooltipPosition(private val gap: Int, private val edge: Int) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
         val x = anchorBounds.center.x - popupContentSize.width / 2
-        val above = anchorBounds.top - margin - popupContentSize.height
-        val y = if (above >= margin) above else anchorBounds.bottom + margin
+        val above = anchorBounds.top - gap - popupContentSize.height
+        val y = if (above >= edge) above else anchorBounds.bottom + gap
         return IntOffset(x.within(windowSize.width - popupContentSize.width), y.within(windowSize.height - popupContentSize.height))
     }
 
     private fun Int.within(room: Int): Int {
-        val least = margin.coerceAtMost(maxOf(room, 0))
-        return coerceIn(least, maxOf(room - margin, least))
+        val least = edge.coerceAtMost(maxOf(room, 0))
+        return coerceIn(least, maxOf(room - edge, least))
     }
 }
 
-private val WIDE_TOOLTIP_MARGIN = 8.dp
+private val TOOLTIP_GAP = 4.dp
+private val WIDE_TOOLTIP_GAP = 8.dp
+private val TOOLTIP_EDGE_MARGIN = 8.dp
 private val TOOLTIP_OUTLINE = 1.dp
 private val TOOLTIP_ELEVATION = 6.dp
 
