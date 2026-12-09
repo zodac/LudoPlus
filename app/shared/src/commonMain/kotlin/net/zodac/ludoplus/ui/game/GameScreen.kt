@@ -1061,21 +1061,24 @@ private fun TurnPanel(
     val canRoll = phase == TurnPhase.AwaitingRoll && settled && unshown == null && !game.currentPlaysElsewhere && (tutorial == null || rollStep)
     // A roll with no move is faded once the die lands, on its roller's turn, until the next roll.
     val wasted = state.lastEvent.let { it is GameEvent.NoMove || it is GameEvent.RollAgainLimit }
+    // One die is faded once its move has been made and its pawn has landed, too, until the next roll: it's spent unless a
+    // move still awaits it.
+    val spent = wasted || settled && roll != null && (phase !is TurnPhase.AwaitingMove || phase.free)
     val seat = state.players[unshown?.player ?: state.current].seat
     val turnColour = (seatColours.getOrNull(seat) ?: PlayerColour.defaultFor(seat)).color
     // The screen's own left or right: a Row starts at the right in a right-to-left language.
     val dieFirst = (LocalDieSide.current == DieSide.LEFT) == (LocalLayoutDirection.current == LayoutDirection.Ltr)
     val die = @Composable {
         if (state.rules.dice > 1) {
-            TwoDice(state, canRoll, onRoll, dice, dieSize, turnColour, wasted)
+            TwoDice(state, canRoll, onRoll, dice, dieSize, turnColour, wasted, settled)
         } else {
             GameDie(
                 value = roll,
                 roll = state.lastEvent.takeIf { it !is GameEvent.Moved },
                 canRoll = canRoll,
                 onRoll = onRoll,
-                used = wasted,
-                usedSpoken = stringResource(Res.string.game_die_no_move_spoken),
+                used = spent,
+                usedSpoken = stringResource(if (wasted) Res.string.game_die_no_move_spoken else Res.string.game_die_used_spoken),
                 ringColour = turnColour,
                 turnRing = true,
                 modifier = Modifier
@@ -1190,14 +1193,13 @@ class DiceChoice(val selected: Int? = null, val onSelect: ((Int) -> Unit)? = nul
 /**
  * Two dice side by side, each a little smaller than one die, showing the roll: the one awaiting its moves
  * ([TurnPhase.AwaitingMove.rolled]), or the last one rolled, kept until the next. A die is faded once its move is made
- * (of a double, the first die first), and stays faded after the roll's last move, until the next roll; while
- * both are still to move, a tap on one picks it for the next move (ringed in full in [turnColour], the turn's ring
- * faint round the other), and TalkBack hears "First die showing 3,
- * selected". Before a roll, a tap on either rolls both. A roll with no move ([wasted]) fades both once they land, before
+ * and its pawn has landed ([settled]; of a double, the first die first), and stays faded after the roll's last move,
+ * until the next roll; while both are still to move, a tap on one picks it for the next move (ringed in full in
+ * [turnColour], the turn's ring faint round the other), and TalkBack hears "First die showing 3, selected". Before a roll, a tap on either rolls both. A roll with no move ([wasted]) fades both once they land, before
  * the turn passes on, until the next roll: "First die showing 3, no move".
  */
 @Composable
-private fun TwoDice(state: GameState, canRoll: Boolean, onRoll: () -> Unit, choice: DiceChoice, dieSize: Dp, turnColour: Color, wasted: Boolean) {
+private fun TwoDice(state: GameState, canRoll: Boolean, onRoll: () -> Unit, choice: DiceChoice, dieSize: Dp, turnColour: Color, wasted: Boolean, settled: Boolean) {
     val phase = (state.phase as? TurnPhase.AwaitingMove)?.takeUnless { it.free }
     val current = phase?.rolled ?: lastDice(state.lastEvent)
     var kept by remember { mutableStateOf(current) }
@@ -1219,6 +1221,11 @@ private fun TwoDice(state: GameState, canRoll: Boolean, onRoll: () -> Unit, choi
     // Matched from the second die back, so of a double the first die fades first, as with two different dice.
     val unmoved = left?.toMutableList()
     val used = listOf(1, 0).map { index -> wasted || unmoved != null && shown != null && !unmoved.remove(shown[index]) }.reversed()
+    // While its pawn is still on its way, the die a move used isn't faded yet, though it can't be picked.
+    val landing = (event as? GameEvent.Moved)?.takeIf { !settled && !it.move.free }
+    val fadedLeft = landing?.let { moved -> left?.plus(moved.roll) } ?: left
+    val unfaded = fadedLeft?.toMutableList()
+    val faded = listOf(1, 0).map { index -> wasted || unfaded != null && shown != null && !unfaded.remove(shown[index]) }.reversed()
     val selectedIndex = shown?.indices?.firstOrNull { !used[it] && shown[it] == choice.selected }
     val tumble = state.lastEvent.takeIf { it !is GameEvent.Moved }
     val names = listOf(Res.string.game_die_first_cd, Res.string.game_die_second_cd)
@@ -1238,7 +1245,7 @@ private fun TwoDice(state: GameState, canRoll: Boolean, onRoll: () -> Unit, choi
                 onRoll = onRoll,
                 modifier = Modifier.size(dieSize * TWO_DICE_SCALE),
                 description = description,
-                used = used[index],
+                used = faded[index],
                 usedSpoken = stringResource(if (wasted) Res.string.game_die_no_move_spoken else Res.string.game_die_used_spoken),
                 selected = index == selectedIndex && choice.onSelect != null,
                 onSelect = choice.onSelect?.takeIf { !used[index] && value != null && index != selectedIndex }?.let { pick -> { pick(value!!) } },

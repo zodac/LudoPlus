@@ -71,8 +71,8 @@ val LocalDieLongPress = compositionLocalOf<(() -> Unit)?> { null }
  * unless the Die roll motion is off ([MotionGroup.DIE_ROLL]). A style that tumbles itself (the D20, the Egg) turns
  * through its own solid instead, from the tumble's clock ([LocalDieTumbleMillis]). TalkBack hears only the result.
  *
- * One of two dice ([TwoDice]) says which it is in its [description]. A die is faded once [used] (of two, once its move is
- * made; any die, once its roll has no move), and TalkBack hears [usedSpoken] after the rest: not while it tumbles, so
+ * One of two dice ([TwoDice]) says which it is in its [description]. A die is faded once [used] (once its move is
+ * made and its pawn has landed, until the next roll; any die, once its roll has no move), and TalkBack hears [usedSpoken] after the rest: not while it tumbles, so
  * neither gives the roll away before the die lands. While [onSelect] is set
  * it is a button choosing the die the next move uses, ringed in full once [selected].
  */

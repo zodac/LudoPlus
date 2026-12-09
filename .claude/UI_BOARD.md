@@ -190,8 +190,12 @@ whose turn it is has an outline in their colour.
 - `GameDie` draws the player's die style, with a ring in the turn's colour: in full while it can be rolled, and faint the
     rest of the turn. It can't be rolled until the last action has played out (`GameViewModel.settled`: the die's tumble, a
     pawn's move, a ghost's drift, or squares vanishing). Two Dice draws two, at 0.8 of the size; a tap on one picks it
-    for the next move (`TwoDice`). Each fades as its move is made, by hand or for the player, and stays faded after the
+    for the next move (`TwoDice`). Each fades once its move is made, by hand or for the player, and its pawn has landed
+    (`settled`, as the ring passes on; the maintainer, 2026-12-10), and stays faded after the
     roll's last move until the next roll; a die left with no move isn't faded (the maintainer, 2026-12-05).
+- **One die fades once its move is made** and its pawn has landed (the maintainer, 2026-12-10), as a moved one of two
+    does, and stays faded until the next roll, so the next player's ring goes round a spent die, not a fresh one: TalkBack hears "Die showing 4, moved".
+    A pawn out free leaves it faded.
 - **A roll with no move** (or that ends a run of 6s) is seen before it counts (the maintainer, 2026-11-25): while the die
     tumbles (`GameViewModel.actionShown`) the turn stays its roller's, in the line ("Alex is rolling."), the die's ring, the
     card, and the yard, and the log doesn't tell of it. One that passes the turn on is shown for `TURN_PASSED_MILLIS` more.

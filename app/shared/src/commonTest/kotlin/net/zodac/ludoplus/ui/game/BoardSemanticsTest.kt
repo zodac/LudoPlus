@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.font.FontWeight
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import net.zodac.ludoplus.Showcase
@@ -74,11 +75,11 @@ class BoardSemanticsTest : UiTest() {
     private var rolls = 0
     private var backs = 0
 
-    private fun show(state: GameState, log: List<LogEntry> = emptyList(), actionShown: Boolean = true, reviewing: Boolean = false) {
+    private fun show(state: GameState, log: List<LogEntry> = emptyList(), actionShown: Boolean = true, reviewing: Boolean = false, settled: Boolean = true) {
         val game = StartedGame(state.mode, players, state, first = 0, log = log)
         showcase.show {
             CompositionLocalProvider(LocalPlatformServices provides SilentPlatformServices) {
-                LudoPlusTheme { GameContent(game, onRoll = { rolls++ }, onMove = { moved += it.pawn }, onBack = { backs++ }, onResults = {}, actionShown = actionShown, reviewing = reviewing) }
+                LudoPlusTheme { GameContent(game, onRoll = { rolls++ }, onMove = { moved += it.pawn }, onBack = { backs++ }, onResults = {}, actionShown = actionShown, reviewing = reviewing, settled = settled) }
             }
         }
     }
@@ -467,24 +468,36 @@ class BoardSemanticsTest : UiTest() {
     }
 
     @Test
-    fun `two dice - each fades as its move is made - and both stay faded once the roll is moved - but a die with no move left does not`() =
+    fun `two dice - each fades once its move is made and its pawn has landed - and both stay faded once the roll is moved - but a die with no move left does not`() =
         uiTest(TestScreen(411, 891)) {
             val new = GameState.new(GameMode.TWO_DICE, 4)
             fun rolled(red: List<Int>, dice: List<Int>) =
                 LudoEngine.applyDice(new.copy(players = new.players.mapIndexed { i, p -> p.copy(pawns = if (i == 0) red else listOf(Y, Y, Y, Y)) }), dice)
             var state by mutableStateOf(rolled(listOf(10, Y, Y, Y), listOf(3, 5)))
+            var settled by mutableStateOf(true)
             showcase.show {
                 CompositionLocalProvider(LocalPlatformServices provides SilentPlatformServices) {
-                    LudoPlusTheme { GameContent(StartedGame(GameMode.TWO_DICE, players, state, first = 0), onRoll = {}, onMove = {}, onBack = {}, onResults = {}) }
+                    LudoPlusTheme { GameContent(StartedGame(GameMode.TWO_DICE, players, state, first = 0), onRoll = {}, onMove = {}, onBack = {}, onResults = {}, settled = settled) }
                 }
             }
+            // The pawn still on its way, its die waits.
+            settled = false
             state = LudoEngine.move(state, Move(0, 10, 15, roll = 5))
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("Second die showing 5").assertExists()
+            compose.onNodeWithContentDescription("First die showing 3").assertExists()
+            settled = true
             compose.waitForIdle()
             compose.onNodeWithContentDescription("Second die showing 5, moved").assertExists()
             compose.onNodeWithContentDescription("First die showing 3").assertExists()
+            settled = false
             state = LudoEngine.move(state, Move(0, 15, 18, roll = 3))
             compose.waitForIdle()
             assertEquals(TurnPhase.AwaitingRoll, state.phase)
+            compose.onNodeWithContentDescription("First die showing 3").assertExists()
+            compose.onNodeWithContentDescription("Second die showing 5, moved").assertExists()
+            settled = true
+            compose.waitForIdle()
             compose.onNodeWithContentDescription("First die showing 3, moved").assertExists()
             compose.onNodeWithContentDescription("Second die showing 5, moved").assertExists()
 
@@ -719,6 +732,26 @@ class BoardSemanticsTest : UiTest() {
         compose.mainClock.advanceTimeBy(DIE_TUMBLE_MILLIS.toLong())
         compose.onNodeWithContentDescription("Die showing 4, no move").assertExists()
         compose.onNodeWithContentDescription("Alex is rolling.").assertExists()
+    }
+
+    @Test
+    fun `one die fades once its move is made and its pawn has landed - for the next player's turn too - until the next roll`() = uiTest(TestScreen(411, 891)) {
+        val rolled = LudoEngine.applyRoll(state(listOf(4, Y, Y, Y)), 3)
+        show(rolled)
+        compose.onNodeWithContentDescription("Die showing 3").assertExists()
+
+        val moved = LudoEngine.move(rolled, 0)
+        assertEquals(1, moved.current)
+        val log = listOf(LogEntry(assertNotNull(moved.lastEvent)))
+        // The pawn still on its way, as the turn's ring, the die waits.
+        show(moved, log, actionShown = false, settled = false)
+        compose.onNodeWithContentDescription("Die showing 3").assertExists()
+        show(moved, log)
+        compose.onNodeWithContentDescription("Die showing 3, moved").assertExists()
+
+        // A 6, so Gambit has a move: one out of the yard.
+        show(LudoEngine.applyRoll(moved, 6))
+        compose.onNodeWithContentDescription("Die showing 6").assertExists()
     }
 
     private fun GameEvent.rollOf() = when (this) {
