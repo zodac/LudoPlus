@@ -44,13 +44,15 @@ class FreePawnTimerTest : UiTest() {
     }
 
     @Test
-    fun `on the yards of those with no pawn ever out - from the game's first pawn out - not on its player's`() = uiTest {
+    fun `on the yards of those with no pawn ever out - growing into view from the game's first pawn out - not on its player's`() = uiTest {
         val state = show(game(first = false))
         assertEquals(emptyList(), yardsShown())
         state.value = game()
         waitForIdle()
-        mainClock.advanceTimeByFrame()
-        assertEquals(listOf(1, 2, 3), yardsShown())
+        val along = yardsAlong(FREE_TIMER_GROW_MILLIS)
+        assertEquals(emptyList(), along.first())
+        assertTrue(along.indexOfFirst { it == listOf(1, 2, 3) } > 1, "Never grew, or there at once: $along")
+        assertEquals(listOf(1, 2, 3), along.last())
     }
 
     @Test
@@ -66,7 +68,7 @@ class FreePawnTimerTest : UiTest() {
     }
 
     @Test
-    fun `it goes as the roll ending the 5th turn is shown - the pawn then coming out free - not before`() = uiTest {
+    fun `it shrinks away as the roll ending the 5th turn is shown - the pawn then coming out free - not before`() = uiTest {
         val fifth = game().let { it.copy(players = it.players.mapIndexed { i, side -> if (i == 1) side.copy(turns = 4) else side }) }
         val shown = mutableStateOf(true)
         val state = show(fifth, shown)
@@ -77,12 +79,14 @@ class FreePawnTimerTest : UiTest() {
         assertEquals(listOf(1, 2, 3), yardsShown())
         shown.value = true
         waitForIdle()
-        mainClock.advanceTimeByFrame()
-        assertEquals(listOf(2, 3), yardsShown())
+        val along = yardsAlong(FREE_TIMER_SHRINK_MILLIS)
+        assertEquals(listOf(1, 2, 3), along.first())
+        assertTrue(along.indexOfFirst { it == listOf(2, 3) } > 1, "Never shrank away, or gone at once: $along")
+        assertEquals(listOf(2, 3), along.last())
     }
 
     @Test
-    fun `it goes as a roll brings out a pawn - once the roll is shown - not before`() = uiTest {
+    fun `it shrinks away as a roll brings out a pawn - once the roll is shown - not before`() = uiTest {
         val shown = mutableStateOf(true)
         val state = show(game(), shown)
         shown.value = false
@@ -92,8 +96,10 @@ class FreePawnTimerTest : UiTest() {
         assertEquals(listOf(1, 2, 3), yardsShown())
         shown.value = true
         waitForIdle()
-        mainClock.advanceTimeByFrame()
-        assertEquals(listOf(2, 3), yardsShown())
+        val along = yardsAlong(FREE_TIMER_SHRINK_MILLIS)
+        assertEquals(listOf(1, 2, 3), along.first())
+        assertTrue(along.indexOfFirst { it == listOf(2, 3) } > 1, "Never shrank away, or gone at once: $along")
+        assertEquals(listOf(2, 3), along.last())
     }
 
     @Test
@@ -121,6 +127,9 @@ class FreePawnTimerTest : UiTest() {
         mainClock.advanceTimeByFrame()
         return state
     }
+
+    /** The seats whose yards show the stopwatch ([yardsShown]) each frame for [millis], and a little after. */
+    private fun ComposeUiTest.yardsAlong(millis: Int): List<List<Int>> = List((millis + 100) / FRAME) { yardsShown().also { mainClock.advanceTimeByFrame() } }
 
     /** The seats whose yards show the stopwatch: its face, ink or the player's colour of turns left, where the yard's court is ivory. */
     private fun ComposeUiTest.yardsShown(): List<Int> = (0..3).filter { seat -> faceAt(seat) in setOf(BoardInk, PlayerColour.defaultFor(seat).color) }

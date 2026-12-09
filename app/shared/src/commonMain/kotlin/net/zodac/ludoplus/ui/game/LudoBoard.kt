@@ -1,7 +1,6 @@
 package net.zodac.ludoplus.ui.game
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -126,7 +125,8 @@ private const val HOME_SPARKS = 10
  * ends the game ([playersHome]). Until the game is shown as [over], the yard of
  * the player whose [turn] it is has a ring round its inside edge, and that of one with a power-up in force has it, and how
  * many are left ([InForce]). A yard's stopwatch to a pawn out free stays as it was until the last action has been shown
- * ([actionShown]): its roll's die has settled. Its face sweeps to the turns left. The pawns that [moves] can move
+ * ([actionShown]): its roll's die has settled. Its face sweeps to the turns left; it grows into view as it comes, and shrinks
+ * away as it goes, until a pawn out free has landed. The pawns that [moves] can move
  * are ringed (a partner's too, when the player rolls for one), and a tap near one, or anywhere in its yard, or a screen reader's action on its
  * square ([BoardSemantics]), makes its move ([onMove]). While [swapping], the pawns ringed and tapped are those the move
  * ([Move.swap]) can swap with, once the pawn has landed on the Swap.
@@ -280,7 +280,6 @@ fun LudoBoard(
             if (motion.moving == null && actionShown) shownFreeIn[0] = state.players.indices.map(state::turnsToFreePawn)
             val freeTotal = state.rules.pityRelease
             val freeFaces = rememberFreeTimerFaces(shownFreeIn[0], freeTotal ?: 1)
-            val freeIn = shownFreeIn[0].takeUnless { over || it.all { left -> left == null } }
             val seats = state.players.map { it.seat }
             if (state.rules.powerUps) {
                 val pairs = remember(layout, seats, pawns) { seats.map { layout.yardBadges(it, pawns) } }
@@ -289,7 +288,7 @@ fun LudoBoard(
                     Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { }) { drawInForce(pairs, lones, size.minDimension / layout.size, inForce, textMeasurer, badgesMoving.aside, badgesMoving.gone, badgesMoving.progress.value) }
                 }
             }
-            if (freeIn != null && freeTotal != null) {
+            if (!over && freeTotal != null && freeFaces.any) {
                 val places = remember(layout, seats, pawns) { seats.map { layout.yardLoneBadge(it, pawns) } }
                 Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { }) { drawFreePawnTimers(places, size.minDimension / layout.size, freeFaces, pawnColours, textMeasurer) }
             }
@@ -688,8 +687,9 @@ private fun DrawScope.drawSpark(centre: Offset, size: Float, colour: Color, alph
 }
 
 /**
- * Each player's stopwatch face for [turnsLeft] of [total]: sweeping from what it showed over [FREE_TIMER_MILLIS], or there at once
- * with the Pawn moves motion off ([MotionGroup.PAWN_MOVE]).
+ * Each player's stopwatch for [turnsLeft] of [total]: its face sweeping from what it showed over [FREE_TIMER_MILLIS], growing
+ * into view over [FREE_TIMER_GROW_MILLIS], and shrinking away over [FREE_TIMER_SHRINK_MILLIS]; each there at once with the Pawn
+ * moves motion off ([MotionGroup.PAWN_MOVE]), and as it is where first shown.
  */
 @Composable
 private fun rememberFreeTimerFaces(turnsLeft: List<Int?>, total: Int): FreeTimerFaces {
@@ -697,9 +697,10 @@ private fun rememberFreeTimerFaces(turnsLeft: List<Int?>, total: Int): FreeTimer
     val before = remember { arrayOf(turnsLeft) }
     val from = remember(turnsLeft) { if (reduce) turnsLeft else before[0] }
     SideEffect { before[0] = turnsLeft }
-    val clock = remember(turnsLeft) { Animatable(if (from == turnsLeft) 1f else 0f) }
+    val longest = FreeTimerFaces.LONGEST.toFloat()
+    val clock = remember(turnsLeft) { Animatable(if (from == turnsLeft) longest else 0f) }
     LaunchedEffect(turnsLeft) {
-        if (clock.value < 1f) clock.animateTo(1f, tween(FREE_TIMER_MILLIS, easing = FastOutSlowInEasing))
+        if (clock.value < longest) clock.animateTo(longest, tween(FreeTimerFaces.LONGEST, easing = LinearEasing))
     }
     return FreeTimerFaces(from, turnsLeft, total, clock.asState())
 }

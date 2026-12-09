@@ -92,8 +92,11 @@ The board, the player cards, the die, and the move log. The general rules are in
     their turns starts. It changes only once the roll's die has settled (`actionShown`), the face sweeping to the
     turns left over `FREE_TIMER_MILLIS` (500ms; at once with Pawn moves off), not snapping (the maintainer, 2026-12-10).
     It goes as a roll brings out a pawn of theirs, before they move it (the maintainer, 2026-12-09), and as it reaches 0,
-    the pawn then coming out free (the maintainer, 2026-12-10); it shows 0 only while a blockade keeps that pawn in. It never
-    shows with No Free Release
+    the pawn then coming out free (the maintainer, 2026-12-10); it shows 0 only while a blockade keeps that pawn in. It
+    grows into view over `FREE_TIMER_GROW_MILLIS` (400ms) as the game's first pawn lands, and shrinks away about its middle,
+    count and all, its face sweeping to 0, over `FREE_TIMER_SHRINK_MILLIS` (640ms: the pause before a move made for the
+    player, and the free pawn's hop out), slow at first so it's there until that pawn lands (the maintainer, 2026-12-10);
+    both at once with Pawn moves off. It never shows with No Free Release
     (`FreePawnTimerTest`). The power-ups' places are free there, as no pawn of theirs has been out to take one. TalkBack: "Green
     yard, 4 pawns waiting, a pawn out free after 3 more turns", and at 0 "a pawn due out free" (`BoardSemanticsTest`).
 - **A player with every pawn home** has their yard and start square faded as a knocked-out player's are (`KNOCKED_OUT_FADE`),
