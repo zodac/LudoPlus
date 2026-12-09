@@ -1,5 +1,6 @@
 package net.zodac.ludoplus.ui.game
 
+import androidx.compose.runtime.State
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -13,18 +14,37 @@ import kotlin.math.sin
 import net.zodac.ludoplus.ui.theme.BoardInk
 import net.zodac.ludoplus.ui.theme.BoardIvory
 
+/** How long a stopwatch's face takes to sweep to its turns left. */
+internal const val FREE_TIMER_MILLIS = 500
+
 /**
- * Each player's turns to a pawn out free ([net.zodac.ludoplus.game.GameState.turnsToFreePawn]), of [total], as a stopwatch at
+ * Each player's stopwatch face, of [total] turns: [turnsLeft] now (null for none), swept to from [from] by [progress] (0 to 1).
+ * One that comes or goes, or one shown first, has nothing to sweep from.
+ */
+internal class FreeTimerFaces(val from: List<Int?>, val turnsLeft: List<Int?>, val total: Int, val progress: State<Float>) {
+    /** How much of [player]'s face is filled at [progress]: 0 to 1. */
+    fun filled(player: Int, progress: Float): Float {
+        val left = turnsLeft[player] ?: return 0f
+        val was = from.getOrNull(player) ?: left
+        val turns = was + (left - was) * progress
+        return turns.coerceIn(0f, total.toFloat()) / total
+    }
+}
+
+/**
+ * Each player's turns to a pawn out free ([net.zodac.ludoplus.game.GameState.turnsToFreePawn]), of [FreeTimerFaces.total], as a stopwatch at
  * their [places] in their yards ([BoardLayout.yardLoneBadge]), in their [colours], with the count at its top right as a power-up in force
  * has: its face filled in their colour with what's left, clockwise from the top. Where that's a power-up's place, it's free: a player waiting for
- * one has no power-up in force, as no pawn of theirs has been out to take one. None for a player with none coming (null).
+ * one has no power-up in force, as no pawn of theirs has been out to take one. None for a player with none coming (null). Each
+ * face is as [faces] shows it, sweeping from what it was.
  */
-internal fun DrawScope.drawFreePawnTimers(places: List<YardBadge>, unit: Float, turnsLeft: List<Int?>, colours: List<Color>, total: Int, textMeasurer: TextMeasurer) {
+internal fun DrawScope.drawFreePawnTimers(places: List<YardBadge>, unit: Float, faces: FreeTimerFaces, colours: List<Color>, textMeasurer: TextMeasurer) {
+    val progress = faces.progress.value
     for ((player, badge) in places.withIndex()) {
-        val left = turnsLeft[player] ?: continue
+        val left = faces.turnsLeft[player] ?: continue
         val radius = yardBadgeRadius(badge) * unit
         val centre = badge.centre * unit
-        drawStopwatch(centre, radius, colours[player], left.coerceAtMost(total).toFloat() / total, total)
+        drawStopwatch(centre, radius, colours[player], faces.filled(player, progress), faces.total)
         drawCount(textMeasurer, left, centre + Offset(radius, -radius) * YARD_COUNT_OUT, max(radius * YARD_COUNT_SIZE, unit * PAWN_COUNT_RADIUS))
     }
 }

@@ -531,6 +531,7 @@ fun GameContent(
                     swapping = keepPlace != null,
                     turn = turn,
                     over = over,
+                    actionShown = actionShown,
                 )
             }
             if (width > height) {

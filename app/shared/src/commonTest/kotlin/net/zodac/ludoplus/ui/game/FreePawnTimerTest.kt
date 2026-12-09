@@ -79,14 +79,43 @@ class FreePawnTimerTest : UiTest() {
         assertEquals(listOf(2, 3), along.last())
     }
 
+    @Test
+    fun `it goes as a roll brings out a pawn - once the roll is shown - not before`() = uiTest {
+        val shown = mutableStateOf(true)
+        val state = show(game(), shown)
+        shown.value = false
+        state.value = LudoEngine.applyRoll(game(), 6)
+        waitForIdle()
+        repeat(10) { mainClock.advanceTimeByFrame() }
+        assertEquals(listOf(1, 2, 3), yardsShown())
+        shown.value = true
+        waitForIdle()
+        mainClock.advanceTimeByFrame()
+        assertEquals(listOf(2, 3), yardsShown())
+    }
+
+    @Test
+    fun `its face sweeps to the turns left - not at once`() = uiTest {
+        // Green's from 4 turns left to 3: the face's low left, filled at 4, is ink at 3.
+        fun GameState.greenTurns(turns: Int) = copy(players = players.mapIndexed { i, side -> if (i == 1) side.copy(turns = turns) else side })
+        val green = PlayerColour.defaultFor(1).color
+        val state = show(game().greenTurns(1))
+        assertEquals(green, faceAt(1))
+        state.value = game().greenTurns(2)
+        val along = List((FREE_TIMER_MILLIS + 100) / FRAME) { faceAt(1).also { mainClock.advanceTimeByFrame() } }
+        assertEquals(green, along.first())
+        assertTrue(along.indexOfFirst { it == BoardInk } > 1, "Never swept, or swept at once: $along")
+        assertEquals(BoardInk, along.last())
+    }
+
     private fun GameState.moves() = (phase as TurnPhase.AwaitingMove).moves
 
-    private fun ComposeUiTest.show(start: GameState): MutableState<GameState> {
+    private fun ComposeUiTest.show(start: GameState, actionShown: MutableState<Boolean> = mutableStateOf(true)): MutableState<GameState> {
         val state = mutableStateOf(start)
         mainClock.autoAdvance = false
         setContent {
             LudoPlusTheme {
-                LudoBoard(state.value, List(4) { PlayerColour.defaultFor(it) }, emptyList(), {}, Modifier.size(330.dp).testTag(BOARD))
+                LudoBoard(state.value, List(4) { PlayerColour.defaultFor(it) }, emptyList(), {}, Modifier.size(330.dp).testTag(BOARD), actionShown = actionShown.value)
             }
         }
         mainClock.advanceTimeByFrame()

@@ -1,6 +1,7 @@
 package net.zodac.ludoplus.ui.game
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -124,7 +125,8 @@ private const val HOME_SPARKS = 10
  * ("1st": gold, silver, and bronze for the first three, ivory after, edged in ink), but for the one whose last pawn home
  * ends the game ([playersHome]). Until the game is shown as [over], the yard of
  * the player whose [turn] it is has a ring round its inside edge, and that of one with a power-up in force has it, and how
- * many are left ([InForce]). The pawns that [moves] can move
+ * many are left ([InForce]). A yard's stopwatch to a pawn out free stays as it was until the last action has been shown
+ * ([actionShown]): its roll's die has settled. Its face sweeps to the turns left. The pawns that [moves] can move
  * are ringed (a partner's too, when the player rolls for one), and a tap near one, or anywhere in its yard, or a screen reader's action on its
  * square ([BoardSemantics]), makes its move ([onMove]). While [swapping], the pawns ringed and tapped are those the move
  * ([Move.swap]) can swap with, once the pawn has landed on the Swap.
@@ -149,6 +151,7 @@ fun LudoBoard(
     swapping: Boolean = false,
     turn: Int = state.current,
     over: Boolean = state.isFinished,
+    actionShown: Boolean = true,
 ) {
     val colours = remember(seatColours) { seatColours.map { it?.color } }
     val movable = remember(moves, state, swapping) { moves.mapNotNull { it.picked(state, swapping) }.toSet() }
@@ -272,10 +275,12 @@ fun LudoBoard(
             if (motion.moving == null) shownInForce[0] = state.players.map(::InForce)
             val inForce = shownInForce[0]
             val badgesMoving = rememberBadgesMoving(inForce)
-            // Each player's turns to a pawn out free, on their yards: likewise, so it goes as the pawn comes out.
-            if (motion.moving == null) shownFreeIn[0] = state.players.indices.map(state::turnsToFreePawn)
-            val freeIn = shownFreeIn[0].takeUnless { over || it.all { left -> left == null } }
+            // Each player's turns to a pawn out free, on their yards: likewise, so it goes as the pawn comes out, and as it was
+            // until the roll is shown, so it counts down, or goes, as the die settles.
+            if (motion.moving == null && actionShown) shownFreeIn[0] = state.players.indices.map(state::turnsToFreePawn)
             val freeTotal = state.rules.pityRelease
+            val freeFaces = rememberFreeTimerFaces(shownFreeIn[0], freeTotal ?: 1)
+            val freeIn = shownFreeIn[0].takeUnless { over || it.all { left -> left == null } }
             val seats = state.players.map { it.seat }
             if (state.rules.powerUps) {
                 val pairs = remember(layout, seats, pawns) { seats.map { layout.yardBadges(it, pawns) } }
@@ -286,7 +291,7 @@ fun LudoBoard(
             }
             if (freeIn != null && freeTotal != null) {
                 val places = remember(layout, seats, pawns) { seats.map { layout.yardLoneBadge(it, pawns) } }
-                Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { }) { drawFreePawnTimers(places, size.minDimension / layout.size, freeIn, pawnColours, freeTotal, textMeasurer) }
+                Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { }) { drawFreePawnTimers(places, size.minDimension / layout.size, freeFaces, pawnColours, textMeasurer) }
             }
             // The pawns standing still, on a layer of their own: drawn again as a move starts and ends, not on its frames.
             val animating = motion.moving
@@ -680,6 +685,23 @@ private fun DrawScope.drawSpark(centre: Offset, size: Float, colour: Color, alph
     }
     drawPath(spark, colour.copy(alpha = alpha))
     drawPath(spark, BoardInk.copy(alpha = alpha), style = Stroke(size * 0.12f, join = StrokeJoin.Round))
+}
+
+/**
+ * Each player's stopwatch face for [turnsLeft] of [total]: sweeping from what it showed over [FREE_TIMER_MILLIS], or there at once
+ * with the Pawn moves motion off ([MotionGroup.PAWN_MOVE]).
+ */
+@Composable
+private fun rememberFreeTimerFaces(turnsLeft: List<Int?>, total: Int): FreeTimerFaces {
+    val reduce = groupReduceMotion(MotionGroup.PAWN_MOVE)
+    val before = remember { arrayOf(turnsLeft) }
+    val from = remember(turnsLeft) { if (reduce) turnsLeft else before[0] }
+    SideEffect { before[0] = turnsLeft }
+    val clock = remember(turnsLeft) { Animatable(if (from == turnsLeft) 1f else 0f) }
+    LaunchedEffect(turnsLeft) {
+        if (clock.value < 1f) clock.animateTo(1f, tween(FREE_TIMER_MILLIS, easing = FastOutSlowInEasing))
+    }
+    return FreeTimerFaces(from, turnsLeft, total, clock.asState())
 }
 
 /**
