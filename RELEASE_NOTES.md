@@ -1,4 +1,0 @@
-- New `Die side` setting to show the die on the left or right of the screen
-- New `Reset leaderboard` setting: deletes every recorded game, emptying the Leaderboard and Statistics
-- The `One By One` achievement is now earned as the last pawn enters its home column, not at the end of the game
-- The pity release stopwatch is now in its player's colour, not gold
