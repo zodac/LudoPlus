@@ -67,7 +67,7 @@ go on the Leaderboard or in Statistics, and earns only the house rules' own achi
 - **# of Pawns**: one to six pawns per player, instead of the mode's own number
 - **Blockades**: two of your pawns on one tile blocks others
 - **Endless 6s**: three 6s doesn't end your turn
-- **Free Start**: pawns can come out on any roll
+- **Free Start**: all pawns begin on their start tile
 - **Guarded Starts**: start tiles only safe for that colour
 - **Must Capture**: you must capture a pawn if possible
 - **No Capture Roll**: no bonus roll on capture

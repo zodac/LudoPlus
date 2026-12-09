@@ -115,7 +115,7 @@ class RulesTextTest : UiTest() {
             "The Yard",
             "Leaving the Yard",
             listOf(
-                "Free Start: Pawns can come out on any roll",
+                "Free Start: All pawns begin on their start tile",
                 "No Free Release: No early release, player must roll a 6",
             ),
             diagram = null,

@@ -39,8 +39,8 @@ subject. Commits go under `[Netplay]`.
         another version), `Lobby` (the seats and who has taken them), `Game` (the whole game, numbered), `Ended`.
     - A version mismatch is refused at `Hello`, with "update the app". Version 3 (2026-11-25): a Swap's landing and its pick
         are two moves, Call Ups are banked, and Colour Rush's stars are claimed. Version 4 (2026-12-07): Out on a 1 and
-        Three Tries removed, and Free Start brings a pawn out at any time, so an older host's game isn't read under
-        other rules.
+        Three Tries removed, and Free Start brings a pawn out at any time. Version 5 (2026-12-10): Free Start starts every
+        pawn on its start square instead. Each so an older host's game isn't read under other rules.
 - **Sessions** (`HostSession`, `GuestSession`): the lobby and the game's messages as pure state machines over a link
     (send, receive, connected): tested without a network.
 - **The transport seam** (`netplay/Netplay.kt`, from slice 1): `host(name)` opens a room and gives a `Hosting`, whose

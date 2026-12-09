@@ -41,7 +41,7 @@ class HouseRuleEngineTest {
         assertEquals(setOf(HouseRule.BLOCKADES, HouseRule.FREE_START), rules.houseRules)
         assertTrue(rules.hasHouseRules)
         assertTrue(rules.blockades)
-        assertTrue(rules.freeStart)
+        assertTrue(rules.startsOut)
     }
 
     @Test
@@ -71,17 +71,16 @@ class HouseRuleEngineTest {
     }
 
     @Test
-    fun `Free Start - any roll brings a pawn out - at any time`() {
-        val three = game(rule = HouseRule.FREE_START).roll(3)
-        assertEquals((0..3).map { Move(pawn = it, from = Y, to = 0) }, three.moves)
-        assertEquals(listOf(Move(pawn = 1, from = Y, to = 0)), game(listOf(HOME, Y, HOME, HOME), rule = HouseRule.FREE_START).roll(2).moves)
-        // With a pawn on the track, or in its home column, one comes out too.
-        val onTrack = (1..3).map { Move(pawn = it, from = Y, to = 0) } + Move(pawn = 0, from = 10, to = 13)
-        assertEquals(onTrack.toSet(), game(listOf(10, Y, Y, Y), rule = HouseRule.FREE_START).roll(3).moves.toSet())
-        val inColumn = (1..3).map { Move(pawn = it, from = Y, to = 0) } + Move(pawn = 0, from = 52, to = 54)
-        assertEquals(inColumn.toSet(), game(listOf(52, Y, Y, Y), rule = HouseRule.FREE_START).roll(2).moves.toSet())
-        // Without it, only a 6.
-        assertEquals(listOf(Move(pawn = 0, from = 10, to = 13)), game(listOf(10, Y, Y, Y)).roll(3).moves)
+    fun `Free Start - every pawn starts on its start square - and one back in the yard still needs a 6`() {
+        val rules = GameRules().withHouseRules(setOf(HouseRule.FREE_START))
+        val new = GameState.new(GameMode.CLASSIC, playerCount = 4, rules = rules)
+        assertEquals(List(4) { listOf(0, 0, 0, 0) }, new.players.map { it.pawns })
+        assertEquals(List(4) { listOf(Y, Y, Y, Y) }, GameState.new(GameMode.CLASSIC, playerCount = 4).players.map { it.pawns })
+        // Any roll moves a pawn off the start square.
+        assertEquals((0..3).map { Move(pawn = it, from = 0, to = 3) }, LudoEngine.applyRoll(new, 3).moves)
+        // A captured pawn, back in its yard, comes out only on a 6.
+        assertEquals(listOf(Move(pawn = 0, from = 10, to = 13)), game(listOf(10, Y, Y, Y), rule = HouseRule.FREE_START).roll(3).moves)
+        assertEquals(Move(pawn = 1, from = Y, to = 0), game(listOf(10, Y, Y, Y), rule = HouseRule.FREE_START).roll(6).moves[1])
     }
 
     @Test

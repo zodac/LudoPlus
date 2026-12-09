@@ -183,8 +183,6 @@ data class GameRules(
      * Otherwise their turns pass them by.
      */
     val rollForPartners: Boolean = true,
-    /** Whether any roll brings a pawn out of the yard, at any time. */
-    val freeStart: Boolean = false,
     /**
      * Once the game's first pawn has come out of a yard, how many turns each other player starts before, if they have never
      * had a pawn out of theirs, one comes out free onto its start square as the last of them ends, before play passes on, to

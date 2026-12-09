@@ -137,7 +137,7 @@ either rolls both, then a tap on a die picks the one the board's pawns move by (
 TalkBack's actions), and a moved die fades. TalkBack: "First die showing 3, selected", "Second die showing 5, moved",
 action "Use this die"; the prompt "Alex rolled 3 and 5. Pick a pawn to move 3." then "Alex has 5 left. Pick a pawn to
 move." (or "Alex has 5 left." when that move makes itself; `IMPLEMENTATION.md`, "Turns"). The CPU picks one move
-at a time, die by die. House rules apply die by die (Free Start), and to the roll (Must Capture across both dice;
+at a time, die by die. House rules apply die by die, and to the roll (Must Capture across both dice;
 Endless 6s makes doubles endless).
 
 **Portals** (`GameRules.portals`, `model/Portal.kt`, `game/Portals.kt`; the maintainer, 2026-11-24, in place of snakes
@@ -282,7 +282,7 @@ the records.
 | No Capture Roll | `no_capture_roll` | `rollAgainOnCapture` | A capture earns no roll |
 | No Home Roll | `no_home_roll` | `rollAgainOnHome` | A pawn home earns no roll |
 | Endless 6s | `endless_sixes` | `rollAgainLimit` | A run of 6s never ends the turn |
-| Free Start | `free_start` | `freeStart` | Any roll leaves the yard, at any time (the maintainer, 2026-12-07; before, only while no pawn was on the board) |
+| Free Start | `free_start` | `startsOut` | Every pawn starts the game on its start square, as in Survival; a captured one goes back to the yard and needs a 6 (the maintainer, 2026-12-10; before, any roll left the yard) |
 | Blockades | `blockades` | `blockades` | Two of one player's pawns on a track square can't be passed or landed on by another's |
 | Must Capture | `must_capture` | `mustCapture` | A roll with a capture allows only captures |
 | Guarded Starts | `guarded_starts` | `guardedStarts` | A start square is safe only for its own seat's pawns |

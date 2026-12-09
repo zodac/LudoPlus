@@ -317,7 +317,7 @@ class SetupTextTest : UiTest() {
             listOf(
                 "Blockades" to "Two of your pawns on one tile blocks others",
                 "Endless 6s" to "Three 6s doesn't end your turn",
-                "Free Start" to "Pawns can come out on any roll",
+                "Free Start" to "All pawns begin on their start tile",
                 "Guarded Starts" to "Start tiles only safe for that colour",
                 "Must Capture" to "You must capture a pawn if possible",
                 "No Capture Roll" to "No bonus roll on capture",

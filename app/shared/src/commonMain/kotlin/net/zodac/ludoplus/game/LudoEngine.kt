@@ -239,8 +239,8 @@ object LudoEngine {
     fun reach(state: GameState, owner: Int, from: Int, roll: Int): Int? =
         destination(state, owner, from, roll)?.let { throughPortals(state, owner, it) }
 
-    /** Whether [roll] brings a pawn out of the yard: one of the rules' exit rolls, or any with a free start. */
-    private fun leavesYard(state: GameState, roll: Int): Boolean = roll in state.rules.yardExitRolls || state.rules.freeStart
+    /** Whether [roll] brings a pawn out of the yard: one of the rules' exit rolls. */
+    private fun leavesYard(state: GameState, roll: Int): Boolean = roll in state.rules.yardExitRolls
 
     /** Whether a pawn at [this] progress is on the board: on the track or in its home column, not in the yard or home. */
     private fun Int.isOnBoard(state: GameState): Boolean = this in 0..<state.board.homeProgress

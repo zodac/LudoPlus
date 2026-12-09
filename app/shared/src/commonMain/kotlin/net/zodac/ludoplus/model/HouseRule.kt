@@ -43,8 +43,8 @@ enum class HouseRule(
     /** A run of 6s never ends the turn ([GameRules.rollAgainLimit]). */
     ENDLESS_SIXES("endless_sixes", Res.string.house_rule_endless_sixes, Res.string.house_rule_endless_sixes_description, { it.copy(rollAgainLimit = null) }),
 
-    /** Any roll leaves the yard, at any time ([GameRules.freeStart]). */
-    FREE_START("free_start", Res.string.house_rule_free_start, Res.string.house_rule_free_start_description, { it.copy(freeStart = true) }),
+    /** Every pawn starts the game on its start square, rather than in its yard ([GameRules.startsOut]). */
+    FREE_START("free_start", Res.string.house_rule_free_start, Res.string.house_rule_free_start_description, { it.copy(startsOut = true) }),
 
     /** Two pawns of one player on a track square block every other player's ([GameRules.blockades]). */
     BLOCKADES("blockades", Res.string.house_rule_blockades, Res.string.house_rule_blockades_description, { it.copy(blockades = true) }),

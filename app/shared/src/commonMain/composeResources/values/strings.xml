@@ -674,7 +674,7 @@
     <string name="house_rule_endless_sixes">Endless 6s</string>
     <string name="house_rule_endless_sixes_description">Three 6s doesn't end your turn</string>
     <string name="house_rule_free_start">Free Start</string>
-    <string name="house_rule_free_start_description">Pawns can come out on any roll</string>
+    <string name="house_rule_free_start_description">All pawns begin on their start tile</string>
     <string name="house_rule_no_pity_release">No Free Release</string>
     <string name="house_rule_no_pity_release_description">No early release, player must roll a 6</string>
     <string name="house_rule_blockades">Blockades</string>
