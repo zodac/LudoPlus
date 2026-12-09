@@ -198,7 +198,7 @@
         <item quantity="other">Move %1$s pawn %2$d %3$d tiles</item>
     </plurals>
     <string name="game_move_out_action">Bring %1$s pawn %2$d out of the yard</string>
-    <!-- A pawn coming out of the yard free, as the player's turn starts (game_prompt_free). -->
+    <!-- A pawn coming out of the yard free, as the player's turn ends (game_prompt_free). -->
     <string name="game_move_out_free_action">Bring %1$s pawn %2$d out of the yard, free</string>
     <string name="game_move_capture_clause">capturing %1$s pawn %2$d</string>
     <!-- The Portals mode: the move ends on a portal, so the pawn comes out on another tile, %1$d. -->
@@ -267,7 +267,7 @@
         <item quantity="one">a pawn out free after %1$d more turn</item>
         <item quantity="other">a pawn out free after %1$d more turns</item>
     </plurals>
-    <!-- As game_square_yard_free_in_spoken, with no more turns to wait: the pawn comes out free as their next turn starts, or now. -->
+    <!-- As game_square_yard_free_in_spoken, with no more turns to wait: the pawn comes out free as one of their turns ends, once no other player's blockade stands on their start square. -->
     <string name="game_square_yard_free_due_spoken">a pawn due out free</string>
     <!-- Chaos: how many Call Ups (the power-up, power_up_call_up) a player has banked, shown on their yard, as TalkBack says it of the yard. -->
     <plurals name="game_square_yard_call_ups_spoken">
@@ -342,7 +342,7 @@
     <!-- A team game: the player has every pawn home and moves a partner's. -->
     <string name="game_prompt_move_partner">%1$s rolled %2$d. Pick a partner's pawn to move.</string>
     <string name="game_prompt_cpu_move">%1$s rolled %2$d.</string>
-    <!-- As their turn starts, %2$d turns after another player brought the game's first pawn out, the player has never had one out, so one comes out free before they roll (house_rule_no_pity_release). -->
+    <!-- As their turn ends, %2$d turns after another player brought the game's first pawn out, the player has never had one out, so one comes out free before play passes on (house_rule_no_pity_release). -->
     <plurals name="game_prompt_free">
         <item quantity="one">%1$s still has no pawn out after %2$d turn, so one comes out free.</item>
         <item quantity="other">%1$s still has no pawn out after %2$d turns, so one comes out free.</item>
@@ -379,7 +379,7 @@
     <string name="game_event_team_finished">%1$s are home, in %2$s place.</string>
     <!-- A pawn (%2$s) moved from its yard onto the board. -->
     <string name="game_event_out">%1$s brought %2$s out.</string>
-    <!-- A pawn (%2$s) came out of the yard free as the player's turn started: %3$d turns after another player brought the game's first pawn out, they had never had one out (house_rule_no_pity_release). -->
+    <!-- A pawn (%2$s) came out of the yard free as the player's turn ended: %3$d turns after another player brought the game's first pawn out, they had never had one out (house_rule_no_pity_release). -->
     <plurals name="game_event_out_free">
         <item quantity="one">%1$s brought %2$s out free, with none out after %3$d turn.</item>
         <item quantity="other">%1$s brought %2$s out free, with none out after %3$d turns.</item>

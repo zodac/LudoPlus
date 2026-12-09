@@ -98,22 +98,22 @@ data class GameState(
 
     /**
      * How many more turns [player] rolls in before one of their pawns comes out free ([GameRules.pityRelease]), one fewer as
-     * the first roll of each starts it: 0 once it's due, as their next turn starts (or this one, if it's waiting there). Null where none
-     * is coming: with No Free Release, before the game's first pawn is out, for a player who has had a pawn out, for one
-     * knocked out, and for one with a roll awaiting a move that brings a pawn of theirs out of the yard.
+     * the first roll of each starts it: 0 once it's due, as that turn ends (or a later one, while a blockade stands on their start
+     * square). Null where none is coming: with No Free Release, before the game's first pawn is out, for a player who has had a pawn
+     * out, for one knocked out, and for one awaiting a move that brings a pawn of theirs out of the yard, by a roll or free.
      */
     fun turnsToFreePawn(player: Int): Int? {
         val turns = rules.pityRelease ?: return null
         val from = pityFrom ?: return null
         val side = players[player]
-        if (side.haveLeftYard || player in knockedOut || rolledOut(player)) return null
+        if (side.haveLeftYard || player in knockedOut || comingOut(player)) return null
         return (turns - (side.turns - from[player])).coerceAtLeast(0)
     }
 
-    /** Whether a roll awaits a move bringing a pawn of [player]'s out of the yard (not a free one). */
-    private fun rolledOut(player: Int): Boolean {
+    /** Whether a move bringing a pawn of [player]'s out of the yard is awaited: by a roll, or free. */
+    private fun comingOut(player: Int): Boolean {
         val awaiting = phase as? TurnPhase.AwaitingMove ?: return false
-        return awaiting.moves.any { !it.free && it.from == PawnPosition.YARD_PROGRESS && it.ownerIn(this) == player }
+        return awaiting.moves.any { it.from == PawnPosition.YARD_PROGRESS && it.ownerIn(this) == player }
     }
 
     /** The progress of a pawn of [player] at progress [from] (on the track, or home column) moved [steps] squares on, over any [lostSquares]. */
@@ -337,7 +337,7 @@ sealed interface TurnPhase {
      * [earned] is whether the roll has earned another already: a roll-again roll, or a capture or a pawn home with a die
      * already moved. [rolled] is the whole roll, every die, for the screen to show. While [swapping], a pawn has landed on a Swap,
      * and each of [moves] is it swapping with a pawn, or keeping its place ([Move.swap]): its die is still one of [dice].
-     * While [free], the turn hasn't started: [moves] are a pawn coming out free ([Move.free]), with no roll (0) and no dice.
+     * While [free], the turn is ending: [moves] are a pawn coming out free ([Move.free]), with no roll (0) and no dice.
      */
     data class AwaitingMove(
         val roll: Int,
@@ -347,7 +347,7 @@ sealed interface TurnPhase {
         val rolled: List<Int> = dice,
         val swapping: Boolean = false,
     ) : TurnPhase {
-        /** Whether it's a pawn coming out free, before the player rolls ([LudoEngine.pityMoves]). */
+        /** Whether it's a pawn coming out free, as the player's turn ends ([LudoEngine.pityMoves]). */
         val free: Boolean get() = moves.all { it.free }
     }
 
@@ -381,7 +381,7 @@ data class Move(
     val skipped: List<Int> = emptyList(),
     /** The pawns whose shields it breaks, bouncing off each. */
     val brokenShields: List<PawnRef> = emptyList(),
-    /** Whether it's a pawn coming out of the yard free as its player's turn starts, no roll moving it ([GameRules.pityRelease]). */
+    /** Whether it's a pawn coming out of the yard free as its player's turn ends, no roll moving it ([GameRules.pityRelease]). */
     val free: Boolean = false,
 ) {
     /** The progress the roll brings the pawn to, before any portal or shield. */

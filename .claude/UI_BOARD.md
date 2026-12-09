@@ -89,10 +89,11 @@ The board, the player cards, the die, and the move log. The general rules are in
     leave the middle less room, in its first badge place (`BoardLayout.yardLoneBadge`, `drawFreePawnTimers`,
     `GameState.turnsToFreePawn`), its rim and face in the player's colour, never gold, which read as Yellow's (the maintainer,
     2026-12-09), the face filled for the turns left of 5 and the count at its top right, one fewer as each of
-    their turns starts, 0 once it's due. It changes only once the roll's die has settled (`actionShown`), the face sweeping to the
+    their turns starts. It changes only once the roll's die has settled (`actionShown`), the face sweeping to the
     turns left over `FREE_TIMER_MILLIS` (500ms; at once with Pawn moves off), not snapping (the maintainer, 2026-12-10).
-    It goes as a roll brings out a pawn of theirs, before they move it (the maintainer, 2026-12-09),
-    and as the free pawn lands, and never shows with No Free Release
+    It goes as a roll brings out a pawn of theirs, before they move it (the maintainer, 2026-12-09), and as it reaches 0,
+    the pawn then coming out free (the maintainer, 2026-12-10); it shows 0 only while a blockade keeps that pawn in. It never
+    shows with No Free Release
     (`FreePawnTimerTest`). The power-ups' places are free there, as no pawn of theirs has been out to take one. TalkBack: "Green
     yard, 4 pawns waiting, a pawn out free after 3 more turns", and at 0 "a pawn due out free" (`BoardSemanticsTest`).
 - **A player with every pawn home** has their yard and start square faded as a knocked-out player's are (`KNOCKED_OUT_FADE`),

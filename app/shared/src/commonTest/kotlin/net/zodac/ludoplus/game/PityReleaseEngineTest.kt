@@ -25,7 +25,7 @@ private fun game(houseRules: Set<HouseRule> = emptySet(), mode: GameMode = GameM
 
 private val GameState.moves: List<Move> get() = (phase as TurnPhase.AwaitingMove).moves
 
-/** The current player rolls [roll], and makes the first of its moves, if it has any: not the next player's pawn out free. */
+/** The current player rolls [roll], and makes the first of its moves, if it has any: not their pawn out free as the turn ends. */
 private fun GameState.play(roll: Int): GameState {
     val rolled = LudoEngine.applyRoll(this, roll)
     return if ((rolled.phase as? TurnPhase.AwaitingMove)?.free == false) LudoEngine.move(rolled, rolled.moves.first()) else rolled
@@ -41,7 +41,7 @@ private val GameState.awaitsFree: Boolean get() = (phase as? TurnPhase.AwaitingM
 
 /**
  * The free pawn: 5 turns of their own after the game's first pawn comes out, a player who has never had one out gets one
- * out free as their 6th starts, before they roll ([GameRules.pityRelease]).
+ * out free as their 5th ends, before play passes on, to move on their next ([GameRules.pityRelease]).
  */
 class PityReleaseEngineTest {
 
@@ -64,16 +64,18 @@ class PityReleaseEngineTest {
     }
 
     @Test
-    fun `a player with no pawn out after 5 turns gets one out free as their 6th starts - before they roll - and once`() {
+    fun `a player with no pawn out after 5 turns gets one out free as their 5th ends - moving it on their next - and once`() {
         var state = game().redOut()
         repeat(4) {
             state = state.round()
             assertEquals(GREEN, state.current)
             assertFalse(state.awaitsFree)
         }
-        state = state.round()
+        // Green's 5th turn: a 1, with no move, ends it.
+        state = LudoEngine.applyRoll(state, 1)
         assertEquals(GREEN, state.current)
         assertEquals(5, state.players[GREEN].turns)
+        assertEquals(GameEvent.NoMove(GREEN, 1), state.lastEvent)
         val free = Move(0, Y, 0, free = true)
         assertEquals(listOf(free, free.copy(pawn = 1), free.copy(pawn = 2), free.copy(pawn = 3)), state.moves)
         assertEquals(free, LudoEngine.automaticMove(state))
@@ -81,26 +83,28 @@ class PityReleaseEngineTest {
         val out = LudoEngine.move(state, free)
         assertEquals(listOf(0, Y, Y, Y), out.players[GREEN].pawns)
         assertEquals(GameEvent.Moved(GREEN, 0, free, finished = false), out.lastEvent)
-        // Then their turn: their roll starts it.
-        assertEquals(GREEN, out.current)
+        // Then play passes on, with no roll for green.
+        assertEquals(YELLOW, out.current)
         assertEquals(TurnPhase.AwaitingRoll, out.phase)
         assertFalse(out.rollingAgain)
-        val rolled = out.play(2)
-        assertEquals(6, rolled.players[GREEN].turns)
-        assertEquals(listOf(2, Y, Y, Y), rolled.players[GREEN].pawns)
 
-        // Yellow and blue, no pawn out either, get theirs as their turns start; red, who brought the first out, none.
-        assertTrue(rolled.awaitsFree)
-        assertEquals(YELLOW, rolled.current)
-        val yellow = LudoEngine.move(rolled, rolled.moves.first()).play(1)
-        assertEquals(BLUE, yellow.current)
-        val blue = LudoEngine.move(yellow, yellow.moves.first()).play(1)
-        assertEquals(RED, blue.current)
-        assertFalse(blue.awaitsFree)
-        // And no second one: green's pawn captured or not, they've had one out.
-        val green = blue.play(1)
-        assertEquals(GREEN, green.current)
-        assertFalse(green.awaitsFree)
+        // Yellow and blue, no pawn out either, get theirs as their 5th turns end; red, who brought the first out, none.
+        val yellow = LudoEngine.applyRoll(out, 1)
+        assertEquals(YELLOW, yellow.current)
+        assertTrue(yellow.awaitsFree)
+        val blue = LudoEngine.applyRoll(LudoEngine.move(yellow, yellow.moves.first()), 1)
+        assertEquals(BLUE, blue.current)
+        assertTrue(blue.awaitsFree)
+        val red = LudoEngine.move(blue, blue.moves.first())
+        assertEquals(RED, red.current)
+        assertEquals(TurnPhase.AwaitingRoll, red.phase)
+        // Green's next turn moves the pawn out free.
+        val green = red.play(1).play(2)
+        assertEquals(6, green.players[GREEN].turns)
+        assertEquals(listOf(2, Y, Y, Y), green.players[GREEN].pawns)
+        // And no second one: they've had one out.
+        assertEquals(YELLOW, green.current)
+        assertFalse(green.play(1).play(1).play(1).play(1).awaitsFree)
     }
 
     @Test
@@ -116,56 +120,60 @@ class PityReleaseEngineTest {
         assertTrue(state.players[BLUE].haveLeftYard)
         assertTrue(state.players[RED].haveLeftYard)
         assertFalse(state.players[GREEN].haveLeftYard)
-        repeat(3) { state = state.round() }
-        // Green's 6th turn: theirs comes out.
+        repeat(2) { state = state.round() }
+        // Green's 5th turn ends: theirs comes out.
         assertEquals(GREEN, state.current)
+        state = LudoEngine.applyRoll(state, 1)
         assertTrue(state.awaitsFree)
-        state = LudoEngine.move(state, state.moves.first()).play(1)
-        // Yellow, blue, and red roll as ever.
+        state = LudoEngine.move(state, state.moves.first())
+        // Yellow, blue, and red roll as ever, their turns ending with none.
         for (player in listOf(YELLOW, BLUE, RED)) {
             assertEquals(player, state.current)
-            assertFalse(state.awaitsFree)
             state = state.play(1)
+            assertFalse(state.awaitsFree)
         }
     }
 
     @Test
     fun `out free it captures as a pawn brought out does`() {
-        // Guarded Starts: red's pawn 13 on stands on green's start square, which isn't safe for it.
+        // Guarded Starts: red's pawn on green's start square, which isn't safe for it.
         var state = game(setOf(HouseRule.GUARDED_STARTS)).redOut()
         repeat(4) { state = state.round() }
-        state = state.copy(players = state.players.mapIndexed { i, it -> if (i == RED) it.copy(pawns = listOf(12, Y, Y, Y)) else it })
-        state = state.round()
+        state = state.copy(players = state.players.mapIndexed { i, it -> if (i == RED) it.copy(pawns = listOf(13, Y, Y, Y)) else it })
+        state = LudoEngine.applyRoll(state, 1)
         val free = state.moves.first()
         assertEquals(listOf(PawnRef(RED, 0)), free.captures)
         val out = LudoEngine.move(state, free)
         assertEquals(listOf(Y, Y, Y, Y), out.players[RED].pawns)
-        // It earns no roll: the player's turn is still to start.
-        assertEquals(GREEN, out.current)
+        // It earns no roll: play passes on.
+        assertEquals(YELLOW, out.current)
         assertEquals(TurnPhase.AwaitingRoll, out.phase)
     }
 
     @Test
-    fun `a blockade on the start square keeps the pawn in - until a turn starts with it gone`() {
+    fun `a blockade on the start square keeps the pawn in - until a turn ends with it gone`() {
         var state = game(setOf(HouseRule.BLOCKADES)).redOut()
         repeat(4) { state = state.round() }
         // Red's two pawns 13 on stand on green's start square.
         state = state.copy(players = state.players.mapIndexed { i, it -> if (i == RED) it.copy(pawns = listOf(13, 13, 20, Y)) else it })
-        state = state.play(1).play(1).play(1)
-        state = LudoEngine.move(LudoEngine.applyRoll(state, 1), 2)
-        // Green's 6th turn starts with the blockade there: they roll as ever.
-        assertEquals(GREEN, state.current)
-        assertEquals(TurnPhase.AwaitingRoll, state.phase)
+        // Green's 5th turn ends with the blockade there: play passes on, theirs still due.
         state = state.play(1)
+        assertEquals(YELLOW, state.current)
+        assertEquals(TurnPhase.AwaitingRoll, state.phase)
+        assertEquals(0, state.turnsToFreePawn(GREEN))
         // Yellow and blue get theirs.
         for (player in listOf(YELLOW, BLUE)) {
+            state = LudoEngine.applyRoll(state, 1)
             assertEquals(player, state.current)
             assertTrue(state.awaitsFree)
-            state = LudoEngine.move(state, state.moves.first()).play(1)
+            state = LudoEngine.move(state, state.moves.first())
         }
-        // Red's pawn 1 moves off: green's next turn starts with theirs.
-        state = state.play(1)
-        assertEquals(listOf(14, 13, 21, Y), state.players[RED].pawns)
+        // Red's pawn 0 moves off: green's next turn rolls as ever, and ends with theirs.
+        state = LudoEngine.move(LudoEngine.applyRoll(state, 1), 0)
+        assertEquals(listOf(14, 13, 20, Y), state.players[RED].pawns)
+        assertEquals(GREEN, state.current)
+        assertEquals(TurnPhase.AwaitingRoll, state.phase)
+        state = LudoEngine.applyRoll(state, 1)
         assertEquals(GREEN, state.current)
         assertTrue(state.awaitsFree)
     }
@@ -181,7 +189,7 @@ class PityReleaseEngineTest {
     }
 
     @Test
-    fun `the turns to a pawn out free - from the first pawn out - one fewer as each of the player's turns starts - 0 while it's due`() {
+    fun `the turns to a pawn out free - from the first pawn out - one fewer as each of the player's turns starts - gone as it reaches 0`() {
         var state = game().play(1)
         // Before the first pawn out, none is coming.
         for (player in state.players.indices) assertNull(state.turnsToFreePawn(player))
@@ -194,12 +202,14 @@ class PityReleaseEngineTest {
         state = state.play(1).play(1).play(1)
         assertEquals(GREEN, state.current)
         assertEquals(listOf(null, 4, 4, 4), state.players.indices.map(state::turnsToFreePawn))
-        repeat(4) { state = state.round() }
-        // Green's 6th turn starts with theirs coming out: 0, as for yellow and blue, due as theirs start.
+        repeat(3) { state = state.round() }
+        assertEquals(listOf(null, 1, 1, 1), state.players.indices.map(state::turnsToFreePawn))
+        // Green's 5th turn ends with theirs coming out: none is coming any more.
+        state = LudoEngine.applyRoll(state, 1)
         assertTrue(state.awaitsFree)
-        assertEquals(listOf(null, 0, 0, 0), state.players.indices.map(state::turnsToFreePawn))
+        assertEquals(listOf(null, null, 1, 1), state.players.indices.map(state::turnsToFreePawn))
         state = LudoEngine.move(state, state.moves.first())
-        assertEquals(listOf(null, null, 0, 0), state.players.indices.map(state::turnsToFreePawn))
+        assertEquals(listOf(null, null, 1, 1), state.players.indices.map(state::turnsToFreePawn))
     }
 
     @Test
@@ -221,7 +231,7 @@ class PityReleaseEngineTest {
     }
 
     @Test
-    fun `two dice - the pawn out free has no dice - and the roll after it rolls both`() {
+    fun `two dice - the pawn out free has no dice - and play passes on to a roll of both`() {
         fun GameState.playDice(vararg dice: Int): GameState {
             var state = LudoEngine.applyDice(this, dice.toList())
             while (state.phase is TurnPhase.AwaitingMove && !state.awaitsFree) state = LudoEngine.move(state, state.moves.first())
@@ -230,12 +240,18 @@ class PityReleaseEngineTest {
         // Red's 6 brings the first pawn out, and its 1 moves it.
         var state = GameState.new(GameMode.TWO_DICE, playerCount = 4).playDice(6, 1)
         assertEquals(GREEN, state.current)
-        repeat(5) { state = state.playDice(1, 2).playDice(1, 2).playDice(1, 2).playDice(1, 2) }
+        repeat(4) { state = state.playDice(1, 2).playDice(1, 2).playDice(1, 2).playDice(1, 2) }
+        state = state.playDice(1, 2)
         assertEquals(GREEN, state.current)
         assertTrue(state.awaitsFree)
         assertEquals(emptyList(), (state.phase as TurnPhase.AwaitingMove).dice)
         val out = LudoEngine.move(state, state.moves.first())
+        assertEquals(YELLOW, out.current)
         assertEquals(TurnPhase.AwaitingRoll, out.phase)
-        assertEquals(listOf(3, 4), (LudoEngine.applyDice(out, listOf(3, 4)).phase as TurnPhase.AwaitingMove).dice)
+        // Yellow rolls both: no move, and theirs out free as their 5th turn ends.
+        val yellow = LudoEngine.applyDice(out, listOf(3, 4))
+        assertEquals(GameEvent.NoMove(YELLOW, 3, second = 4), yellow.lastEvent)
+        assertTrue(yellow.awaitsFree)
     }
+
 }

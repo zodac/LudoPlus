@@ -66,12 +66,13 @@ and [groupgames101.com](https://groupgames101.com/ludo-game-rules). Common house
     6.
 - **A free pawn** (the maintainer, 2026-11-26, in every mode; the No Free Release house rule turns it off), so one
     player's early 6 isn't a head start on everyone left in their yards. The game's first pawn out of a yard starts a
-    count of each player's own turns (`GameState.pityFrom`, `GameRules.pityRelease`). As a player's 6th turn since then
-    starts, if they have never had a pawn out (none out now, and none ever sent back: `PlayerState.haveLeftYard`), one
-    comes out free onto their start square before they roll, making itself (`LudoEngine.pityMoves`, `Move.free`). So
+    count of each player's own turns (`GameState.pityFrom`, `GameRules.pityRelease`). As a player's 5th turn since then
+    ends, if they have never had a pawn out (none out now, and none ever sent back: `PlayerState.haveLeftYard`), one
+    comes out free onto their start square before play passes on, making itself (`LudoEngine.pityMoves`, `Move.free`);
+    they move it on their next turn (the maintainer, 2026-12-10; before, it came out as the 6th turn started). So
     never for the player who brought the first out, nor one who has had one out and lost it, and once at most. It
     captures as any pawn brought out does and earns no roll; while another player's blockade stands on the start
-    square, it waits for a turn that starts without it. Each such player's yard counts the turns down (`UI_BOARD.md`, "The board").
+    square, it waits for a turn that ends without it. Each such player's yard counts the turns down (`UI_BOARD.md`, "The board").
 - **Rolling a 6** gives another roll after the move. A 6 with no legal move passes the turn like any other roll
     (the maintainer, 2026-11-17), and a 6 that brings the player's last pawn home gives no roll.
 - **A capture, or a pawn brought home,** also gives another roll (one, however many pawns are captured), but not the

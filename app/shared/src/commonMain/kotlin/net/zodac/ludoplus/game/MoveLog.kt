@@ -32,8 +32,7 @@ object MoveLog {
         val event = after.lastEvent ?: return emptyList()
         if (event is GameEvent.Rolled || event == before?.lastEvent || (event is GameEvent.Moved && event.keptPlace)) return log
         val place = (event as? GameEvent.Moved)?.takeIf { it.finished }?.let { after.placeOf(it.move.owner ?: it.player) }
-        // A pawn out free comes as its player's turn starts, before the roll that counts it.
-        val turn = after.players[event.player].turns + if (event is GameEvent.Moved && event.move.free) 1 else 0
+        val turn = after.players[event.player].turns
         return log + LogEntry(event, at, place, after.ghostMove?.caught.orEmpty(), after.justLost.size, turn, after.ghostPush?.steps?.let(::abs) ?: 0)
     }
 

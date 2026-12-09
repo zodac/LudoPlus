@@ -187,8 +187,8 @@ data class GameRules(
     val freeStart: Boolean = false,
     /**
      * Once the game's first pawn has come out of a yard, how many turns each other player starts before, if they have never
-     * had a pawn out of theirs, one comes out free onto its start square as their next turn starts, before they roll
-     * ([net.zodac.ludoplus.game.LudoEngine.pityMoves]). Null for never.
+     * had a pawn out of theirs, one comes out free onto its start square as the last of them ends, before play passes on, to
+     * move on their next turn ([net.zodac.ludoplus.game.LudoEngine.pityMoves]). Null for never.
      */
     val pityRelease: Int? = PITY_RELEASE_ROLLS,
     /**

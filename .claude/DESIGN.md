@@ -84,8 +84,8 @@ game's `GameRules`.
 - **One choice makes itself**: a person's only move is made for them once the screen has caught up
     (`LudoEngine.automaticMove`), never in the tutorial.
 - **A free pawn** (`IMPLEMENTATION.md`, "Turns") is a move of its own (`Move.free`), awaited as the player's turn
-    starts (`TurnPhase.AwaitingMove.free`: no roll, no dice; the die keeps showing the last), so it animates, is logged
-    (in the turn it starts), and goes to an online game's guests as any move does; it always makes itself, and the player then rolls.
+    ends (`TurnPhase.AwaitingMove.free`: no roll, no dice; the die keeps showing the last), so it animates, is logged
+    (in the turn it ends), and goes to an online game's guests as any move does; it always makes itself, and play then passes on.
     The prompt says "Sam still has no pawn out after 5 turns, so one comes out free.", and the log "Sam brought Pawn 1
     out free, with none out after 5 turns." Saved as `"free": true` with no roll, and `pityFrom`; a game saved before it
     counts from the next pawn out. Whether a player has had a pawn out is worked out (`PlayerState.haveLeftYard`), not

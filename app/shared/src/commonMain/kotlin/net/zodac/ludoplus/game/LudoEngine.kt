@@ -76,7 +76,7 @@ object LudoEngine {
     }
 
     /**
-     * The current player's pawns that may come out of their yard free as their turn starts, before they roll
+     * The current player's pawns that may come out of their yard free as their turn ends, before play passes on
      * ([GameRules.pityRelease]), onto their start square (through any portal there), capturing as a pawn brought out by a roll
      * does: each waiting there, where they have never had a pawn out of it ([PlayerState.haveLeftYard]) and have started
      * that many turns since the game's first pawn came out ([GameState.pityFrom]). None otherwise, or while another
@@ -99,10 +99,11 @@ object LudoEngine {
         }
     }
 
-    /** [state], a turn about to start, awaiting the current player's pawn coming out free first, where one is due ([pityMoves]). */
-    private fun withFreeRelease(state: GameState): GameState {
-        val moves = pityMoves(state).takeIf { it.isNotEmpty() } ?: return state
-        return state.copy(phase = TurnPhase.AwaitingMove(roll = 0, moves = moves, dice = emptyList(), rolled = emptyList()))
+    /** [state], its current player's turn ending, awaiting their pawn coming out free before play passes on, where one is due ([pityMoves]); else null. */
+    private fun withFreeRelease(state: GameState): GameState? {
+        val ending = state.copy(phase = TurnPhase.AwaitingRoll, rollAgainRun = 0, rollingAgain = false)
+        val moves = pityMoves(ending).takeIf { it.isNotEmpty() } ?: return null
+        return ending.copy(phase = TurnPhase.AwaitingMove(roll = 0, moves = moves, dice = emptyList(), rolled = emptyList()))
     }
 
     /**
@@ -355,13 +356,13 @@ object LudoEngine {
                 .let { placed -> move.via?.let { via -> reopenPortal(placed, whose, via, chances) } ?: placed }
         }
         if (move.free) {
-            // Out free as the turn starts: the player rolls next, their turn not yet begun.
+            // Out free as the turn ends: play passes on, the pawn moving on the player's next turn.
             val out = knockedOutBy(moved, move.captures)
-            return claim(if (chances) Ghosts.pushed(moved, whose, pawn) else moved, whose, pawn, captured = move.captures.isNotEmpty()).copy(
+            val placed = claim(if (chances) Ghosts.pushed(moved, whose, pawn) else moved, whose, pawn, captured = move.captures.isNotEmpty()).copy(
                 phase = TurnPhase.AwaitingRoll,
                 knockedOut = state.knockedOut + out,
-                lastEvent = GameEvent.Moved(player, used, move, finished = false, knockedOut = out),
             )
+            return nextPlayer(placed, chances).copy(lastEvent = GameEvent.Moved(player, used, move, finished = false, knockedOut = out))
         }
         val swaps = if (chances && !phase.swapping && isOnSwap(state, whose, move.to)) swapMoves(moved, whose, pawn, move.roll) else emptyList()
         if (swaps.isNotEmpty()) {
@@ -528,11 +529,13 @@ object LudoEngine {
     }
 
     /**
-     * Play passes to the next player still racing, who awaits a roll (or first, their pawn coming out free: [pityMoves]): not one placed or knocked out, nor one home in a
+     * Play passes to the next player still racing, who awaits a roll: not one placed or knocked out, nor one home in a
      * team game that doesn't roll for partners. Coming back round to a player no later than this one, a round is played. With [chances], a ghost
-     * moves as the turn ends, or the Cataclysm takes squares, if it's time.
+     * moves as the turn ends, or the Cataclysm takes squares, if it's time. First, a pawn due out free for the player whose
+     * turn ends comes out ([pityMoves]), play passing on once it has.
      */
     private fun nextPlayer(state: GameState, chances: Boolean = true): GameState {
+        withFreeRelease(state)?.let { return it }
         val skipsHome = !(state.rules.teams != null && state.rules.rollForPartners)
         fun racing(player: Int) = player !in state.finishingOrder && player !in state.knockedOut && !(skipsHome && state.players[player].isFinished(state.board))
         val next = (1..state.players.size).map { (state.current + it) % state.players.size }.firstOrNull(::racing)
@@ -545,7 +548,7 @@ object LudoEngine {
             roundsPlayed = if (state.rules.suddenDeath && next <= state.current) state.roundsPlayed + 1 else state.roundsPlayed,
             // The turn that brings sudden death's second stage isn't one of those in it.
             suddenDeathTurns = if (state.suddenDeathStage >= GameRules.NOWHERE_SAFE_STAGE) state.suddenDeathTurns + 1 else state.suddenDeathTurns,
-        ).let { if (chances) Ghosts.afterTurn(it) else it }.let { if (chances && it.cataclysm) Cataclysm.afterTurn(it) else it }.let { suddenDeath(it, chances) }.let(::withFreeRelease)
+        ).let { if (chances) Ghosts.afterTurn(it) else it }.let { if (chances && it.cataclysm) Cataclysm.afterTurn(it) else it }.let { suddenDeath(it, chances) }
     }
 
     internal inline fun <T> List<T>.replace(index: Int, change: (T) -> T): List<T> =

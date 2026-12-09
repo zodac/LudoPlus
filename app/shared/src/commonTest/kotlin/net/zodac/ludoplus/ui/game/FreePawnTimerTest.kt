@@ -18,7 +18,6 @@ import kotlin.test.assertTrue
 import net.zodac.ludoplus.UiTest
 import net.zodac.ludoplus.game.GameState
 import net.zodac.ludoplus.game.LudoEngine
-import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.HouseRule
 import net.zodac.ludoplus.model.PlayerColour
@@ -67,16 +66,19 @@ class FreePawnTimerTest : UiTest() {
     }
 
     @Test
-    fun `it goes once the pawn out free has landed - not before`() = uiTest {
-        val due = game().let { it.copy(players = it.players.mapIndexed { i, side -> if (i == 1) side.copy(turns = 5) else side }) }
-        val waiting = due.copy(phase = TurnPhase.AwaitingMove(roll = 0, moves = LudoEngine.pityMoves(due), dice = emptyList(), rolled = emptyList()))
-        val state = show(waiting)
+    fun `it goes as the roll ending the 5th turn is shown - the pawn then coming out free - not before`() = uiTest {
+        val fifth = game().let { it.copy(players = it.players.mapIndexed { i, side -> if (i == 1) side.copy(turns = 4) else side }) }
+        val shown = mutableStateOf(true)
+        val state = show(fifth, shown)
+        shown.value = false
+        state.value = LudoEngine.applyRoll(fifth, 1)
+        waitForIdle()
+        repeat(10) { mainClock.advanceTimeByFrame() }
         assertEquals(listOf(1, 2, 3), yardsShown())
-        state.value = LudoEngine.move(waiting, waiting.moves().first())
-        val along = List((PAWN_STEP_MILLIS + 200) / FRAME) { yardsShown().also { mainClock.advanceTimeByFrame() } }
-        assertEquals(listOf(1, 2, 3), along.first())
-        assertTrue(along.indexOfFirst { it == listOf(2, 3) } > 0, "Never gone, or gone at once: $along")
-        assertEquals(listOf(2, 3), along.last())
+        shown.value = true
+        waitForIdle()
+        mainClock.advanceTimeByFrame()
+        assertEquals(listOf(2, 3), yardsShown())
     }
 
     @Test
@@ -107,8 +109,6 @@ class FreePawnTimerTest : UiTest() {
         assertTrue(along.indexOfFirst { it == BoardInk } > 1, "Never swept, or swept at once: $along")
         assertEquals(BoardInk, along.last())
     }
-
-    private fun GameState.moves() = (phase as TurnPhase.AwaitingMove).moves
 
     private fun ComposeUiTest.show(start: GameState, actionShown: MutableState<Boolean> = mutableStateOf(true)): MutableState<GameState> {
         val state = mutableStateOf(start)
