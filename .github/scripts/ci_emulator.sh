@@ -161,7 +161,11 @@ start() {
     done
 
     adb root >/dev/null 2>&1 || true
-    adb wait-for-device
+    if ! timeout 120 adb wait-for-device; then
+        echo "adb lost the emulator as it restarted as root:" >&2
+        tail -n 50 "${log}" >&2
+        exit 1
+    fi
     until is_up; do sleep 1; done
     adb shell setprop debug.hwui.renderer skiavk
     check_data_size
@@ -263,13 +267,27 @@ stop() {
     done
 }
 
+# Whether adb still sees the emulator, ready for commands. adb's own commands wait for a device that has gone, without
+# end ("- waiting for device -"), so the ones for a failed run ask this first, and are given a time limit as well.
+attached() { grep -qE '^emulator-[0-9]+[[:space:]]+device$' < <(adb devices 2>/dev/null); }
+
+# Says the emulator has gone, with the end of its own log (why it quit, if it says).
+gone() {
+    echo "The emulator is gone: adb no longer sees it. The end of its own log:" >&2
+    tail -n 50 "${log}" >&2 2>/dev/null || true
+}
+
 screenshot() {
-    adb exec-out screencap -p >"${1:?usage: $0 screenshot <file.png>}"
+    local file="${1:?usage: $0 screenshot <file.png>}"
+    if ! attached; then gone; return 1; fi
+    timeout 60 adb exec-out screencap -p >"${file}"
 }
 
 # Every log buffer (crash and events included: a system_server restart shows there), for a failed run.
 logcat() {
-    adb logcat -d -b all -v time >"${1:?usage: $0 logcat <file.txt>}"
+    local file="${1:?usage: $0 logcat <file.txt>}"
+    if ! attached; then gone; return 1; fi
+    timeout 120 adb logcat -d -b all -v time >"${file}"
 }
 
 # The same, from a failed start, where android-release.yml's report artifact picks it up (logcat-*.txt).

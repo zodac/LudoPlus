@@ -439,8 +439,9 @@ jobs:
             ${{ steps.emulator.outputs.sdk }}/system-images/android-${{ steps.emulator.outputs.api }}
           key: ${{ steps.emulator-cache.outputs.cache-primary-key }}
 
+      # On a cancel too (by hand, or the job's time limit): a hung step is cancelled, and its logs say why it hung.
       - name: Upload the journey's report
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: baseline-profile-report
