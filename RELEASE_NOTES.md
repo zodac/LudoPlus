@@ -1,4 +1,0 @@
-- The `Free Start` house rule now puts every pawn on its start tile when the same starts
-- A die now fades once the roll is complete
-- Small animation updates for the pity stopwatch
-- Tooltips now stay on screen by the screen's edges, such as a power-up's popup by an edge tile
