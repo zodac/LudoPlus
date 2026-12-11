@@ -135,7 +135,7 @@ class NetplaySessionsTest {
     }
 
     @Test
-    fun `a seat is its phone's - another phone under the same name never takes it - and the phone takes it back after leaving under the name it now gives`() = runTest {
+    fun `a seat is its phone's - another phone under the same name never takes it - and the phone takes it back after leaving under the seat's own name`() = runTest {
         val host = Host(TABLE)
         val actions = mutableListOf<GuestAction>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { host.session.actions.toList(actions) }
@@ -147,20 +147,20 @@ class NetplaySessionsTest {
         host.session.disconnected("sam")
         assertEquals(setOf(1, 3), host.session.away.value)
 
-        // Sam's phone, under Jo's name, gets Sam's seat back, not Jo's; a phone that never sat gets neither.
+        // Sam's phone, under Jo's name, gets Sam's seat back, still Sam, not Jo's; a phone that never sat gets neither.
         host.session.handle("sam", NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
         host.session.handle("stranger", NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
         assertEquals(NetMessage.Welcome(3, "t2"), host.sentTo("sam").first { it is NetMessage.Welcome })
         assertEquals(listOf<NetMessage>(NetMessage.Refused(RefusedReason.STARTED)), host.sentTo("stranger"))
         assertEquals(setOf(1), host.session.away.value)
-        assertEquals("Jo", host.session.seats.value[3].name)
+        assertEquals("Sam", host.session.seats.value[3].name)
 
-        // Jo's phone, with no token (its app restarted), takes its own seat back, renamed.
+        // Jo's phone, with no token (its app restarted), takes its own seat back, still Jo whatever name it gives.
         host.session.handle("jo", NetMessage.Hello(PROTOCOL_VERSION, "Joanna", null))
         assertEquals(NetMessage.Welcome(1, "t1"), host.sentTo("jo").first { it is NetMessage.Welcome })
         assertEquals(emptySet(), host.session.away.value)
-        assertEquals("Joanna", host.session.seats.value[1].name)
-        assertEquals(listOf(GuestAction.Left(1), GuestAction.Away(3), GuestAction.Back(3, "Jo"), GuestAction.Back(1, "Joanna")), actions)
+        assertEquals("Jo", host.session.seats.value[1].name)
+        assertEquals(listOf(GuestAction.Left(1), GuestAction.Away(3), GuestAction.Back(3), GuestAction.Back(1)), actions)
     }
 
     @Test
@@ -215,7 +215,7 @@ class NetplaySessionsTest {
         assertEquals(emptyList(), back.away)
         assertEquals(emptySet(), host.session.away.value)
         assertEquals(setOf(1), host.session.guestSeats)
-        assertEquals(listOf(GuestAction.Away(1), GuestAction.Back(1, "Jo")), actions)
+        assertEquals(listOf(GuestAction.Away(1), GuestAction.Back(1)), actions)
     }
 
     @Test
@@ -320,7 +320,7 @@ class NetplaySessionsTest {
         assertEquals(NetMessage.Welcome(1, "t1"), sent.first { it.first == "jo" }.second)
         assertEquals(NetMessage.Refused(RefusedReason.STARTED), sent.single { it.first == "stranger" }.second)
         assertEquals(emptySet(), resumed.away.value)
-        assertEquals(listOf<GuestAction>(GuestAction.Back(3, "Alex"), GuestAction.Back(1, "Jo")), actions)
+        assertEquals(listOf<GuestAction>(GuestAction.Back(3), GuestAction.Back(1)), actions)
         assertEquals("alex-again", resumed.claims.value.getValue(3).owner)
     }
 

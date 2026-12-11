@@ -333,15 +333,7 @@ internal class NetHosting(
                 timeGuestTurn(game)
                 table.playCpuTurn()
             }
-            is GuestAction.Back -> {
-                val named = if (game.players[action.seat].name == action.name) {
-                    game
-                } else {
-                    game.copy(players = game.players.mapIndexed { seat, it -> if (seat == action.seat) it.copy(name = action.name) else it })
-                }
-                if (named !== game) table.commit(named)
-                if (theirTurn) takeBackTurn(named)
-            }
+            is GuestAction.Back -> if (theirTurn) takeBackTurn(game)
             is GuestAction.Roll -> {
                 if (!theirTurn || game.state.phase != TurnPhase.AwaitingRoll) return
                 takeBackTurn(game)

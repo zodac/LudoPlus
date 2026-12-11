@@ -64,7 +64,8 @@ subject. Commits go under `[Netplay]`.
 - **A seat is its phone's** (the maintainer, 2026-12-11): the phone that took it gets it back, by its uid (the relay's
     endpoint, which the rules tie to its anonymous account) or its token, and no other phone ever does, whatever name it
     gives. A guest that leaves (back to the menu) or whose app is killed is away, the CPU playing its seat, until it
-    joins again by code or by the menu's Continue, under the name it now gives (slice 9).
+    joins again by code or by the menu's Continue, under its name in the game whatever name it now gives (the maintainer,
+    2026-12-11: no player renamed mid-game; slice 9).
 - **The host leaving is a player leaving** (the maintainer, 2026-12-11; host migration weighed and dropped as not worth
     its weight): its room stays, its guests waiting up to 5 minutes for it, and its Continue opens the room again, each
     phone back to its own seat. A guest whose host doesn't come back (or ended the game) can carry the game on offline,
@@ -254,8 +255,8 @@ from the maintainer; slice 2 needs the Firebase project.
         after the title, character by character, with the tap named "Show the game code". The log's last heading is
         "Start (game code K7QM3X)" while the game has a code (`GameViewModel.gameCode`).
     - Leaving: `Leave` no longer gives the seat to the CPU for good. The seat is away (`HostSession.away`) as for a drop,
-        and the phone that had it comes back to it (`HostSession` keeps each seat's owner by endpoint), renamed if it
-        gives another name (`GuestAction.Back`). Play Again keeps an away seat Online, the CPU playing it. `Game` sends the
+        and the phone that had it comes back to it (`HostSession` keeps each seat's owner by endpoint), under the seat's
+        name in the game, whatever name it now gives (`GuestAction.Back`). Play Again keeps an away seat Online, the CPU playing it. `Game` sends the
         seats away, so every phone's cards strike the name through with the CPU's icon (TalkBack: "left the game, the CPU
         is playing for them"), and every phone's log notes each leaving and return (`LogNote`, each phone's own, never
         saved or sent).
@@ -283,7 +284,7 @@ from the maintainer; slice 2 needs the Firebase project.
         achievements are the guest's seat's (`StartedGame.mySeat`, saved as `mySeat` where it isn't 0). TalkBack: the
         notice as a polite live region, then "Keep Playing Offline, button".
     - Tests: `NetplaySessionsTest` (a seat by phone, never by name; away seats in `Game`; a session made again from its
-        room; a guest finding its host away), `NetplayGameTest` (leaving and back, renamed; the pause and its end;
+        room; a guest finding its host away), `NetplayGameTest` (leaving and back, the name kept; the pause and its end;
         Continue's code kept and forgotten; a guest's away seats; the host leaving and Continue opening its room again,
         or playing on offline; a guest carrying the game on offline), `NetplayNoticeTest`, `OnlineGameTitleTest`,
         `RelayNetplayTest` (a room left and opened again; another's or one gone, refused), `SavedGameJsonTest`, and

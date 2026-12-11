@@ -422,7 +422,7 @@ class NetplayGameTest {
     }
 
     @Test
-    fun `a guest that leaves a game under way is played by the CPU until its phone is back - and both are noted in the log`() = runTest(dispatcher) {
+    fun `a guest that leaves a game under way is played by the CPU until its phone is back - under its name in the game - and both are noted in the log`() = runTest(dispatcher) {
         val host = hostWithGuest()
         jo.send(NetMessage.Leave)
         runCurrent()
@@ -433,7 +433,9 @@ class NetplayGameTest {
         jo.send(NetMessage.Hello(PROTOCOL_VERSION, "Joanna", null))
         runCurrent()
         assertEquals(emptySet(), host.awaySeats.value)
-        assertEquals("Joanna", host.game.value?.players?.get(1)?.name)
+        // The name it now gives doesn't rename a player mid-game.
+        assertEquals("Jo", host.game.value?.players?.get(1)?.name)
+        assertEquals("Jo", host.lobby.value?.get(1)?.name)
         assertEquals(listOf(LogNoteKind.LEFT to 1, LogNoteKind.PAUSED to null, LogNoteKind.BACK to 1), assertNotNull(host.game.value).notes.map { it.kind to it.player })
     }
 

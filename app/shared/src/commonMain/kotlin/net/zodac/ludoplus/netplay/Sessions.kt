@@ -29,17 +29,18 @@ sealed interface GuestAction {
     /** The guest at [seat] lost its link to a game under way: the CPU plays its seat until it's [Back]. */
     data class Away(override val seat: Int) : GuestAction
 
-    /** The guest at [seat], [Left] or [Away] until now, is linked again, and plays its seat, under [name]. */
-    data class Back(override val seat: Int, val name: String) : GuestAction
+    /** The guest at [seat], [Left] or [Away] until now, is linked again, and plays its seat, under the seat's own name. */
+    data class Back(override val seat: Int) : GuestAction
 }
 
 /**
  * The host's side of an online session, as a state machine: the lobby filling its [SeatKind.ONLINE] seats from guests'
  * [NetMessage.Hello]s, then, once [start]ed, each guest's actions passed on ([actions]) and each new state of the game
  * sent to every guest ([gameChanged]). A guest whose link drops in the game, or who leaves it, is [away] until its phone
- * comes back, at any time before the session ends, to the seat it had, under the name it now gives. A seat is its phone's:
- * the one that took it gets it back, by the transport's id for it (the relay's anonymous uid, which another phone can't
- * use) or its [NetMessage.Welcome]'s token, and no other phone does, whatever name it gives. [send] hands a message to the
+ * comes back, at any time before the session ends, to the seat it had, under the name the seat had in the game, whatever
+ * name it now gives. A seat is its phone's: the one that took it gets it back, by the transport's id for it (the relay's
+ * anonymous uid, which another phone can't use) or its [NetMessage.Welcome]'s token, and no other phone does, whatever
+ * name it gives. [send] hands a message to the
  * transport for one guest, by its id; [newToken] makes each seat's token. No network here: the transport ([Netplay])
  * calls [connected], [received], and [disconnected]. Main thread only. A game's session is kept as its [room], and made
  * again from it ([resumed]) when the host comes back to a room it left.
@@ -125,7 +126,7 @@ class HostSession(
         val returning = hello.token?.let { token -> tokens.entries.firstOrNull { it.value == token }?.key }
             ?: owners.entries.firstOrNull { it.value == endpoint }?.key
         if (started && returning != null && hello.protocol == PROTOCOL_VERSION) {
-            rejoin(endpoint, returning, hello.name)
+            rejoin(endpoint, returning)
             return
         }
         val refusal = when {
@@ -156,21 +157,20 @@ class HostSession(
     }
 
     /**
-     * The guest at [endpoint] comes back to [seat] under [name] (its name as it now gives it), the game under way sent it at
-     * once. A link of the seat's that the transport hasn't yet seen drop is forgotten.
+     * The guest at [endpoint] comes back to [seat], under the seat's name in the game (not the one it now gives, which
+     * would rename a player mid-game), the game under way sent it at once. A link of the seat's that the transport hasn't
+     * yet seen drop is forgotten.
      */
-    private fun rejoin(endpoint: String, seat: Int, name: String) {
+    private fun rejoin(endpoint: String, seat: Int) {
         guests.entries.removeAll { it.value == seat && it.key != endpoint }
         guests[endpoint] = seat
         owners[seat] = endpoint
         claimsChanged()
-        val named = guestName(name)
-        mutableSeats.value = mutableSeats.value.mapIndexed { index, it -> if (index == seat) it.copy(name = named) else it }
         send(endpoint, NetMessage.Welcome(seat, checkNotNull(tokens[seat])))
         if (seat in mutableAway.value) {
             mutableAway.value -= seat
-            // The game it's sent comes with the seat no longer away, and the host's next carries the name.
-            mutableActions.tryEmit(GuestAction.Back(seat, named))
+            // The game it's sent comes with the seat no longer away.
+            mutableActions.tryEmit(GuestAction.Back(seat))
             resend()
         } else {
             lastGame?.let { send(endpoint, it) }
