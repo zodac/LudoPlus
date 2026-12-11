@@ -109,6 +109,8 @@ private fun NavGraphBuilder.pages(navController: NavHostController, container: A
     composable(Screen.MENU) {
         // Null until the saved game's file has been read, so Play doesn't change shape under the player's finger.
         val hasInProgressGame by container.inProgressGameRepository.hasInProgressGame.collectAsStateWithLifecycle(initialValue = null)
+        // An online game this phone joined and hasn't seen end: Continue joins it again, ahead of a saved one.
+        val joinedGameCode by container.settingsRepository.joinedGameCode.collectAsStateWithLifecycle(initialValue = null)
         val savedStyles by container.savedStyles.collectAsStateWithLifecycle()
         val scope = rememberCoroutineScope()
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -123,9 +125,10 @@ private fun NavGraphBuilder.pages(navController: NavHostController, container: A
                 LeaderboardWarmUp(width = maxWidth)
             }
             MenuScreen(
-                hasInProgressGame = hasInProgressGame,
-                // Straight to the board, which brings the saved game back itself (see below).
-                onContinue = { navigate(Screen.PLAY_GAME) },
+                hasInProgressGame = hasInProgressGame?.let { it || joinedGameCode != null },
+                // Straight to the board, which brings the saved game back itself (see below); or to the join page, which
+                // joins the online game again.
+                onContinue = { navigate(if (joinedGameCode != null) Screen.JOIN_REJOIN else Screen.PLAY_GAME) },
                 onNewGame = { navigate(Screen.PLAY_GRAPH) },
                 onAchievements = { navigate(Screen.ACHIEVEMENTS) },
                 onLeaderboard = { navigate(Screen.LEADERBOARD) },
@@ -203,13 +206,17 @@ private fun NavGraphBuilder.pages(navController: NavHostController, container: A
     }
 
     navigation(startDestination = Screen.JOIN_CODE, route = Screen.JOIN_GRAPH) {
-        composable(Screen.JOIN_CODE) { backStackEntry ->
-            val joinGraphEntry = remember(backStackEntry) { navController.getBackStackEntry(Screen.JOIN_GRAPH) }
-            JoinScreen(
-                viewModel = viewModel<GameViewModel>(joinGraphEntry, factory = GameViewModel.factory(container)),
-                onPlaying = { change { navController.navigate(Screen.JOIN_GAME) { popUpTo(Screen.JOIN_CODE) { inclusive = true } } } },
-                onBack = navigateUp,
-            )
+        // The join page, and the same page joining at once the game last joined (the menu's Continue).
+        for ((route, rejoin) in listOf(Screen.JOIN_CODE to false, Screen.JOIN_REJOIN to true)) {
+            composable(route) { backStackEntry ->
+                val joinGraphEntry = remember(backStackEntry) { navController.getBackStackEntry(Screen.JOIN_GRAPH) }
+                JoinScreen(
+                    viewModel = viewModel<GameViewModel>(joinGraphEntry, factory = GameViewModel.factory(container)),
+                    rejoin = rejoin,
+                    onPlaying = { change { navController.navigate(Screen.JOIN_GAME) { popUpTo(route) { inclusive = true } } } },
+                    onBack = navigateUp,
+                )
+            }
         }
         composable(Screen.JOIN_GAME) { backStackEntry ->
             val joinGraphEntry = remember(backStackEntry) { navController.getBackStackEntry(Screen.JOIN_GRAPH) }

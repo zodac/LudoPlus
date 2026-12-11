@@ -40,7 +40,8 @@ subject. Commits go under `[Netplay]`.
     - A version mismatch is refused at `Hello`, with "update the app". Version 3 (2026-11-25): a Swap's landing and its pick
         are two moves, Call Ups are banked, and Colour Rush's stars are claimed. Version 4 (2026-12-07): Out on a 1 and
         Three Tries removed, and Free Start brings a pawn out at any time. Version 5 (2026-12-10): Free Start starts every
-        pawn on its start square instead. Each so an older host's game isn't read under other rules.
+        pawn on its start square instead. Version 6 (2026-12-11): `Game` carries the seats away. Each so an older host's
+        game isn't read under other rules.
 - **Sessions** (`HostSession`, `GuestSession`): the lobby and the game's messages as pure state machines over a link
     (send, receive, connected): tested without a network.
 - **The transport seam** (`netplay/Netplay.kt`, from slice 1): `host(name)` opens a room and gives a `Hosting`, whose
@@ -60,6 +61,10 @@ subject. Commits go under `[Netplay]`.
     that refuses it, or seats it afresh, has given its seat up: it's `Lost`. The host's resent last game, under the number
     the guest already has, ends its reconnecting. A room gone ends the reconnecting at once; a host away (its own
     connection dropped) is waited for (slice 6).
+- **A seat is its phone's** (the maintainer, 2026-12-11): the phone that took it gets it back, by its uid (the relay's
+    endpoint, which the rules tie to its anonymous account) or its token, and no other phone ever does, whatever name it
+    gives. A guest that leaves (back to the menu) or whose app is killed is away, the CPU playing its seat, until it
+    joins again by code or by the menu's Continue, under the name it now gives (slice 9).
 
 ## The online plan (Phase 13)
 
@@ -162,7 +167,7 @@ from the maintainer; slice 2 needs the Firebase project.
         one stop, the code's characters one by one (a `VerbatimTtsAnnotation`), a polite live region. A room
         that can't be opened says why ("busy", "no internet", or Google Play couldn't check this phone) with Try Again.
     - "Join with a code": "Please enter the code for the game you wish to join.", then the field
-        (`JoinCode.normalise`d as it's typed), "Your name online", and Join. The name (2026-12-04) is kept apart from
+        (`JoinCode.normalise`d as it's typed), "Your online display name", and Join. The name (2026-12-04) is kept apart from
         New Game's, so a player can be one name at home and another with strangers: the setting `online_name` (in the
         cloud save), saved as typed on Join, blank for "Player 1"; until a first join it offers New Game's first name
         (`GameViewModel.onlineName`, `joinOnline`). The colour is still New Game's first seat's. A host's own seat is
@@ -238,6 +243,28 @@ from the maintainer; slice 2 needs the Firebase project.
 8. **On phones** (the maintainer; Play Integrity needs a Play-signed build from the internal testing track): two
     phones on different networks, one on mobile data; a game of three phones and a CPU; a guest dropping and
     rejoining; the host dropping and coming back; Play Again.
+9. **Done** (2026-12-11, steps 1-3; step 4, host migration, to come): **leaving and coming back** (the maintainer's
+    list, 2026-12-11).
+    - The join page's name field is "Your online display name". An online game's title is its mode's after "Online" ("Online Classic", on the host
+        and every guest); tapped, it shows "Game code: K7QM3X" in a tooltip (`TitleTooltip`), and TalkBack hears the code
+        after the title, character by character, with the tap named "Show the game code". The log's last heading is
+        "Start (game code K7QM3X)" while the game has a code (`GameViewModel.gameCode`).
+    - Leaving: `Leave` no longer gives the seat to the CPU for good. The seat is away (`HostSession.away`) as for a drop,
+        and the phone that had it comes back to it (`HostSession` keeps each seat's owner by endpoint), renamed if it
+        gives another name (`GuestAction.Back`). Play Again keeps an away seat Online, the CPU playing it. `Game` sends the
+        seats away, so every phone's cards strike the name through with the CPU's icon (TalkBack: "left the game, the CPU
+        is playing for them"), and every phone's log notes each leaving and return (`LogNote`, each phone's own, never
+        saved or sent).
+    - Continue: a guest's phone keeps the code it joined (`joined_game_code`, a device-only setting outside the cloud
+        save) until the game ends (finished, ended by its host, refused, or gone) or a game is started or continued
+        here; meanwhile the menu's Continue opens `Screen.JOIN_REJOIN`, which joins it again at once.
+    - Everyone else gone: a hosted game with every Online seat away is paused (`NetHosting.paused`: nobody rolls or
+        moves, CPU or host), noted in the log, with the board saying so; a guest back carries it on. After
+        `NetHosting.ABANDON_MILLIS` (5 minutes, of the game on screen: nothing runs in the background) it stops being
+        online: the Online seats become CPU players, the room is closed, and the log says so.
+    - Tests: `NetplaySessionsTest` (a seat by phone, never by name; away seats in `Game`), `NetplayGameTest` (leaving and
+        back, renamed; the pause and its end; Continue's code kept and forgotten; a guest's away seats),
+        `NetplayNoticeTest`, `OnlineGameTitleTest`.
 
 ### The maintainer's steps
 
@@ -285,6 +312,12 @@ slice lands.
     add yourself as **Owner** in Firebase > Project settings > Users and permissions first if it isn't listed. Its
     **Play Integrity API** must be enabled in the Cloud console with that project selected.
     - On the same page's **App signing** tab, copy the **SHA-256** of the **App signing key certificate**.
+    - **The device labels** (2026-12-11; the page is now under **Protected with Play** > Play Integrity API settings):
+        **Responses** > **Device integrity** > turn on **`MEETS_BASIC_INTEGRITY`** and **`MEETS_STRONG_INTEGRITY`**.
+        By default an app is sent only `MEETS_DEVICE_INTEGRITY` and `MEETS_VIRTUAL_INTEGRITY`, so a basic-only phone
+        (an unlocked bootloader, rooted or not) gets an empty `deviceIntegrity`, Play Integrity leaves the app
+        `UNEVALUATED`, and App Check answers `403: App attestation failed.` whatever step 8 says. The other responses
+        (recent device activity, device attributes, Play Protect status, and app access risk) stay off.
 7. **The Realtime Database**: Databases & Storage >
     [Realtime Database](https://console.firebase.google.com/project/_/database) > **Create database**.
     - **Location**: **Singapore (`asia-southeast1`)**, nearest the maintainer in New Zealand and the first players
@@ -303,13 +336,18 @@ slice lands.
         key: Play Integrity vouches only for installs from Play.
     - Token time to live: leave at 1 hour.
     - The verdict requirements (the Play Integrity settings): **Minimum acceptable device integrity level**: **Don't
-        explicitly check device integrity level**. A tester's phone meeting only `MEETS_BASIC_INTEGRITY` was refused
-        every token on 1.4.1 while the host's got one (2026-12-04). The maintainer then also turned off **Require app
-        integrity label `PLAY_RECOGNIZED`** and **Require account details label `LICENSED`**, so App Check takes any
-        Play Integrity verdict for the app, a sideloaded or modified copy's included. Turning those two back on keeps
-        out copies not installed from Play. That phone was rooted, and it was still refused with all three off, as was a
-        Genymotion emulator: a rooted phone or an emulator gets no App Check token whatever these say, so online play
-        is tested on a stock phone.
+        explicitly check device integrity level**. A rooted tester's phone was refused every token on 1.4.1 while the
+        host's got one (2026-12-04). The maintainer then also turned off **Require app integrity label
+        `PLAY_RECOGNIZED`** and **Require account details label `LICENSED`**, so App Check takes any Play Integrity
+        verdict that names the app, a sideloaded or modified copy's included. Turning those two back on keeps out copies
+        not installed from Play.
+    - **Rooted phones** (2026-12-11): that rooted phone (unlocked bootloader), installed from Play with the registered
+        key and a correct clock, was still refused with all three off (`403: App attestation failed.`), as was a
+        Genymotion emulator. LudoPlus's own verdict on it, decoded with `decodeIntegrityToken`, had an empty
+        `deviceIntegrity` and `appRecognitionVerdict` and `appLicensingVerdict` `UNEVALUATED`, while a Play Integrity
+        checker app on the same phone showed `MEETS_BASIC_INTEGRITY`: LudoPlus wasn't opted in to that label (step 6,
+        "The device labels"). With it on, the phone plays online, App Check still enforced. A device that fails even
+        basic integrity still gets no token; the emulator wasn't tried again.
     - **Save**.
 9. **Enforce App Check**: App Check > **APIs** tab > **Realtime Database** > **Enforce** > confirm, then the same for
     **Authentication**. No released app uses either yet, so nothing breaks; enforcement takes up to 15 minutes.

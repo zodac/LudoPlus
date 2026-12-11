@@ -201,6 +201,15 @@ class SettingsRepository(
     /** Keeps [name] as the one the join page offers next time: apart from New Game's names, which are local games'. */
     suspend fun setOnlineName(name: String) = set(ONLINE_NAME_KEY, name)
 
+    /**
+     * The join code of the online game this phone last joined and hasn't seen end: the menu's Continue joins it again, to
+     * the seat this phone had. Null for none. This device's own: never in the cloud save.
+     */
+    val joinedGameCode: Flow<String?> = read { prefs -> prefs[JOINED_GAME_KEY] }
+
+    /** Keeps [code] as [joinedGameCode], or with null, forgets it. */
+    suspend fun setJoinedGameCode(code: String?) = edit { prefs -> if (code == null) prefs.remove(JOINED_GAME_KEY) else prefs[JOINED_GAME_KEY] = code }
+
     val confirmBeforeLeavingGame: Flow<Boolean> = read(CONFIRM_BEFORE_LEAVING_GAME_KEY, default = true)
 
     suspend fun setConfirmBeforeLeavingGame(confirm: Boolean) = set(CONFIRM_BEFORE_LEAVING_GAME_KEY, confirm)
@@ -337,6 +346,7 @@ class SettingsRepository(
         val HOUSE_RULES_KEY = stringSetPreferencesKey("house_rules")
         val PAWNS_KEY = intPreferencesKey("pawns")
         val ONLINE_NAME_KEY = stringPreferencesKey("online_name")
+        val JOINED_GAME_KEY = stringPreferencesKey("joined_game_code")
 
         /** Where the seconds played were kept until they moved to the achievements' counters: retired. */
         val PLAY_SECONDS_KEY = intPreferencesKey("play_seconds")

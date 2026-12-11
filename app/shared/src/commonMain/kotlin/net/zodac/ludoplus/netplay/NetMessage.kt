@@ -1,10 +1,12 @@
 package net.zodac.ludoplus.netplay
 
 import net.zodac.ludoplus.data.JsonArray
+import net.zodac.ludoplus.data.JsonNumber
 import net.zodac.ludoplus.data.JsonObject
 import net.zodac.ludoplus.data.buildJsonObject
 import net.zodac.ludoplus.data.int
 import net.zodac.ludoplus.data.intOrNull
+import net.zodac.ludoplus.data.intsOrEmpty
 import net.zodac.ludoplus.data.objectList
 import net.zodac.ludoplus.data.parseJson
 import net.zodac.ludoplus.data.string
@@ -19,7 +21,7 @@ import net.zodac.ludoplus.model.storedIdOf
  * could read all of the other's messages. Bumped by any change an older app couldn't read. A new message an older app can
  * do without ([NetMessage.TurnEnding]) needs none: [NetCodec] reads one it doesn't know as nothing.
  */
-const val PROTOCOL_VERSION = 5
+const val PROTOCOL_VERSION = 6
 
 /** One message between a host and a guest, as [NetCodec] sends it. See `.claude/NETPLAY.md`, "Design". */
 sealed interface NetMessage {
@@ -38,7 +40,7 @@ sealed interface NetMessage {
     /** The guest's player moves [pawn] (of seat [owner], a partner's; null: their own) with [die] (null: the only one); or that pawn, landed on a Swap, swaps with [swap] (itself: with nobody). */
     data class Move(val pawn: Int, val owner: Int?, val die: Int?, val swap: PawnRef? = null) : NetMessage
 
-    /** The guest is leaving: its seat opens again, or (once the game has started) is played by the CPU. */
+    /** The guest is leaving: its seat opens again, or (once the game has started) is played by the CPU until its phone is back. */
     data object Leave : NetMessage
 
     // ---- Host to guest ----
@@ -52,8 +54,11 @@ sealed interface NetMessage {
     /** The table as it stands: every seat, and who's in it. Sent whenever it changes, until the game starts. */
     data class Lobby(val seats: List<LobbySeat>) : NetMessage
 
-    /** The whole game, as `SavedGameJson` writes it, the [number]th the host has sent: a guest shows the latest. */
-    data class Game(val number: Int, val json: String) : NetMessage
+    /**
+     * The whole game, as `SavedGameJson` writes it, the [number]th the host has sent: a guest shows the latest. [away] are
+     * the seats whose phone has left (or dropped out of) the game, the CPU playing them until it's back.
+     */
+    data class Game(val number: Int, val json: String, val away: List<Int> = emptyList()) : NetMessage
 
     /** The host has ended the session: the game is over or abandoned. */
     data object Ended : NetMessage
@@ -145,6 +150,7 @@ object NetCodec {
             put("type", "game")
             put("number", message.number)
             put("game", message.json)
+            if (message.away.isNotEmpty()) put("away", JsonArray(message.away.map { JsonNumber(it.toLong()) }))
         }
         NetMessage.Ended -> buildJsonObject { put("type", "ended") }
         NetMessage.TurnEnding -> buildJsonObject { put("type", "turn_ending") }
@@ -174,7 +180,7 @@ object NetCodec {
                     )
                 },
             )
-            "game" -> NetMessage.Game(obj.int("number"), obj.string("game"))
+            "game" -> NetMessage.Game(obj.int("number"), obj.string("game"), obj.intsOrEmpty("away"))
             "ended" -> NetMessage.Ended
             "turn_ending" -> NetMessage.TurnEnding
             else -> null

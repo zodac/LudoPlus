@@ -29,11 +29,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.zodac.ludoplus.data.settings.MotionGroup
 import net.zodac.ludoplus.game.GameEvent
 import net.zodac.ludoplus.game.LogEntry
+import net.zodac.ludoplus.game.LogNote
+import net.zodac.ludoplus.game.LogNoteKind
 import net.zodac.ludoplus.game.PawnRef
 import net.zodac.ludoplus.game.PowerUpEffect
 import net.zodac.ludoplus.game.StartedGame
@@ -73,7 +76,12 @@ import net.zodac.ludoplus.resources.game_event_three_doubles
 import net.zodac.ludoplus.resources.game_event_vanished
 import net.zodac.ludoplus.resources.game_event_three_sixes
 import net.zodac.ludoplus.resources.game_log_line
+import net.zodac.ludoplus.resources.game_log_back
+import net.zodac.ludoplus.resources.game_log_abandoned
+import net.zodac.ludoplus.resources.game_log_left
+import net.zodac.ludoplus.resources.game_log_paused
 import net.zodac.ludoplus.resources.game_log_start
+import net.zodac.ludoplus.resources.game_log_start_code
 import net.zodac.ludoplus.resources.game_log_time_pattern
 import net.zodac.ludoplus.resources.game_log_round
 import net.zodac.ludoplus.ui.common.LazyListScrollbar
@@ -110,20 +118,35 @@ private sealed interface LogRow {
 
     /** The line [index]th from the newest: [entry]'s, or with none, who went first. */
     data class Line(val index: Int, val entry: LogEntry?) : LogRow
+
+    /** The line [index]th from the newest: [note]'s, an online game's player leaving or coming back. */
+    data class Note(val index: Int, val note: LogNote) : LogRow
 }
 
 /**
  * [log]'s rows, newest first, each round's lines under its heading, and where the log goes back to who went [first], that under
  * one of its own. A line's round is which of its player's turns it was in ([LogEntry.turn]); lines whose turn isn't known have none.
+ * Each of [notes] is among them where it was noted ([LogNote.after]), in the round of the move before it.
  */
-private fun logRows(log: List<LogEntry>, first: Boolean): List<LogRow> = buildList {
-    log.asReversed().forEachIndexed { index, entry ->
-        if (entry.turn != null && (index == 0 || log[log.size - index].turn != entry.turn)) add(LogRow.Heading(round = entry.turn))
-        add(LogRow.Line(index, entry))
+private fun logRows(log: List<LogEntry>, first: Boolean, notes: List<LogNote> = emptyList()): List<LogRow> = buildList {
+    // Oldest first: each line with its round, a note in the round of the move before it.
+    val lines = buildList {
+        log.forEachIndexed { at, entry ->
+            notes.filter { it.after == at }.forEach { add(it to log.getOrNull(at - 1)?.turn) }
+            add(entry to entry.turn)
+        }
+        notes.filter { it.after >= log.size }.forEach { add(it to log.lastOrNull()?.turn) }
+    }.asReversed()
+    lines.forEachIndexed { index, (line, round) ->
+        if (round != null && (index == 0 || lines[index - 1].second != round)) add(LogRow.Heading(round = round))
+        when (line) {
+            is LogEntry -> add(LogRow.Line(index, line))
+            is LogNote -> add(LogRow.Note(index, line))
+        }
     }
     if (first) {
         add(LogRow.Heading(round = null))
-        add(LogRow.Line(log.size, entry = null))
+        add(LogRow.Line(lines.size, entry = null))
     }
 }
 
@@ -135,11 +158,12 @@ private fun logRows(log: List<LogEntry>, first: Boolean): List<LogRow> = buildLi
  * heading as one, the lines as a list ("1 of 12") without their times, and the newest line as it comes (a polite live
  * region). Where there isn't room for a line under the newest round's heading (a short screen, a large font), that heading
  * isn't shown; where there isn't room for a line, or the log isn't [shown] (Settings' "Move log"), it isn't drawn, and
- * TalkBack still hears the newest.
+ * TalkBack still hears the newest. In an online game, the last heading has its join code, [gameCode] (while it has one):
+ * "Start (game code K7QM3X)".
  */
 @Composable
-internal fun MoveLogPanel(game: StartedGame, seatColours: List<PlayerColour?>, tutorial: Boolean, shown: Boolean, modifier: Modifier = Modifier) {
-    val count = game.log.size + if (tutorial) 0 else 1
+internal fun MoveLogPanel(game: StartedGame, seatColours: List<PlayerColour?>, tutorial: Boolean, shown: Boolean, modifier: Modifier = Modifier, gameCode: String? = null) {
+    val count = game.log.size + game.notes.size + if (tutorial) 0 else 1
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         if (count == 0) return@BoxWithConstraints
         if (!shown || maxHeight < LOG_PADDING * 2 + logLineHeight()) {
@@ -147,7 +171,9 @@ internal fun MoveLogPanel(game: StartedGame, seatColours: List<PlayerColour?>, t
             return@BoxWithConstraints
         }
         val headed = maxHeight >= shortestLogHeight()
-        val rows = remember(game.log, tutorial, headed) { logRows(game.log, first = !tutorial).let { if (headed) it else it.dropWhile { row -> row is LogRow.Heading } } }
+        val rows = remember(game.log, game.notes, tutorial, headed) {
+            logRows(game.log, first = !tutorial, game.notes).let { if (headed) it else it.dropWhile { row -> row is LogRow.Heading } }
+        }
         val listState = rememberLazyListState()
         val glide = !groupReduceMotion(MotionGroup.MENUS)
         LaunchedEffect(count) { if (glide) listState.animateScrollToItem(0) else listState.scrollToItem(0) }
@@ -168,17 +194,27 @@ internal fun MoveLogPanel(game: StartedGame, seatColours: List<PlayerColour?>, t
                         key = { position, row ->
                             when (row) {
                                 is LogRow.Heading -> if (position == 0) "newest round" else "round ${row.round}"
-                                is LogRow.Line -> if (row.index == 0) "newest" else game.log.size - 1 - row.index
+                                is LogRow.Line -> if (row.index == 0) "newest" else "line ${game.log.size + game.notes.size - 1 - row.index}"
+                                is LogRow.Note -> if (row.index == 0) "newest" else "note ${row.note.kind} ${row.note.player} ${row.note.atEpochMillis}"
                             }
                         },
-                        contentType = { _, row -> row is LogRow.Heading },
+                        contentType = { _, row -> if (row is LogRow.Heading) 0 else 1 },
                     ) { _, row ->
                         when (row) {
-                            is LogRow.Heading -> LogHeading(row.round)
+                            is LogRow.Heading -> LogHeading(row.round, gameCode)
                             is LogRow.Line -> LogLine(
                                 game,
                                 seatColours,
                                 entry = row.entry,
+                                newest = row.index == 0,
+                                Modifier.padding(vertical = LOG_LINE_PADDING).semantics {
+                                    collectionItemInfo = CollectionItemInfo(rowIndex = row.index, rowSpan = 1, columnIndex = 0, columnSpan = 1)
+                                },
+                            )
+                            is LogRow.Note -> NoteLine(
+                                game,
+                                seatColours,
+                                note = row.note,
                                 newest = row.index == 0,
                                 Modifier.padding(vertical = LOG_LINE_PADDING).semantics {
                                     collectionItemInfo = CollectionItemInfo(rowIndex = row.index, rowSpan = 1, columnIndex = 0, columnSpan = 1)
@@ -193,11 +229,18 @@ internal fun MoveLogPanel(game: StartedGame, seatColours: List<PlayerColour?>, t
     }
 }
 
-/** The heading over [round]'s lines ("Round 3"), or with none, over who went first ("Start"). TalkBack hears it as a heading. */
+/**
+ * The heading over [round]'s lines ("Round 3"), or with none, over who went first ("Start", or in an online game with a
+ * [gameCode], "Start (game code K7QM3X)", the code heard character by character). TalkBack hears it as a heading.
+ */
 @Composable
-private fun LogHeading(round: Int?) {
+private fun LogHeading(round: Int?, gameCode: String?) {
     Text(
-        text = if (round == null) stringResource(Res.string.game_log_start) else stringResource(Res.string.game_log_round, round),
+        text = when {
+            round != null -> AnnotatedString(stringResource(Res.string.game_log_round, round))
+            gameCode != null -> verbatimCodeText(stringResource(Res.string.game_log_start_code, CODE_MARK), gameCode)
+            else -> AnnotatedString(stringResource(Res.string.game_log_start))
+        },
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(vertical = LOG_HEADING_PADDING).semantics { heading() },
@@ -213,9 +256,14 @@ private fun LogHeading(round: Int?) {
 private fun LogLine(game: StartedGame, seatColours: List<PlayerColour?>, entry: LogEntry?, newest: Boolean, modifier: Modifier) {
     val line = if (entry == null) stringResource(Res.string.game_event_first, game.players[game.first].name) else logLine(game, entry)
     val names = if (entry == null) listOf(game.first) else logNames(game, entry)
+    TimedLine(game, seatColours, line, names, entry?.atEpochMillis ?: game.startedAtEpochMillis, newest, modifier)
+}
+
+/** A line of the log saying [line], [at] (epoch millis), with [names]' players in their colours: see [LogLine]. */
+@Composable
+private fun TimedLine(game: StartedGame, seatColours: List<PlayerColour?>, line: String, names: List<Int>, at: Long, newest: Boolean, modifier: Modifier) {
     val pattern = stringResource(Res.string.game_log_time_pattern)
     val languageTag = stringResource(Res.string.common_locale)
-    val at = entry?.atEpochMillis ?: game.startedAtEpochMillis
     val time = remember(at, pattern, languageTag) { formatTimestamp(at, pattern, languageTag) }
     // The time in a column of its own, so a line too long for one wraps under its words, not under its time.
     val shown = stringResource(Res.string.game_log_line, time, line)
@@ -238,6 +286,23 @@ private fun LogLine(game: StartedGame, seatColours: List<PlayerColour?>, entry: 
             modifier = Modifier.weight(1f),
         )
     }
+}
+
+/**
+ * One of an online game's [note]s ([LogNote]): "Sam left the game: the CPU plays for them until they're back.", "Sam is
+ * back in the game.", the game paused with everyone else gone, or ended for it, after its time, as a move's line is, and
+ * heard as one.
+ */
+@Composable
+private fun NoteLine(game: StartedGame, seatColours: List<PlayerColour?>, note: LogNote, newest: Boolean, modifier: Modifier) {
+    val name = note.player?.let { game.players[it].name }.orEmpty()
+    val line = when (note.kind) {
+        LogNoteKind.LEFT -> stringResource(Res.string.game_log_left, name)
+        LogNoteKind.BACK -> stringResource(Res.string.game_log_back, name)
+        LogNoteKind.PAUSED -> stringResource(Res.string.game_log_paused)
+        LogNoteKind.ABANDONED -> stringResource(Res.string.game_log_abandoned)
+    }
+    TimedLine(game, seatColours, line, listOfNotNull(note.player), note.atEpochMillis, newest, modifier)
 }
 
 /** [player]'s colour in [game]: the colour at their seat, or that seat's default. */

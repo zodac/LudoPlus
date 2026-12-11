@@ -28,6 +28,7 @@ import net.zodac.ludoplus.data.records.GameRecordRepository
 import net.zodac.ludoplus.data.records.InMemoryGameResultDao
 import net.zodac.ludoplus.data.settings.SettingsRepository
 import net.zodac.ludoplus.game.GameState
+import net.zodac.ludoplus.game.LogNoteKind
 import net.zodac.ludoplus.game.StartedGame
 import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.model.GameMode
@@ -81,11 +82,15 @@ class NetplayGameTest {
     /** Jo's phone in the host's game: what it sends is the test's to say. */
     private lateinit var jo: ScriptedGuest
 
-    /** A host with seat 2 an Online seat, Jo's phone in it, and the game started. */
-    private fun TestScope.hostWithGuest(seed: Int = 1): GameViewModel {
+    /** Ada's phone, in seat 3, where the host has one ([hostWithGuest]). */
+    private lateinit var ada: ScriptedGuest
+
+    /** A host with seat 2 an Online seat, Jo's phone in it, and with [ada], seat 3 one with Ada's; and the game started. */
+    private fun TestScope.hostWithGuest(seed: Int = 1, ada: Boolean = false): GameViewModel {
         val host = viewModel(seed = seed)
-        host.setupForm.setPlayerCount(2)
+        host.setupForm.setPlayerCount(if (ada) 3 else 2)
         host.setupForm.setPlayerType(2, PlayerType.ONLINE)
+        if (ada) host.setupForm.setPlayerType(3, PlayerType.ONLINE)
         assertTrue(host.setupHasOnlineSeats)
         host.openLobby(relay.phone("sam")) { "Player $it" }
         runCurrent()
@@ -94,6 +99,11 @@ class NetplayGameTest {
         jo = ScriptedGuest(relay, "jo", checkNotNull(host.roomCode.value))
         runCurrent()
         jo.send(NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
+        if (ada) {
+            this@NetplayGameTest.ada = ScriptedGuest(relay, "ada", checkNotNull(host.roomCode.value))
+            runCurrent()
+            this@NetplayGameTest.ada.send(NetMessage.Hello(PROTOCOL_VERSION, "Ada", null))
+        }
         runCurrent()
         assertEquals("Jo", host.lobby.value?.get(1)?.name)
         assertTrue(host.startHostedGame { "Player $it" })
@@ -113,6 +123,93 @@ class NetplayGameTest {
     }
 
     private val players = listOf(PlayerConfig(1, PlayerType.HUMAN, "Sam"), PlayerConfig(2, PlayerType.ONLINE, "Jo"))
+
+    @Test
+    fun `with every guest gone the host's game pauses - nobody plays - and carries on as one comes back`() = runTest(dispatcher) {
+        val host = hostWithGuest(samNoSix)
+        jo.send(NetMessage.Leave)
+        runCurrent()
+        assertTrue(host.paused.value)
+        assertEquals(listOf(LogNoteKind.LEFT, LogNoteKind.PAUSED), assertNotNull(host.game.value).notes.map { it.kind })
+        val before = assertNotNull(host.game.value).state
+        host.roll()
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertEquals(before, host.game.value?.state)
+
+        jo.send(NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
+        runCurrent()
+        assertFalse(host.paused.value)
+        passToJo(host)
+    }
+
+    @Test
+    fun `a game paused with every guest gone stops being online after five minutes - its room closed - the CPU playing their seats`() = runTest(dispatcher) {
+        val host = hostWithGuest(samNoSix)
+        jo.send(NetMessage.Leave)
+        runCurrent()
+        advanceTimeBy(NetHosting.ABANDON_MILLIS - 1)
+        runCurrent()
+        assertTrue(host.paused.value)
+        assertNotNull(host.roomCode.value)
+        advanceTimeBy(2)
+        runCurrent()
+        assertFalse(host.paused.value)
+        assertNull(host.roomCode.value)
+        assertEquals(PlayerType.AI, host.game.value?.players?.get(1)?.type)
+        assertEquals(LogNoteKind.ABANDONED, assertNotNull(host.game.value).notes.last().kind)
+        // The host plays on, against the CPU.
+        passToJo(host)
+    }
+
+    @Test
+    fun `Continue remembers a game joined by code - through the guest leaving it - and forgets it once the host ends it`() = runTest(dispatcher) {
+        val settings = SettingsRepository(InMemoryPreferences())
+        val guest = viewModel(settings = settings)
+        val host = ScriptedHost(relay)
+        guest.joinOnline(relay.phone("jo"), host.code, "Jo", "Player 1")
+        runCurrent()
+        assertEquals(host.code, guest.joinedGameCode())
+        host.send("jo", NetMessage.Welcome(1, "t1"))
+        host.send("jo", NetMessage.Game(1, SavedGameJson.encode(StartedGame(GameMode.CLASSIC, players, GameState.new(GameMode.CLASSIC, 2, first = 0), id = "a".repeat(32)))))
+        runCurrent()
+        guest.leaveJoined()
+        runCurrent()
+        assertEquals(host.code, guest.joinedGameCode())
+
+        val again = viewModel(settings = settings)
+        again.joinOnline(relay.phone("jo"), host.code, "Jo", "Player 1")
+        runCurrent()
+        host.send("jo", NetMessage.Ended)
+        runCurrent()
+        assertNull(again.joinedGameCode())
+    }
+
+    @Test
+    fun `a game started here forgets a game joined before it - so Continue brings this one back`() = runTest(dispatcher) {
+        val settings = SettingsRepository(InMemoryPreferences())
+        settings.setJoinedGameCode("K7QM3X")
+        val local = viewModel(settings = settings)
+        assertTrue(local.startGame { "Player $it" })
+        runCurrent()
+        assertNull(local.joinedGameCode())
+    }
+
+    @Test
+    fun `a guest's board shows who the host says is away - each change noted in its log`() = runTest(dispatcher) {
+        val guest = viewModel()
+        val host = joinedGuest(guest)
+        val three = players + PlayerConfig(3, PlayerType.ONLINE, "Ada")
+        val start = StartedGame(GameMode.CLASSIC, three, GameState.new(GameMode.CLASSIC, 3, first = 0), id = "a".repeat(32))
+        host.send("jo", NetMessage.Game(1, SavedGameJson.encode(start)))
+        host.send("jo", NetMessage.Game(2, SavedGameJson.encode(start), away = listOf(2)))
+        runCurrent()
+        assertEquals(setOf(2), guest.awaySeats.value)
+        host.send("jo", NetMessage.Game(3, SavedGameJson.encode(start)))
+        runCurrent()
+        assertEquals(emptySet(), guest.awaySeats.value)
+        assertEquals(listOf(LogNoteKind.LEFT to 2, LogNoteKind.BACK to 2), assertNotNull(guest.game.value).notes.map { it.kind to it.player })
+    }
 
     @Test
     fun `the host's own seat is under its name online - in the lobby and the game - not New Game's`() = runTest(dispatcher) {
@@ -195,21 +292,30 @@ class NetplayGameTest {
     }
 
     @Test
-    fun `a guest that leaves a game under way is played by the CPU`() = runTest(dispatcher) {
+    fun `a guest that leaves a game under way is played by the CPU until its phone is back - and both are noted in the log`() = runTest(dispatcher) {
         val host = hostWithGuest()
         jo.send(NetMessage.Leave)
         runCurrent()
-        assertEquals(PlayerType.AI, host.game.value?.players?.get(1)?.type)
-        assertTrue(host.awaySeats.value.isEmpty())
+        assertEquals(PlayerType.ONLINE, host.game.value?.players?.get(1)?.type)
+        assertEquals(setOf(1), host.awaySeats.value)
+        // Jo was the only guest: the game is paused too.
+        assertEquals(listOf(LogNoteKind.LEFT to 1, LogNoteKind.PAUSED to null), assertNotNull(host.game.value).notes.map { it.kind to it.player })
+        jo.send(NetMessage.Hello(PROTOCOL_VERSION, "Joanna", null))
+        runCurrent()
+        assertEquals(emptySet(), host.awaySeats.value)
+        assertEquals("Joanna", host.game.value?.players?.get(1)?.name)
+        assertEquals(listOf(LogNoteKind.LEFT to 1, LogNoteKind.PAUSED to null, LogNoteKind.BACK to 1), assertNotNull(host.game.value).notes.map { it.kind to it.player })
     }
 
     @Test
     fun `a guest whose phone drops out is played by the CPU until it's back - over a new link - with its token`() = runTest(dispatcher) {
-        val host = hostWithGuest(samNoSix)
+        // A second guest, Ada, keeps the game going while Jo is away.
+        val host = hostWithGuest(samNoSix, ada = true)
         passToJo(host)
         relay.drop("jo")
         runCurrent()
         assertEquals(setOf(1), host.awaySeats.value)
+        assertFalse(host.paused.value)
         assertEquals(PlayerType.ONLINE, host.game.value?.players?.get(1)?.type)
         // The CPU rolls for Jo, after its usual wait.
         advanceTimeBy(1_000)
@@ -322,7 +428,7 @@ class NetplayGameTest {
     }
 
     @Test
-    fun `the host's Play Again keeps each guest in its seat - the CPU in a seat whose guest left - and sends the new game`() = runTest(dispatcher) {
+    fun `the host's Play Again keeps each guest in its seat - the CPU playing a seat whose guest left - and sends the new game`() = runTest(dispatcher) {
         val host = hostWithGuest()
         val first = assertNotNull(host.game.value)
         relay.sent.clear()
@@ -339,7 +445,8 @@ class NetplayGameTest {
         assertTrue(host.playAgain { "Player $it" })
         runCurrent()
         val third = assertNotNull(host.game.value)
-        assertEquals(PlayerType.AI, third.players[1].type)
+        assertEquals(PlayerType.ONLINE, third.players[1].type)
+        assertEquals(setOf(1), host.awaySeats.value)
         assertEquals("Jo", third.players[1].name)
     }
 

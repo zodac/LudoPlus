@@ -96,7 +96,7 @@ class NetplayScreensTest : UiTest() {
     }
 
     private val codeField = hasSetTextAction() and hasText("Game code")
-    private val nameField = hasSetTextAction() and hasText("Your name online")
+    private val nameField = hasSetTextAction() and hasText("Your online display name")
 
     private fun awaitText(text: String) = compose.waitUntil(timeoutMillis = 5_000) {
         compose.onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()

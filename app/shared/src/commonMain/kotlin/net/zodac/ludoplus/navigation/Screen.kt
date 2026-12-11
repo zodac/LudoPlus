@@ -18,6 +18,9 @@ object Screen {
     /** Joining an online game: the graph, finding a game, and its board, which share one view model. */
     const val JOIN_GRAPH = "join"
     const val JOIN_CODE = "join/code"
+
+    /** The join page, joining at once the game this phone last joined and hasn't seen end: the menu's Continue. */
+    const val JOIN_REJOIN = "join/rejoin"
     const val JOIN_GAME = "join/game"
 
     const val SETTINGS = "settings"

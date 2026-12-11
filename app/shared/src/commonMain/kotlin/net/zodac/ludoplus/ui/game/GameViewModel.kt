@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -33,6 +34,8 @@ import net.zodac.ludoplus.game.AchievementUpdate
 import net.zodac.ludoplus.game.CpuStrategy
 import net.zodac.ludoplus.game.GameFeats
 import net.zodac.ludoplus.game.GameState
+import net.zodac.ludoplus.game.LogNote
+import net.zodac.ludoplus.game.LogNoteKind
 import net.zodac.ludoplus.game.LudoEngine
 import net.zodac.ludoplus.game.Move
 import net.zodac.ludoplus.game.MoveLog
@@ -172,7 +175,7 @@ class GameViewModel(
         val sameGame = game.isSameGameAs(previous)
         if (!sameGame || previous?.state != game.state) settle(game.state.takeIf { sameGame })
         // A game new here (started, brought back, or a guest's first) comes with its own log.
-        val logged = if (sameGame && previous != null) game.copy(log = MoveLog.next(previous.log, previous.state, game.state, now())) else game
+        val logged = if (sameGame && previous != null) game.copy(log = MoveLog.next(previous.log, previous.state, game.state, now()), notes = previous.notes) else game
         val stepped = if (sameGame && previous?.state != game.state) logged.copy(steps = game.steps + 1) else logged
         val timed = withPlayTime(stepped)
         GameBreadcrumbs.event(before = previous?.state?.lastEvent?.takeIf { sameGame }, event = timed.state.lastEvent)
@@ -184,7 +187,10 @@ class GameViewModel(
         tracker?.let { record(it.playTime(timed.playMillis, timed.state), after = played) }
         // A guest's game is the host's to keep: nothing to save here, but its own seat's records.
         if (timed.guestSeat != null) {
-            if (timed.state.isFinished && !wasFinished) recordFinished(timed)
+            if (timed.state.isFinished && !wasFinished) {
+                recordFinished(timed)
+                forgetJoinedGame()
+            }
             return
         }
         if (!timed.state.isFinished) {
@@ -293,28 +299,25 @@ class GameViewModel(
     fun startGame(defaultName: (slot: Int) -> String): Boolean = startGame(defaultName, lobby = null)
 
     /**
-     * Game Over's Play Again: [startGame]; in a game this phone hosts, with the same guests in their seats (the CPU in a
-     * seat whose guest left), sent to them as it starts. A guest's phone can't: the host plays again for everyone.
+     * Game Over's Play Again: [startGame]; in a game this phone hosts, with the same guests in their seats (the CPU playing
+     * a seat whose phone left, until it's back), sent to them as it starts. A guest's phone can't: the host plays again for everyone.
      */
     fun playAgain(defaultName: (slot: Int) -> String): Boolean {
         if (joining.isJoined) return false
         val seats = hosting.playAgainSeats() ?: return startGame(defaultName)
-        return startGame(defaultName, seats, previous = _game.value)
+        return startGame(defaultName, seats)
     }
 
     /**
-     * [startGame], with each Online seat's player named and coloured as they took it in the [lobby]; one that played the
-     * [previous] game as the CPU (its guest left) is the CPU again.
+     * [startGame], with each Online seat's player named and coloured as they took it in the [lobby].
      */
-    private fun startGame(defaultName: (slot: Int) -> String, lobby: List<LobbySeat>?, previous: StartedGame? = null): Boolean {
+    private fun startGame(defaultName: (slot: Int) -> String, lobby: List<LobbySeat>?): Boolean {
         if (!setupForm.setupRestored.value) return false
         val setup = setupForm.setup.value
         if (setup.duplicateNameSlots(defaultName).isNotEmpty()) return false
         val players = setupForm.playerConfigs(defaultName).mapIndexed { seat, player ->
             val taken = lobby?.getOrNull(seat)?.takeIf { player.type == PlayerType.ONLINE }
-            val left = previous?.players?.getOrNull(seat)?.takeIf { taken != null && it.type == PlayerType.AI }
             when {
-                left != null -> left
                 // This phone's own seat, in a game it hosts: named as the lobby showed it.
                 seat == 0 && lobby != null -> player.copy(name = hostedName ?: player.name)
                 taken == null -> player
@@ -336,6 +339,8 @@ class GameViewModel(
             id = Uuid.random().toHexString(),
         )
         GameBreadcrumbs.started(started)
+        // A game started here is the one Continue brings back, not one joined before it.
+        if (tutorial == null) forgetJoinedGame()
         tracker = AchievementTracker(players)
         record(AchievementEngine.atGameStart(players, previousGame, localHour(startedAt), game = started.state))
         commit(started)
@@ -353,6 +358,7 @@ class GameViewModel(
         val saved = savedGame.load() ?: return false
         if (_game.value != null) return true
         val game = saved.copy(players = saved.players.map { if (it.type == PlayerType.ONLINE) it.copy(type = PlayerType.AI) else it }, achievements = null)
+        forgetJoinedGame()
         playMark = elapsedMillis().takeIf { foreground.value }
         _game.value = game
         GameBreadcrumbs.resumed(game)
@@ -370,7 +376,7 @@ class GameViewModel(
      */
     fun roll() {
         val game = _game.value ?: return
-        if (game.state.phase != TurnPhase.AwaitingRoll || game.currentPlaysElsewhere || !settled.value) return
+        if (game.state.phase != TurnPhase.AwaitingRoll || game.currentPlaysElsewhere || !settled.value || hosting.paused.value) return
         // A guest's roll is the host's to make.
         if (joining.isJoined) {
             joining.roll()
@@ -391,7 +397,7 @@ class GameViewModel(
     fun move(pawn: Int, owner: Int? = null, die: Int? = null, swap: PawnRef? = null) {
         val game = _game.value ?: return
         val phase = game.state.phase
-        if (phase !is TurnPhase.AwaitingMove || game.currentPlaysElsewhere || phase.moves.none { it.pawn == pawn && it.owner == owner && (die == null || it.roll == die) && it.swap == swap }) return
+        if (phase !is TurnPhase.AwaitingMove || game.currentPlaysElsewhere || hosting.paused.value || phase.moves.none { it.pawn == pawn && it.owner == owner && (die == null || it.roll == die) && it.swap == swap }) return
         if (joining.isJoined) {
             joining.move(pawn, owner, die, swap)
             return
@@ -574,7 +580,8 @@ class GameViewModel(
      * plays by [tutorialNext].
      */
     private fun playCpuTurn() {
-        if (tutorial != null) return
+        // An online game everyone else has left waits for them (NetHosting.paused).
+        if (tutorial != null || hosting.paused.value) return
         val game = _game.value ?: return
         if (!computerPlays(game)) {
             playAutomaticMove(game)
@@ -608,13 +615,55 @@ class GameViewModel(
     // ---- Netplay (.claude/NETPLAY.md) ----
 
     /** This phone hosting an online game: see [openLobby]. */
-    private val hosting = NetHosting(table)
+    private val hosting = NetHosting(table, onAbandoned = { note(LogNoteKind.ABANDONED) })
+
+    /**
+     * Whether the online game this phone hosts is paused, every other phone having left it: nobody plays until one comes back,
+     * or for [NetHosting.ABANDON_MILLIS], when it stops being online. Each pause is noted in the game's log.
+     */
+    val paused: StateFlow<Boolean> = hosting.paused
+
+    /** Notes [kind] about the game as a whole in its log. */
+    private fun note(kind: LogNoteKind) {
+        val game = _game.value ?: return
+        _game.value = game.copy(notes = game.notes + LogNote(kind, null, now(), game.log.size))
+    }
 
     /** This phone in an online game another hosts: see [join]. */
-    private val joining = NetJoining(viewModelScope, ::pausableDelay, ::showGuestGame)
+    private val joining = NetJoining(viewModelScope, ::pausableDelay, ::showGuestGame, onOver = ::forgetJoinedGame)
 
-    /** The Online seats whose phone has dropped out of the game this phone hosts: the CPU plays them until they're back. */
-    val awaySeats: StateFlow<Set<Int>> = hosting.awaySeats
+    /** Forgets the online game this phone last joined: the menu's Continue no longer joins it again. */
+    private fun forgetJoinedGame() {
+        viewModelScope.launch { withContext(NonCancellable) { orNullOnFailure { settingsRepository.setJoinedGameCode(null) } } }
+    }
+
+    /** The join code of the online game this phone last joined and hasn't seen end, for the menu's Continue; null for none. */
+    suspend fun joinedGameCode(): String? = orNullOnFailure { settingsRepository.joinedGameCode.first() }
+
+    /**
+     * The Online seats whose phone has dropped out of or left the online game this phone hosts or joined: the CPU plays them
+     * until they're back. Each change is noted in the game's log ([LogNote]).
+     */
+    val awaySeats: StateFlow<Set<Int>> = combine(hosting.awaySeats, joining.away) { hosted, joined -> hosted + joined }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    /** The [awaySeats] the game's log last noted. */
+    private var notedAway: Set<Int> = emptySet()
+
+    /**
+     * Notes in the game's log each seat whose phone has left it, or is back, since [notedAway]: not one no longer online,
+     * which the CPU now plays for good (a game that stopped being online).
+     */
+    private fun noteAway(away: Set<Int>) {
+        val game = _game.value
+        val noted = notedAway
+        notedAway = away
+        if (game == null || away == noted) return
+        val at = now()
+        val notes = (away - noted).sorted().map { LogNote(LogNoteKind.LEFT, it, at, game.log.size) } +
+            (noted - away).filter { game.players.getOrNull(it)?.type == PlayerType.ONLINE }.sorted().map { LogNote(LogNoteKind.BACK, it, at, game.log.size) }
+        _game.value = game.copy(notes = game.notes + notes)
+    }
 
     /** The lobby's table while this phone hosts, or null while it doesn't. */
     val lobby: StateFlow<List<LobbySeat>?> = hosting.lobby
@@ -630,6 +679,10 @@ class GameViewModel(
 
     /** Where this phone is in a game it joined, or null while it hasn't joined one. */
     val guestState: StateFlow<GuestState?> = joining.guestState
+
+    /** The join code of the online game this phone hosts or joined, for a player who leaves to join it again with; null otherwise. */
+    val gameCode: StateFlow<String?> = combine(hosting.code, joining.code) { hosted, joined -> hosted ?: joined }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /**
      * Whether the computer plays the current player's turn: a CPU player's; and on the host, an Online seat's whose phone
@@ -688,8 +741,14 @@ class GameViewModel(
     fun joinOnline(netplay: Netplay, code: String, typedName: String, defaultName: String) {
         val kept = sanitizePlayerName(typedName).trim()
         savedOnlineName = kept
-        // Written even if the page is left at once; one that fails costs the name, not the join.
-        viewModelScope.launch { withContext(NonCancellable) { orNullOnFailure { settingsRepository.setOnlineName(kept) } } }
+        // Written even if the page is left at once; one that fails costs the name, not the join. The code is kept for the
+        // menu's Continue, until the game ends.
+        viewModelScope.launch {
+            withContext(NonCancellable) {
+                orNullOnFailure { settingsRepository.setOnlineName(kept) }
+                orNullOnFailure { settingsRepository.setJoinedGameCode(code) }
+            }
+        }
         clearJoined()
         join(netplay, code, resolvePlayerName(kept, defaultName), setupForm.setup.value.allSlots.first().colour)
     }
@@ -716,6 +775,13 @@ class GameViewModel(
             track(before.state, game.state)
         }
         commit(game.copy(playMillis = before?.playMillis ?: game.playMillis, steps = before?.steps ?: 0))
+    }
+
+    init {
+        // Straight from where each is kept, not awaySeats, so a seat's leaving is noted before the pause it brings.
+        viewModelScope.launch { hosting.awaySeats.collect { noteAway(it + joining.away.value) } }
+        viewModelScope.launch { joining.away.collect { noteAway(it + hosting.awaySeats.value) } }
+        viewModelScope.launch { paused.collect { if (it) note(LogNoteKind.PAUSED) } }
     }
 
     override fun onCleared() {

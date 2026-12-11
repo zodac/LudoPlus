@@ -1,5 +1,6 @@
 package net.zodac.ludoplus.ui.common
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -38,6 +39,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,8 +51,13 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -62,6 +69,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 import net.zodac.ludoplus.resources.Res
 import net.zodac.ludoplus.resources.common_back_cd
 import net.zodac.ludoplus.ui.icons.Symbols
@@ -150,7 +158,8 @@ fun TwoPanes(
  * title off the bar's centre or onto two lines, so a page can make them smaller.
  * The whole page, app bar included, sees [LocalLandscapePage].
  *
- * [subtitle] goes under the title, taking no room of its own (see [PageTopBar]).
+ * [subtitle] goes under the title, taking no room of its own (see [PageTopBar]), and [titleTooltip], where given, is shown
+ * over the title as it's tapped (see [PageTopBar]).
  *
  * [underlay] is drawn over the backdrop and under the content, from the foot of the app bar to the bottom of the screen:
  * the game screen's background style. It doesn't fade in with the content.
@@ -171,6 +180,7 @@ fun ScreenScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     onTitleCrowded: () -> Unit = {},
     subtitle: (@Composable () -> Unit)? = null,
+    titleTooltip: TitleTooltip? = null,
     underlay: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -189,6 +199,7 @@ fun ScreenScaffold(
                         actions = actions,
                         onTitleCrowded = onTitleCrowded,
                         subtitle = subtitle,
+                        titleTooltip = titleTooltip,
                         contentColumn = ContentColumn(
                             maxWidth = landscapeColumnMaxWidth(wide, landscapeWidth, padding),
                             padding = padding,
@@ -299,6 +310,9 @@ data class ContentColumn(val maxWidth: Dp, val padding: Dp)
  * A [subtitle], a line of [pageSubtitleStyle], goes under the title in the bar's spare height, so the bar is no taller and
  * the page stays where it is. Where the spare height is short (in landscape, at a large font) the title moves up for it, and
  * at a large font both shrink, to their size at 100% at the least. The title is then on one line, shrunk to fit it.
+ *
+ * With a [titleTooltip], a tap or a long press on the title shows its text in a tooltip. TalkBack hears the title, then the
+ * tooltip's text, as one heading, with the tap's action named.
  */
 @Composable
 fun PageTopBar(
@@ -310,6 +324,7 @@ fun PageTopBar(
     actions: @Composable RowScope.() -> Unit = {},
     onTitleCrowded: () -> Unit = {},
     subtitle: (@Composable () -> Unit)? = null,
+    titleTooltip: TitleTooltip? = null,
 ) {
     val landscape = LocalLandscapePage.current
     // Shorter in landscape, where a page's height is what's short.
@@ -325,17 +340,34 @@ fun PageTopBar(
     val appBar = @Composable { barModifier: Modifier, windowInsets: WindowInsets ->
         CenterAlignedTopAppBar(
             title = {
-                val titleModifier = Modifier.semantics { heading() }.onGloballyPositioned { crowding.title = it }
-                if (subtitle == null) {
-                    Text(
-                        text = title,
-                        style = titleStyle,
-                        onTextLayout = { if (it.lineCount > 1) onTitleCrowded() },
-                        modifier = titleModifier,
-                    )
+                val tooltipState = rememberAppTooltipState()
+                val scope = rememberCoroutineScope()
+                val showTooltip: () -> Unit = { if (!tooltipState.isVisible) scope.launch { tooltipState.show() } }
+                val spoken = titleTooltip?.let { tooltip -> remember(title, tooltip) { buildAnnotatedString { append(title); append(", "); append(tooltip.text) } } }
+                val titleModifier = if (titleTooltip == null || spoken == null) {
+                    Modifier.semantics { heading() }
                 } else {
-                    OneLineTitle(title, subtitledTitleStyle, onCrowded = onTitleCrowded, modifier = Modifier.offset(y = -titleLift).then(titleModifier))
+                    Modifier
+                        .pointerInput(titleTooltip) { detectTapGestures(onTap = { showTooltip() }, onLongPress = { showTooltip() }) }
+                        .clearAndSetSemantics {
+                            heading()
+                            text = spoken
+                            onClick(label = titleTooltip.action) { showTooltip(); true }
+                        }
+                }.onGloballyPositioned { crowding.title = it }
+                val titleText = @Composable {
+                    if (subtitle == null) {
+                        Text(
+                            text = title,
+                            style = titleStyle,
+                            onTextLayout = { if (it.lineCount > 1) onTitleCrowded() },
+                            modifier = titleModifier,
+                        )
+                    } else {
+                        OneLineTitle(title, subtitledTitleStyle, onCrowded = onTitleCrowded, modifier = Modifier.offset(y = -titleLift).then(titleModifier))
+                    }
                 }
+                if (titleTooltip == null) titleText() else AppTooltip(titleTooltip.text, state = tooltipState, enabled = false, content = titleText)
             },
             navigationIcon = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -565,3 +597,9 @@ fun PageColumn(
         VerticalScrollbar(scroll, width = horizontalPadding, modifier = Modifier.align(Alignment.TopEnd))
     }
 }
+
+/**
+ * What a page's title shows in a tooltip as it's tapped ([PageTopBar]): [text] (heard after the title by TalkBack, so a code
+ * in it can carry a verbatim annotation), and [action], TalkBack's name for the tap.
+ */
+data class TitleTooltip(val text: AnnotatedString, val action: String)

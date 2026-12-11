@@ -20,6 +20,28 @@ data class LogEntry(
     val ghostPushed: Int = 0,
 )
 
+/** What a [LogNote] tells of: an online game's players coming and going, not a move. */
+enum class LogNoteKind {
+    /** [LogNote.player]'s phone has left the game: the CPU plays their seat until it's back. */
+    LEFT,
+
+    /** [LogNote.player]'s phone is back in the game, playing their seat again. */
+    BACK,
+
+    /** Every other phone has left the game: the host's paused it until one comes back. */
+    PAUSED,
+
+    /** No phone came back to the paused game in time: it's no longer online, the CPU playing every seat that left. */
+    ABANDONED,
+}
+
+/**
+ * A line of an online game's log that isn't a move ([kind]): about [player] (null for the game as a whole), noted
+ * [atEpochMillis] (on the phone's clock), when the log had [after] entries, so it's shown after the entry before that. Each
+ * phone notes its own, and none is saved.
+ */
+data class LogNote(val kind: LogNoteKind, val player: Int?, val atEpochMillis: Long, val after: Int)
+
 /** The game screen's log of every move in a game, built up one state at a time. */
 object MoveLog {
 

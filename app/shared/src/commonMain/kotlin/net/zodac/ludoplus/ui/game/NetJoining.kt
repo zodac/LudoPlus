@@ -20,12 +20,14 @@ import net.zodac.ludoplus.netplay.Netplay
 /**
  * This phone in an online game another hosts ([GameViewModel]'s; `.claude/NETPLAY.md`): joining its room by code, its
  * rolls and moves sent to the host, and joining the room again when the link drops. Each of the host's games is handed to
- * [onGame], with this phone's seat; [pausableDelay] doesn't run while the game is off screen.
+ * [onGame], with this phone's seat; [pausableDelay] doesn't run while the game is off screen. [onOver] is called as a join
+ * ends with no way back to its seat (refused, never linked, the host's game ended or gone): not as this phone leaves it.
  */
 internal class NetJoining(
     private val scope: CoroutineScope,
     private val pausableDelay: suspend (millis: Long) -> Unit,
     private val onGame: (StartedGame) -> Unit,
+    private val onOver: () -> Unit = {},
 ) {
 
     private var session: GuestSession? = null
@@ -38,6 +40,16 @@ internal class NetJoining(
 
     /** Where this phone is in a game it joined, or null while it hasn't joined one. */
     val guestState: StateFlow<GuestState?> = _guestState.asStateFlow()
+
+    private val _away = MutableStateFlow<Set<Int>>(emptySet())
+
+    /** The seats whose phone has left the game this phone joined, as the host last said: the CPU plays them until they're back. */
+    val away: StateFlow<Set<Int>> = _away.asStateFlow()
+
+    private val _code = MutableStateFlow<String?>(null)
+
+    /** The join code of the room this phone joined, from [join] until [clear]; null otherwise. */
+    val code: StateFlow<String?> = _code.asStateFlow()
 
     /** Whether this phone has joined a game: from [join] until [leave]. Its rolls and moves are then the host's to make. */
     val isJoined: Boolean get() = session != null
@@ -55,12 +67,18 @@ internal class NetJoining(
         // A host that won't have this phone back has given its seat up: there's no other room to try.
         val joined = GuestSession(onRejoinRefused = { session?.giveUp() }) { message -> link?.send(NetCodec.encode(message)) }
         session = joined
+        _code.value = code
         link(netplay, joined, code, name) { joined.hello(name, colour) }
         following = scope.launch {
             joined.state.collect { state ->
                 _guestState.value = state
-                if (state is GuestState.Playing) onGame(state.game.copy(guestSeat = state.seat))
+                if (state is GuestState.Playing) {
+                    onGame(state.game.copy(guestSeat = state.seat))
+                    _away.value = state.away
+                }
                 if (state is GuestState.Reconnecting) reconnect(netplay, joined, code, name) else stopReconnecting()
+                // Leaving stops this following before its Ended is seen: an Ended here is the host's.
+                if (state is GuestState.Refused || state is GuestState.Failed || state == GuestState.Lost || state == GuestState.Ended) onOver()
             }
         }
     }
@@ -92,6 +110,8 @@ internal class NetJoining(
     fun clear() {
         if (session != null) leave()
         _guestState.value = null
+        _code.value = null
+        _away.value = emptySet()
     }
 
     /** Links [joined] to the room under [code] as [name], [onConnected] once it's up: its events count only while it's the link of the moment. */

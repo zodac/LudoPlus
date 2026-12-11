@@ -319,6 +319,8 @@
         <item quantity="other">%1$d doubles rolled</item>
     </plurals>
     <string name="game_player_turn_spoken">playing now</string>
+    <!-- TalkBack, on the card of a player whose phone has left an online game (their name struck through): until it's back, the CPU plays for them. -->
+    <string name="game_player_away_spoken">left the game, the CPU is playing for them</string>
     <string name="game_player_place">%1$s place</string>
     <!-- While a player is still playing: their rank as the game stands (%1$s is "1st", "2nd"...), alone in it or level with another. Shown on their card as the number, on their colour; level with another, with an "=" (game_player_rank_tied, %1$d the number), which is only drawn: spoken, it would be read as "equals". -->
     <string name="game_player_rank_tied">=%1$d</string>
@@ -431,6 +433,14 @@
     <string name="game_log_round">Round %1$d</string>
     <!-- The move log's last heading, over who went first. -->
     <string name="game_log_start">Start</string>
+    <!-- Move log lines in an online game, not moves: %1$s is a player's name. Their phone left the game (the CPU plays for them meanwhile), or came back. -->
+    <string name="game_log_left">%1$s left the game: the CPU plays for them until they're back.</string>
+    <string name="game_log_back">%1$s is back in the game.</string>
+    <!-- Move log lines in an online game the host is left in alone: paused (until someone comes back), and the online game ended when nobody did in time. -->
+    <string name="game_log_paused">Everyone else has left: the game is paused until someone comes back.</string>
+    <string name="game_log_abandoned">Nobody came back, so the game is no longer online: the CPU plays for everyone who left.</string>
+    <!-- The move log's last heading in an online game: %1$s is the game's join code (6 characters, as K7QM3X), for a player who leaves to join again with. -->
+    <string name="game_log_start_code">Start (game code %1$s)</string>
     <!-- A line of the move log: %1$s is when it happened (in game_log_time_pattern), %2$s what happened. -->
     <string name="game_log_line">[%1$s] %2$s</string>
     <!-- When a line of the move log happened, as a CLDR time pattern: hours (24-hour), minutes, and seconds. -->
@@ -733,7 +743,7 @@
     <!-- The join page's field for the host's code, and its button. -->
     <string name="netplay_code_field">Game code</string>
     <!-- The join page's field for the name the other phones see, kept apart from New Game's player names. -->
-    <string name="netplay_name_field">Your name online</string>
+    <string name="netplay_name_field">Your online display name</string>
     <string name="netplay_join_action">Join</string>
     <string name="netplay_joining">Joining...</string>
     <string name="netplay_seated">You're in! Waiting for the host to start the game.</string>
@@ -758,6 +768,17 @@
     <string name="netplay_turn_ending">Your turn is nearly up: play now, or the CPU will.</string>
     <!-- On the host's board while its own phone has lost its connection: the other phones wait for it, frozen. -->
     <string name="netplay_host_offline">You've lost your connection: the others are waiting for you to come back.</string>
+    <!-- An online game's title on the game screen: %1$s is its mode's name ("Classic"). -->
+    <string name="game_title_online">Online %1$s</string>
+    <!-- An online game's title, tapped: a tooltip with %1$s, the game's join code (6 characters, as K7QM3X). -->
+    <string name="game_code_tooltip">Game code: %1$s</string>
+    <!-- TalkBack's name for the online game title's tap action, which shows game_code_tooltip. -->
+    <string name="game_code_action">Show the game code</string>
+    <!-- On the host's board while every other phone has left the game: it's paused, and stops being online after %1$d minutes unless one comes back. -->
+    <plurals name="netplay_paused">
+        <item quantity="one">Everyone else has left, so the game is paused. If nobody comes back within %1$d minute, it stops being online.</item>
+        <item quantity="other">Everyone else has left, so the game is paused. If nobody comes back within %1$d minutes, it stops being online.</item>
+    </plurals>
     <!-- On the host's board while a guest's phone is out of the game, until it's back: %1$s is its player's name. -->
     <string name="netplay_seat_away">%1$s dropped out: the CPU plays for now</string>
     <!-- On the host's board while more than one guest's phone is out of the game: %1$d is how many. -->

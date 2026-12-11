@@ -1,6 +1,7 @@
 package net.zodac.ludoplus.ui.game
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import kotlin.test.Test
 import net.zodac.ludoplus.Showcase
@@ -68,13 +69,16 @@ class NetplayNoticeTest : UiTest() {
     fun `the host hears which guest dropped out - and that the CPU plays for them - until they're back`() = uiTest(TestScreen(411, 891)) {
         val host = viewModel()
         compose.waitForIdle()
-        host.setupForm.setPlayerCount(2)
+        host.setupForm.setPlayerCount(3)
         host.setupForm.setPlayerType(2, PlayerType.ONLINE)
+        host.setupForm.setPlayerType(3, PlayerType.ONLINE)
         host.openLobby(relay.phone("sam")) { "Player $it" }
         val code = checkNotNull(host.roomCode.value)
         val jo = ScriptedGuest(relay, "jo", code)
+        val ada = ScriptedGuest(relay, "ada", code)
         compose.waitForIdle()
         jo.send(NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
+        ada.send(NetMessage.Hello(PROTOCOL_VERSION, "Ada", null))
         compose.waitForIdle()
         check(host.startHostedGame { "Player $it" })
         show(host)
@@ -89,6 +93,26 @@ class NetplayNoticeTest : UiTest() {
         back.send(NetMessage.Hello(PROTOCOL_VERSION, "Jo", null, token))
         compose.waitForIdle()
         compose.onNodeWithText("dropped out", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the host left alone hears the game is paused - and when it stops being online`() = uiTest(TestScreen(411, 891)) {
+        val host = viewModel()
+        compose.waitForIdle()
+        host.setupForm.setPlayerCount(2)
+        host.setupForm.setPlayerType(2, PlayerType.ONLINE)
+        host.openLobby(relay.phone("sam")) { "Player $it" }
+        val jo = ScriptedGuest(relay, "jo", checkNotNull(host.roomCode.value))
+        compose.waitForIdle()
+        jo.send(NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
+        compose.waitForIdle()
+        check(host.startHostedGame { "Player $it" })
+        show(host)
+
+        jo.send(NetMessage.Leave)
+        compose.waitForIdle()
+        compose.onNodeWithText("Everyone else has left, so the game is paused. If nobody comes back within 5 minutes, it stops being online.").assertExists()
+        compose.onNodeWithContentDescription("Everyone else has left: the game is paused until someone comes back.").assertExists()
     }
 
     @Test

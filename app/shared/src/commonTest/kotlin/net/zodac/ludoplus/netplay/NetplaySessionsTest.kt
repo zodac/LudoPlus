@@ -118,7 +118,7 @@ class NetplaySessionsTest {
     }
 
     @Test
-    fun `once started a guest's roll and move are passed on from its seat - a stranger's aren't - and leaving hands the seat to the CPU`() = runTest {
+    fun `once started a guest's roll and move are passed on from its seat - a stranger's aren't - and leaving hands the seat to the CPU until it's back`() = runTest {
         val host = Host(TABLE.take(2))
         val actions = mutableListOf<GuestAction>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { host.session.actions.toList(actions) }
@@ -131,9 +131,61 @@ class NetplaySessionsTest {
         host.session.handle("stranger", NetMessage.Roll)
         host.session.handle("jo", NetMessage.Leave)
         assertEquals(listOf(GuestAction.Roll(1), GuestAction.Move(1, 2, null, 6), GuestAction.Left(1)), actions)
-        // Gone for good: its token takes nothing back.
-        host.session.handle("jo2", NetMessage.Hello(PROTOCOL_VERSION, "Jo", null, token = "t1"))
-        assertEquals(listOf<NetMessage>(NetMessage.Refused(RefusedReason.STARTED)), host.sentTo("jo2"))
+        assertEquals(setOf(1), host.session.away.value)
+    }
+
+    @Test
+    fun `a seat is its phone's - another phone under the same name never takes it - and the phone takes it back after leaving under the name it now gives`() = runTest {
+        val host = Host(TABLE)
+        val actions = mutableListOf<GuestAction>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { host.session.actions.toList(actions) }
+        host.session.handle("jo", NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
+        host.session.handle("sam", NetMessage.Hello(PROTOCOL_VERSION, "Sam", null))
+        host.session.start()
+        host.session.gameChanged(GAME)
+        host.session.handle("jo", NetMessage.Leave)
+        host.session.disconnected("sam")
+        assertEquals(setOf(1, 3), host.session.away.value)
+
+        // Sam's phone, under Jo's name, gets Sam's seat back, not Jo's; a phone that never sat gets neither.
+        host.session.handle("sam", NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
+        host.session.handle("stranger", NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
+        assertEquals(NetMessage.Welcome(3, "t2"), host.sentTo("sam").first { it is NetMessage.Welcome })
+        assertEquals(listOf<NetMessage>(NetMessage.Refused(RefusedReason.STARTED)), host.sentTo("stranger"))
+        assertEquals(setOf(1), host.session.away.value)
+        assertEquals("Jo", host.session.seats.value[3].name)
+
+        // Jo's phone, with no token (its app restarted), takes its own seat back, renamed.
+        host.session.handle("jo", NetMessage.Hello(PROTOCOL_VERSION, "Joanna", null))
+        assertEquals(NetMessage.Welcome(1, "t1"), host.sentTo("jo").first { it is NetMessage.Welcome })
+        assertEquals(emptySet(), host.session.away.value)
+        assertEquals("Joanna", host.session.seats.value[1].name)
+        assertEquals(listOf(GuestAction.Left(1), GuestAction.Away(3), GuestAction.Back(3, "Jo"), GuestAction.Back(1, "Joanna")), actions)
+    }
+
+    @Test
+    fun `each game sent says which seats are away - and their leaving or coming back sends it again`() {
+        val host = Host(TABLE)
+        host.session.handle("jo", NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
+        host.session.handle("sam", NetMessage.Hello(PROTOCOL_VERSION, "Sam", null))
+        host.session.start()
+        host.session.gameChanged(GAME)
+        assertEquals(emptyList(), (host.sentTo("sam").last() as NetMessage.Game).away)
+        host.session.handle("jo", NetMessage.Leave)
+        assertEquals(listOf(1), (host.sentTo("sam").last() as NetMessage.Game).away)
+        host.session.handle("jo", NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
+        assertEquals(emptyList(), (host.sentTo("sam").last() as NetMessage.Game).away)
+        assertEquals(emptyList(), (host.sentTo("jo").last() as NetMessage.Game).away)
+    }
+
+    @Test
+    fun `a guest sees which seats are away in the game it's sent`() {
+        val guest = GuestSession {}
+        guest.handle(NetMessage.Welcome(1, "t1"))
+        guest.handle(NetMessage.Game(1, SavedGameJson.encode(GAME), away = listOf(2)))
+        assertEquals(setOf(2), (guest.state.value as GuestState.Playing).away)
+        guest.handle(NetMessage.Game(2, SavedGameJson.encode(GAME)))
+        assertEquals(emptySet(), (guest.state.value as GuestState.Playing).away)
     }
 
     @Test
@@ -157,10 +209,13 @@ class NetplaySessionsTest {
         host.session.gameChanged(GAME)
         host.session.handle("jo-again", NetMessage.Hello(PROTOCOL_VERSION, "Jo", null, token = "t1"))
         assertEquals(NetMessage.Welcome(1, "t1"), host.sentTo("jo-again").first())
-        assertEquals(2, (host.sentTo("jo-again").last() as NetMessage.Game).number)
+        // The latest game, sent again under a new number now the seat isn't away.
+        val back = host.sentTo("jo-again").last() as NetMessage.Game
+        assertEquals(4, back.number)
+        assertEquals(emptyList(), back.away)
         assertEquals(emptySet(), host.session.away.value)
         assertEquals(setOf(1), host.session.guestSeats)
-        assertEquals(listOf(GuestAction.Away(1), GuestAction.Back(1)), actions)
+        assertEquals(listOf(GuestAction.Away(1), GuestAction.Back(1, "Jo")), actions)
     }
 
     @Test

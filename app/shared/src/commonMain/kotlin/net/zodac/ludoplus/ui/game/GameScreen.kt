@@ -68,10 +68,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.VerbatimTtsAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withAnnotation
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -105,6 +108,7 @@ import net.zodac.ludoplus.resources.netplay_ended
 import net.zodac.ludoplus.resources.netplay_lost
 import net.zodac.ludoplus.resources.netplay_host_offline
 import net.zodac.ludoplus.resources.netplay_reconnecting
+import net.zodac.ludoplus.resources.netplay_paused
 import net.zodac.ludoplus.resources.netplay_seat_away
 import net.zodac.ludoplus.resources.netplay_seats_away
 import net.zodac.ludoplus.resources.netplay_turn_ending
@@ -112,6 +116,9 @@ import net.zodac.ludoplus.resources.game_die_second_cd
 import net.zodac.ludoplus.resources.game_die_selected_spoken
 import net.zodac.ludoplus.resources.game_die_showing_named_cd
 import net.zodac.ludoplus.resources.game_captures_action
+import net.zodac.ludoplus.resources.game_code_action
+import net.zodac.ludoplus.resources.game_code_tooltip
+import net.zodac.ludoplus.resources.game_title_online
 import net.zodac.ludoplus.resources.game_die_used_spoken
 import net.zodac.ludoplus.resources.game_die_no_move_spoken
 import net.zodac.ludoplus.resources.game_over_results
@@ -126,6 +133,7 @@ import net.zodac.ludoplus.resources.game_player_rank_tied
 import net.zodac.ludoplus.resources.game_player_rank_tied_spoken
 import net.zodac.ludoplus.resources.game_player_team_spoken
 import net.zodac.ludoplus.resources.game_player_turn_spoken
+import net.zodac.ludoplus.resources.game_player_away_spoken
 import net.zodac.ludoplus.resources.game_prompt_cpu_move
 import net.zodac.ludoplus.resources.game_prompt_free
 import net.zodac.ludoplus.resources.game_prompt_cpu_move_dice
@@ -159,6 +167,7 @@ import net.zodac.ludoplus.ui.common.BackHandler
 import net.zodac.ludoplus.ui.common.LudoPlusDialog
 import net.zodac.ludoplus.ui.common.BoundedArt
 import net.zodac.ludoplus.ui.common.ScreenScaffold
+import net.zodac.ludoplus.ui.common.TitleTooltip
 import net.zodac.ludoplus.ui.common.delayWhileResumed
 import net.zodac.ludoplus.ui.common.groupReduceMotion
 import net.zodac.ludoplus.ui.common.joinClauses
@@ -258,6 +267,8 @@ fun GameScreen(viewModel: GameViewModel, onBackToMenu: () -> Unit, onNewGame: ()
     val actionShown by viewModel.actionShown.collectAsStateWithLifecycle()
     val awaySeats by viewModel.awaySeats.collectAsStateWithLifecycle()
     val hostOffline by viewModel.hostOffline.collectAsStateWithLifecycle()
+    val gameCode by viewModel.gameCode.collectAsStateWithLifecycle()
+    val paused by viewModel.paused.collectAsStateWithLifecycle()
     SuperuserRollPicker(viewModel)
     // The player's picks on the Styles page, or the defaults until they've loaded.
     val picks by viewModel.savedStyles.collectAsStateWithLifecycle()
@@ -277,7 +288,9 @@ fun GameScreen(viewModel: GameViewModel, onBackToMenu: () -> Unit, onNewGame: ()
             playMillis = viewModel::playMillis,
             settled = settled,
             actionShown = actionShown,
-            notice = netplayNotice(guestState, hostOffline, awaySeats, started),
+            notice = netplayNotice(guestState, hostOffline, awaySeats, started, paused),
+            gameCode = gameCode,
+            awaySeats = awaySeats,
             showLog = showLog,
             tutorial = if (isTutorial) {
                 TutorialView(
@@ -303,17 +316,18 @@ private class Kept<T>(var value: T)
 
 /**
  * How an online game's link stands, where it isn't as it should be: on a guest's phone, the host's phone lost (for now or
- * for good) or the game ended by the host; on the host's, its own connection lost, or the guests' phones that dropped
- * out. Null otherwise.
+ * for good) or the game ended by the host; on the host's, its own connection lost, or the game [paused] with every
+ * guest's phone gone; on either, the phones that dropped out. Null otherwise.
  */
 @Composable
-private fun netplayNotice(guestState: GuestState?, hostOffline: Boolean, awaySeats: Set<Int>, game: StartedGame): String? = when {
+private fun netplayNotice(guestState: GuestState?, hostOffline: Boolean, awaySeats: Set<Int>, game: StartedGame, paused: Boolean = false): String? = when {
     guestState is GuestState.Playing && guestState.turnEnding -> stringResource(Res.string.netplay_turn_ending)
     guestState is GuestState.Reconnecting -> stringResource(Res.string.netplay_reconnecting)
     guestState == GuestState.Lost -> stringResource(Res.string.netplay_lost)
     guestState == GuestState.Ended && !game.state.isFinished -> stringResource(Res.string.netplay_ended)
     game.state.isFinished -> null
     hostOffline -> stringResource(Res.string.netplay_host_offline)
+    paused -> pluralStringResource(Res.plurals.netplay_paused, PAUSE_MINUTES, PAUSE_MINUTES)
     awaySeats.size == 1 -> stringResource(Res.string.netplay_seat_away, game.players[awaySeats.single()].name)
     awaySeats.isNotEmpty() -> pluralStringResource(Res.plurals.netplay_seats_away, awaySeats.size, awaySeats.size)
     else -> null
@@ -442,6 +456,10 @@ private fun GameFeedback(state: GameState) {
  * ([settled]). Until the last action has been shown ([actionShown]), a turn it passed on stays the player's who acted, and
  * the log doesn't tell of a roll with no move. The move log is on screen with [showLog]; without it, TalkBack still hears its newest line. Under the title is how
  * long it has been played, [playMillis] ([GameTime]): not in the tutorial, which isn't timed.
+ *
+ * An online game is titled "Online Classic"; its join code, [gameCode] (while it has one), is shown in a tooltip as its
+ * title is tapped, and in the log's last heading, for a player who leaves to join it again with. A player in [awaySeats]
+ * (their phone has left the game) has their name struck through and the CPU's icon, as the CPU plays for them.
  */
 @Composable
 fun GameContent(
@@ -453,6 +471,8 @@ fun GameContent(
     settled: Boolean = true,
     actionShown: Boolean = true,
     notice: String? = null,
+    gameCode: String? = null,
+    awaySeats: Set<Int> = emptySet(),
     tutorial: TutorialView? = null,
     showLog: Boolean = true,
     reviewing: Boolean = false,
@@ -506,12 +526,17 @@ fun GameContent(
     val rollStep = tutorial?.step is TutorialStep.Roll
     val players = @Composable { compact: Boolean ->
         if (shownNotice != null) NetplayNotice(shownNotice)
-        if (tutorial == null) PlayerCards(started, turn, compact, over) else TutorialCoachCard(tutorial)
+        if (tutorial == null) PlayerCards(started, turn, compact, over, awaySeats) else TutorialCoachCard(tutorial)
         if (started.state.rules.suddenDeath && !over) SuddenDeathNotice(noticeState.value)
     }
     val background = LocalGameVisualTheme.current.background
+    val modeName = started.customName ?: stringResource(started.mode.displayName)
+    val online = gameCode != null || started.guestSeat != null || started.players.any { it.type == PlayerType.ONLINE }
     ScreenScaffold(
-        title = started.customName ?: stringResource(started.mode.displayName),
+        title = if (online) stringResource(Res.string.game_title_online, modeName) else modeName,
+        titleTooltip = gameCode?.let { code ->
+            TitleTooltip(verbatimCodeText(stringResource(Res.string.game_code_tooltip, CODE_MARK), code), stringResource(Res.string.game_code_action))
+        },
         onBack = onBack,
         driftingDice = false,
         wide = true,
@@ -540,7 +565,7 @@ fun GameContent(
                     Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         players(false)
                         TurnPanel(started, offered, seatColours, onRoll, onMove, onResults, reviewing = reviewing, settled = settled, unshown = unshown, onDeclineSwap = declineSwap, dieSize = LANDSCAPE_DIE_SIZE, tutorial = tutorial, rollStep = rollStep, dice = dice)
-                        MoveLogPanel(logged, seatColours, tutorial = tutorial != null, shown = showLog, modifier = Modifier.weight(1f))
+                        MoveLogPanel(logged, seatColours, tutorial = tutorial != null, shown = showLog, gameCode = gameCode, modifier = Modifier.weight(1f))
                     }
                 }
             } else {
@@ -557,7 +582,7 @@ fun GameContent(
                             started, offered, seatColours, onRoll, onMove, onResults, reviewing = reviewing, settled = settled, unshown = unshown, onDeclineSwap = declineSwap, dieSize = PORTRAIT_DIE_SIZE, tutorial = tutorial, rollStep = rollStep, dice = dice,
                         )
                     },
-                    log = { MoveLogPanel(logged, seatColours, tutorial = tutorial != null, shown = showLog) },
+                    log = { MoveLogPanel(logged, seatColours, tutorial = tutorial != null, shown = showLog, gameCode = gameCode) },
                 )
             }
         }
@@ -699,10 +724,10 @@ private fun TutorialCoachCard(tutorial: TutorialView) {
 /**
  * The players, laid out as their yards are round the board ([playerCardRows]): the one whose [turn] it is outlined in their
  * colour. TalkBack reads them in player order, whatever the rows. [compact] on a short screen: closer together, for the
- * log's sake.
+ * log's sake. Those in [away] have left the game, the CPU playing for them.
  */
 @Composable
-private fun PlayerCards(game: StartedGame, turn: Int, compact: Boolean, over: Boolean) {
+private fun PlayerCards(game: StartedGame, turn: Int, compact: Boolean, over: Boolean, away: Set<Int>) {
     val seats = game.state.players.map { it.seat }
     val rows = remember(game.state.board, seats) { playerCardRows(BoardLayout.of(game.state.board), seats) }
     val ranks = remember(game.state) { game.state.ranks() }
@@ -716,7 +741,7 @@ private fun PlayerCards(game: StartedGame, turn: Int, compact: Boolean, over: Bo
                     if (index == null) {
                         Box(Modifier.weight(1f))
                     } else {
-                        PlayerCard(playerCardInfo(game, index, turn, ranks, over), index, compact, currentGame, Modifier.weight(1f))
+                        PlayerCard(playerCardInfo(game, index, turn, ranks, over, away = index in away), index, compact, currentGame, Modifier.weight(1f))
                     }
                 }
             }
@@ -742,7 +767,10 @@ private fun playerCardsHeight(rows: Int, compact: Boolean): Dp {
 internal data class PlayerCardInfo(
     val name: String,
     val colour: Color,
+    /** Whether the CPU plays them: a CPU player, or one whose phone has left an online game ([away]). */
     val isCpu: Boolean,
+    /** Whether their phone has left the online game, until it's back: their name is struck through. */
+    val away: Boolean = false,
     /** Their team's number, or null in a game without teams. */
     val team: Int?,
     /** Their rank as the game stands ([GameState.ranks]), or null while everyone is level. */
@@ -765,9 +793,9 @@ internal data class PlayerCardInfo(
 
 /**
  * Player [index]'s card in [game], with [turn] the player shown to be having theirs and [ranks] the game's ([GameState.ranks]). Once the game is
- * shown as [over], nobody's turn is.
+ * shown as [over], nobody's turn is. One [away] has left the online game, the CPU playing for them.
  */
-internal fun playerCardInfo(game: StartedGame, index: Int, turn: Int, ranks: List<Int>?, over: Boolean = game.state.isFinished): PlayerCardInfo {
+internal fun playerCardInfo(game: StartedGame, index: Int, turn: Int, ranks: List<Int>?, over: Boolean = game.state.isFinished, away: Boolean = false): PlayerCardInfo {
     val player = game.players[index]
     val state = game.state
     val side = state.players[index]
@@ -776,7 +804,8 @@ internal fun playerCardInfo(game: StartedGame, index: Int, turn: Int, ranks: Lis
     return PlayerCardInfo(
         name = player.name,
         colour = player.colour.color,
-        isCpu = player.type == PlayerType.AI,
+        isCpu = player.type == PlayerType.AI || away,
+        away = away,
         team = teamNumber(state, index),
         rank = rank,
         // Partners share a rank without being level.
@@ -824,6 +853,7 @@ private fun PlayerCard(info: PlayerCardInfo, index: Int, compact: Boolean, curre
     val spoken = joinClauses(
         listOfNotNull(
             team?.let { stringResource(Res.string.game_player_team_spoken, it) },
+            if (info.away) stringResource(Res.string.game_player_away_spoken) else null,
             pluralStringResource(if (info.lastStanding) Res.plurals.game_player_pawns_left_spoken else Res.plurals.game_player_pawns_home_spoken, counted, counted),
             info.squares?.let { pluralStringResource(Res.plurals.gameover_squares, it, it) },
             if (current) stringResource(Res.string.game_player_turn_spoken) else null,
@@ -866,6 +896,7 @@ private fun PlayerCard(info: PlayerCardInfo, index: Int, compact: Boolean, curre
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        textDecoration = if (info.away) TextDecoration.LineThrough else null,
                         onTextLayout = { nameCut = it.hasVisualOverflow },
                         modifier = Modifier.weight(1f),
                     )
@@ -1274,4 +1305,25 @@ private fun lastRoll(event: GameEvent?): Int? = when (event) {
     is GameEvent.NoMove -> event.roll
     is GameEvent.RollAgainLimit -> event.roll
     is GameEvent.Moved -> event.roll.takeUnless { event.move.free }
+}
+
+/** How long, in minutes, a paused online game waits for a player to come back ([NetHosting.ABANDON_MILLIS]). */
+private const val PAUSE_MINUTES = (NetHosting.ABANDON_MILLIS / 60_000L).toInt()
+
+/** Where a join code goes in a string formatted for [verbatimCodeText]: formatted in, then replaced by the code. */
+internal const val CODE_MARK = "\u0000"
+
+/**
+ * [formatted] with [code] in place of its [CODE_MARK], under a verbatim annotation, so TalkBack says the code character by
+ * character rather than as a word.
+ */
+internal fun verbatimCodeText(formatted: String, code: String): AnnotatedString = buildAnnotatedString {
+    val at = formatted.indexOf(CODE_MARK)
+    if (at < 0) {
+        append(formatted)
+        return@buildAnnotatedString
+    }
+    append(formatted.substring(0, at))
+    withAnnotation(VerbatimTtsAnnotation(code)) { append(code) }
+    append(formatted.substring(at + CODE_MARK.length))
 }

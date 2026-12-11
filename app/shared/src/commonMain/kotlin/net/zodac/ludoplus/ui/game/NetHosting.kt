@@ -24,9 +24,10 @@ import net.zodac.ludoplus.netplay.SeatKind
 
 /**
  * This phone hosting an online game ([GameViewModel]'s; `.claude/NETPLAY.md`): the lobby, the guests' rolls and moves, a
- * guest's turn timed, and the seats whose phone is away. The game itself is the [table]'s.
+ * guest's turn timed, and the seats whose phone is away. With every guest's phone gone the game is [paused], and after
+ * [ABANDON_MILLIS] of that it stops being online ([onAbandoned]). The game itself is the [table]'s.
  */
-internal class NetHosting(private val table: GameTable) {
+internal class NetHosting(private val table: GameTable, private val onAbandoned: () -> Unit = {}) {
 
 
     private var session: HostSession? = null
@@ -37,13 +38,24 @@ internal class NetHosting(private val table: GameTable) {
 
     private val _awaySeats = MutableStateFlow<Set<Int>>(emptySet())
 
-    /** The Online seats whose phone has dropped out of the game this phone hosts: the CPU plays them until they're back. */
+    /** The Online seats whose phone has dropped out of or left the game this phone hosts: the CPU plays them until they're back. */
     val awaySeats: StateFlow<Set<Int>> = _awaySeats.asStateFlow()
 
     /** The seat whose guest let its turn run out ([GUEST_TURN_MILLIS]): the CPU plays the rest of that turn for it. */
     private var timedOutSeat: Int? = null
     private var guestTurn: Job? = null
     private var guestTurnState: GameState? = null
+
+    private val _paused = MutableStateFlow(false)
+
+    /**
+     * Whether the game this phone hosts is paused: every Online seat's phone has left it, so nobody plays (here or by the
+     * CPU) until one comes back, or for [ABANDON_MILLIS], when the game stops being online, the CPU playing those seats.
+     */
+    val paused: StateFlow<Boolean> = _paused.asStateFlow()
+
+    /** Ends the online game once it's been [paused] for [ABANDON_MILLIS]. */
+    private var abandoning: Job? = null
 
     private val _lobby = MutableStateFlow<List<LobbySeat>?>(null)
 
@@ -100,7 +112,12 @@ internal class NetHosting(private val table: GameTable) {
         link = hosting
         sessionJob = table.scope.launch {
             launch { opened.seats.collect { _lobby.value = it } }
-            launch { opened.away.collect { _awaySeats.value = it } }
+            launch {
+                opened.away.collect {
+                    _awaySeats.value = it
+                    updatePaused()
+                }
+            }
             launch { hosting.code.collect { _code.value = it } }
             launch { hosting.failure.collect { _failure.value = it } }
             launch { hosting.connected.collect(::connectionChanged) }
@@ -132,7 +149,45 @@ internal class NetHosting(private val table: GameTable) {
         val opened = started ?: return
         opened.gameChanged(game)
         if (timedOutSeat != game.state.current) timedOutSeat = null
-        timeGuestTurn(game)
+        updatePaused()
+        if (!_paused.value) timeGuestTurn(game)
+    }
+
+    /**
+     * Pauses the game once every Online seat's phone has left it, and carries it on as one comes back: while paused,
+     * nobody plays, and after [ABANDON_MILLIS] of the game on screen it stops being online.
+     */
+    private fun updatePaused() {
+        val game = table.game
+        val online = game?.players?.indices?.filter { game.players[it].type == PlayerType.ONLINE }.orEmpty()
+        val paused = started != null && game != null && !game.state.isFinished && online.isNotEmpty() && online.all { it in _awaySeats.value }
+        if (paused == _paused.value) return
+        _paused.value = paused
+        if (paused) {
+            guestTurn?.cancel()
+            guestTurn = null
+            guestTurnState = null
+            table.stopCpuTurn()
+            abandoning = table.scope.launch {
+                table.pausableDelay(ABANDON_MILLIS)
+                abandon()
+            }
+        } else {
+            abandoning?.cancel()
+            abandoning = null
+            game?.let(::timeGuestTurn)
+            table.playCpuTurn()
+        }
+    }
+
+    /** Nobody came back to the paused game: it stops being online, its room closed, the CPU playing every Online seat for good. */
+    private fun abandon() {
+        abandoning = null
+        val game = table.game ?: return
+        table.commit(game.copy(players = game.players.map { if (it.type == PlayerType.ONLINE) it.copy(type = PlayerType.AI) else it }))
+        onAbandoned()
+        close()
+        table.playCpuTurn()
     }
 
     /** Whether the computer plays the current player's turn for its guest: an Online seat whose phone is away, or whose turn has run out. */
@@ -152,6 +207,9 @@ internal class NetHosting(private val table: GameTable) {
         guestTurn = null
         guestTurnState = null
         timedOutSeat = null
+        abandoning?.cancel()
+        abandoning = null
+        _paused.value = false
         session = null
         link = null
         _lobby.value = null
@@ -181,7 +239,7 @@ internal class NetHosting(private val table: GameTable) {
      * [TURN_WARNING_MILLIS] before the end: one it doesn't make by then, the CPU makes, and the rest of the turn with it.
      */
     private fun timeGuestTurn(game: StartedGame) {
-        val waiting = !_offline.value && !game.state.isFinished && game.players[game.state.current].type == PlayerType.ONLINE &&
+        val waiting = !_offline.value && !_paused.value && !game.state.isFinished && game.players[game.state.current].type == PlayerType.ONLINE &&
             !computerPlaysFor(game)
         if (waiting && guestTurn?.isActive == true && guestTurnState == game.state) return
         guestTurn?.cancel()
@@ -209,15 +267,19 @@ internal class NetHosting(private val table: GameTable) {
         if (game.players.getOrNull(action.seat)?.type != PlayerType.ONLINE) return
         val theirTurn = game.state.current == action.seat
         when (action) {
-            is GuestAction.Left -> {
-                table.commit(game.copy(players = game.players.mapIndexed { seat, it -> if (seat == action.seat) it.copy(type = PlayerType.AI) else it }))
-                table.playCpuTurn()
-            }
-            is GuestAction.Away -> {
+            is GuestAction.Left, is GuestAction.Away -> {
                 timeGuestTurn(game)
                 table.playCpuTurn()
             }
-            is GuestAction.Back -> if (theirTurn) takeBackTurn(game)
+            is GuestAction.Back -> {
+                val named = if (game.players[action.seat].name == action.name) {
+                    game
+                } else {
+                    game.copy(players = game.players.mapIndexed { seat, it -> if (seat == action.seat) it.copy(name = action.name) else it })
+                }
+                if (named !== game) table.commit(named)
+                if (theirTurn) takeBackTurn(named)
+            }
             is GuestAction.Roll -> {
                 if (!theirTurn || game.state.phase != TurnPhase.AwaitingRoll) return
                 takeBackTurn(game)
@@ -245,5 +307,11 @@ internal class NetHosting(private val table: GameTable) {
 
         /** How long before a guest's turn runs out ([GUEST_TURN_MILLIS]) the host warns it. */
         const val TURN_WARNING_MILLIS = 15_000L
+
+        /**
+     * How long a game [paused] with every guest's phone gone waits for one to come back, while it's on screen, before it
+     * stops being online.
+     */
+        const val ABANDON_MILLIS = 5 * 60_000L
     }
 }

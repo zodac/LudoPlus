@@ -178,10 +178,12 @@ fun HostLobbyScreen(viewModel: GameViewModel, onStart: () -> Unit, onBack: () ->
  * [onPlaying] takes this phone to the board. A join that's over brings the fields back, as they were, to try again. The
  * name is the one last joined under ([GameViewModel.onlineName]), kept apart from New Game's; blank, it's "Player 1".
  * The colour is New Game's first seat's. Leaving the page leaves the game. TalkBack hears each field by its label ("Game
- * code", "Your name online"), Join as a button, and each change of state as it happens.
+ * code", "Your online display name"), Join as a button, and each change of state as it happens. With [rejoin] (the menu's
+ * Continue), it joins at once the game this phone last joined ([GameViewModel.joinedGameCode]), under the name last
+ * joined under, to take its seat back: its code in the field, should that join be over.
  */
 @Composable
-fun JoinScreen(viewModel: GameViewModel, onPlaying: () -> Unit, onBack: () -> Unit) {
+fun JoinScreen(viewModel: GameViewModel, onPlaying: () -> Unit, onBack: () -> Unit, rejoin: Boolean = false) {
     val netplay = LocalNetplay.current
     val defaultName = stringResource(Res.string.common_default_player_name, 1)
     val codeState = rememberTextFieldState()
@@ -189,11 +191,19 @@ fun JoinScreen(viewModel: GameViewModel, onPlaying: () -> Unit, onBack: () -> Un
     val nameState = rememberTextFieldState()
     // The saved name is put in the field once, when read: a name typed since (kept over a rotation) isn't overwritten by it.
     var nameLoaded by rememberSaveable { mutableStateOf(false) }
+    var rejoined by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         viewModel.setupForm.setupRestored.first { it }
         if (!nameLoaded) {
             nameState.setTextAndPlaceCursorAtEnd(viewModel.onlineName())
             nameLoaded = true
+        }
+        if (rejoin && !rejoined) {
+            rejoined = true
+            viewModel.joinedGameCode()?.let { joined ->
+                codeState.setTextAndPlaceCursorAtEnd(joined)
+                viewModel.joinOnline(netplay, joined, nameState.text.toString(), defaultName)
+            }
         }
     }
     val state by viewModel.guestState.collectAsStateWithLifecycle()

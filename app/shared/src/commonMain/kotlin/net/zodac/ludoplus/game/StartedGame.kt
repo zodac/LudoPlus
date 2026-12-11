@@ -37,6 +37,8 @@ data class StartedGame(
      * builds its own from the host's states as they come.
      */
     val log: List<LogEntry> = emptyList(),
+    /** An online game's players coming and going ([LogNote]), shown in its log among the moves: each phone's own, never saved or sent. */
+    val notes: List<LogNote> = emptyList(),
     /**
      * What player 1's [AchievementTracker] had kept of the game as it was saved: only on the game's way to and from its save,
      * null on the one being played (so never sent to an online guest), and on a game saved without it.
