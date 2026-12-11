@@ -23,9 +23,12 @@ internal class InMemoryRelay(private val random: Random = Random(0), dispatcher:
 
     val sent = mutableListOf<Sent>()
 
-    private class Room(val code: String, val host: String, val hostEvents: (LinkEvent) -> Unit) {
+    private class Room(val code: String, val host: String, var hostEvents: (LinkEvent) -> Unit) {
         val guests = LinkedHashMap<String, (LinkEvent) -> Unit>()
         var hostOnline = true
+
+        /** Left by its host ([Hosting.leave]), not closed: there to open again, or tidy away. */
+        var left = false
         val connected = MutableStateFlow(true)
 
         /** The guests whose link dropped while the host was offline: the host isn't told unless they're not back in time. */
@@ -49,22 +52,37 @@ internal class InMemoryRelay(private val random: Random = Random(0), dispatcher:
     fun phone(id: String): Netplay = object : Netplay {
         override val available = true
 
-        override fun host(name: String, events: (LinkEvent) -> Unit): Hosting {
-            if (id in unverified) {
-                return object : Hosting {
-                    override val code: StateFlow<String?> = MutableStateFlow(null)
-                    override val failure: StateFlow<LinkFailure?> = MutableStateFlow(LinkFailure.UNVERIFIED)
-                    override val connected: StateFlow<Boolean> = MutableStateFlow(true)
-
-                    override fun send(endpoint: String, bytes: ByteArray) = Unit
-
-                    override fun close() = Unit
-                }
+        override fun host(name: String, code: String?, events: (LinkEvent) -> Unit): Hosting {
+            if (id in unverified) return failedHosting(LinkFailure.UNVERIFIED)
+            if (code != null) {
+                val left = rooms[code]?.takeIf { it.host == id && it.left } ?: return failedHosting(if (id in offline) LinkFailure.OFFLINE else LinkFailure.NO_ROOM)
+                if (id in offline) return failedHosting(LinkFailure.OFFLINE)
+                left.left = false
+                left.hostOnline = true
+                left.hostEvents = events
+                return hosting(left)
             }
-            var code = JoinCode.generate(random)
-            while (code in rooms) code = JoinCode.generate(random)
-            val room = Room(code, id, events)
-            rooms[code] = room
+            var claimed = JoinCode.generate(random)
+            while (claimed in rooms) claimed = JoinCode.generate(random)
+            val room = Room(claimed, id, events)
+            rooms[claimed] = room
+            return hosting(room)
+        }
+
+        private fun failedHosting(why: LinkFailure): Hosting = object : Hosting {
+            override val code: StateFlow<String?> = MutableStateFlow(null)
+            override val failure: StateFlow<LinkFailure?> = MutableStateFlow(why)
+            override val connected: StateFlow<Boolean> = MutableStateFlow(true)
+
+            override fun send(endpoint: String, bytes: ByteArray) = Unit
+
+            override fun close() = Unit
+
+            override fun leave() = Unit
+        }
+
+        private fun hosting(room: Room): Hosting {
+            val code = room.code
             val codeFlow = MutableStateFlow<String?>(code)
             return object : Hosting {
                 override val code: StateFlow<String?> = codeFlow
@@ -81,14 +99,30 @@ internal class InMemoryRelay(private val random: Random = Random(0), dispatcher:
                 }
 
                 override fun close() {
-                    if (rooms[code] !== room) return
+                    if (rooms[code] !== room || room.left) return
                     rooms -= code
                     codeFlow.value = null
                     val guests = room.guests.values.toList()
                     room.guests.clear()
                     for (guest in guests) post { guest(LinkEvent.Disconnected(id)) }
                 }
+
+                override fun leave() {
+                    if (rooms[code] !== room || room.left) return
+                    room.left = true
+                    room.hostOnline = false
+                    room.hostEvents = {}
+                    codeFlow.value = null
+                    val guests = room.guests.values.toList()
+                    room.guests.clear()
+                    room.waitedFor.clear()
+                    for (guest in guests) post { guest(LinkEvent.Disconnected(id)) }
+                }
             }
+        }
+
+        override fun tidy() {
+            rooms.entries.removeAll { (_, room) -> room.host == id && room.left }
         }
 
         override fun join(code: String, name: String, events: (LinkEvent) -> Unit): Joining {
@@ -202,6 +236,8 @@ internal class ScriptedHost(relay: InMemoryRelay, val id: String = "host", name:
     fun send(to: String, message: NetMessage) = hosting.send(to, NetCodec.encode(message))
 
     fun close() = hosting.close()
+
+    fun leave() = hosting.leave()
 }
 
 /** A phone joined to the room under [code] on [relay] with no session of its own: it keeps what the host sends, and sends what a test says. */

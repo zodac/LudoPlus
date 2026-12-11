@@ -68,6 +68,13 @@ class SavedGameJsonTest {
     }
 
     @Test
+    fun `a game a guest carried on offline keeps its phone's own seat - one with no such player isn't read`() {
+        val offline = game(GameState.new(GameMode.CLASSIC, 4, first = 1)).copy(mySeat = 2)
+        assertEquals(offline, SavedGameJson.decode(SavedGameJson.encode(offline)))
+        assertFailsWith<IllegalArgumentException> { SavedGameJson.decode(SavedGameJson.encode(offline).replace("\"mySeat\":2", "\"mySeat\":7")) }
+    }
+
+    @Test
     fun `a game saved without an id or steps - by an older build - reads as none`() {
         val saved = game(GameState.new(GameMode.CLASSIC, 4, first = 1))
         val older = SavedGameJson.encode(saved).replace(",\"id\":\"0123456789abcdef0123456789abcdef\"", "").replace(",\"steps\":17", "")

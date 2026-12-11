@@ -25,7 +25,10 @@ import net.zodac.ludoplus.model.portalAt
  */
 class AchievementTracker(
     private val players: List<PlayerConfig>,
-    /** The seat this device's player is in: seat 0, but for a guest's in an online game (`.claude/NETPLAY.md`). */
+    /**
+     * The seat this device's player is in: seat 0, but for a guest's in an online game (`.claude/NETPLAY.md`), or one a
+     * guest carried on offline ([StartedGame.mySeat]).
+     */
     private val mySeat: Int = 0,
     /** What was kept of this game before it was saved, for one continued from its save: none for a game from its start. */
     memory: AchievementMemory = AchievementMemory(),

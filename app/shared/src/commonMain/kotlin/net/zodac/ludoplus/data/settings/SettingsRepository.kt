@@ -210,6 +210,15 @@ class SettingsRepository(
     /** Keeps [code] as [joinedGameCode], or with null, forgets it. */
     suspend fun setJoinedGameCode(code: String?) = edit { prefs -> if (code == null) prefs.remove(JOINED_GAME_KEY) else prefs[JOINED_GAME_KEY] = code }
 
+    /**
+     * The room of the online game this phone hosts or last hosted and left unfinished (`NetCodec.encodeRoom`): Continue
+     * opens it again, each phone back to its own seat. Null for none. This device's own: never in the cloud save.
+     */
+    val hostedRoom: Flow<String?> = read { prefs -> prefs[HOSTED_ROOM_KEY] }
+
+    /** Keeps [room] as [hostedRoom], or with null, forgets it. */
+    suspend fun setHostedRoom(room: String?) = edit { prefs -> if (room == null) prefs.remove(HOSTED_ROOM_KEY) else prefs[HOSTED_ROOM_KEY] = room }
+
     val confirmBeforeLeavingGame: Flow<Boolean> = read(CONFIRM_BEFORE_LEAVING_GAME_KEY, default = true)
 
     suspend fun setConfirmBeforeLeavingGame(confirm: Boolean) = set(CONFIRM_BEFORE_LEAVING_GAME_KEY, confirm)
@@ -347,6 +356,7 @@ class SettingsRepository(
         val PAWNS_KEY = intPreferencesKey("pawns")
         val ONLINE_NAME_KEY = stringPreferencesKey("online_name")
         val JOINED_GAME_KEY = stringPreferencesKey("joined_game_code")
+        val HOSTED_ROOM_KEY = stringPreferencesKey("hosted_room")
 
         /** Where the seconds played were kept until they moved to the achievements' counters: retired. */
         val PLAY_SECONDS_KEY = intPreferencesKey("play_seconds")

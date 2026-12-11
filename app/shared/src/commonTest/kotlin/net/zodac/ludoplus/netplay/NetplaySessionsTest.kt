@@ -13,15 +13,15 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import net.zodac.ludoplus.game.PawnRef
 import net.zodac.ludoplus.data.game.SavedGameJson
 import net.zodac.ludoplus.game.GameState
 import net.zodac.ludoplus.game.LudoEngine
+import net.zodac.ludoplus.game.PawnRef
+import net.zodac.ludoplus.game.StartedGame
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PlayerColour
 import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
-import net.zodac.ludoplus.game.StartedGame
 
 private val TABLE = listOf(
     LobbySeat(SeatKind.HOST, "Sam", PlayerColour.RED),
@@ -292,6 +292,54 @@ class NetplaySessionsTest {
         ended.handle(NetMessage.Ended)
         ended.lost()
         assertEquals(GuestState.Ended, ended.state.value)
+    }
+
+    @Test
+    fun `a host's session is kept as its room - and made again from it, every Online seat away until its own phone is back`() = runTest {
+        val host = Host(TABLE)
+        host.session.handle("jo", NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
+        host.session.handle("alex", NetMessage.Hello(PROTOCOL_VERSION, "Alex", null))
+        host.session.start()
+        val room = host.session.room("K7QM3X")
+        assertEquals(mapOf(1 to SeatClaim("t1", "jo"), 3 to SeatClaim("t2", "alex")), room.claims)
+        assertEquals(room, NetCodec.decodeRoom(NetCodec.encodeRoom(room)))
+        assertNull(NetCodec.decodeRoom("{\"code\":\"nope\"}"))
+
+        val sent = mutableListOf<Pair<String, NetMessage>>()
+        val resumed = HostSession.resumed(room) { endpoint, message -> sent += endpoint to message }
+        val actions = mutableListOf<GuestAction>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { resumed.actions.toList(actions) }
+        assertTrue(resumed.started)
+        assertEquals(setOf(1, 3), resumed.away.value)
+        resumed.gameChanged(GAME)
+        // Alex's phone by its token, Jo's by its id; a stranger with neither is refused.
+        resumed.handle("alex-again", NetMessage.Hello(PROTOCOL_VERSION, "Alex", null, "t2"))
+        resumed.handle("jo", NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
+        resumed.handle("stranger", NetMessage.Hello(PROTOCOL_VERSION, "Jo", null))
+        assertEquals(NetMessage.Welcome(3, "t2"), sent.first { it.first == "alex-again" }.second)
+        assertEquals(NetMessage.Welcome(1, "t1"), sent.first { it.first == "jo" }.second)
+        assertEquals(NetMessage.Refused(RefusedReason.STARTED), sent.single { it.first == "stranger" }.second)
+        assertEquals(emptySet(), resumed.away.value)
+        assertEquals(listOf<GuestAction>(GuestAction.Back(3, "Alex"), GuestAction.Back(1, "Jo")), actions)
+        assertEquals("alex-again", resumed.claims.value.getValue(3).owner)
+    }
+
+    @Test
+    fun `a guest reconnecting finds its host away - and takes the game its host sends on coming back, whatever its number`() {
+        val guest = GuestSession {}
+        guest.hello("Jo", PlayerColour.GREEN)
+        guest.handle(NetMessage.Welcome(1, "t1"))
+        guest.handle(NetMessage.Game(9, SavedGameJson.encode(GAME)))
+        guest.lost()
+        guest.lost(LinkFailure.HOST_AWAY)
+        assertEquals(GuestState.Reconnecting(1, GAME, hostAway = true), guest.state.value)
+
+        // The host that left counts its games afresh.
+        guest.rejoin()
+        guest.handle(NetMessage.Welcome(1, "t1"))
+        val later = GAME.copy(state = LudoEngine.applyRoll(GAME.state, 4))
+        guest.handle(NetMessage.Game(1, SavedGameJson.encode(later)))
+        assertEquals(GuestState.Playing(1, later), guest.state.value)
     }
 
     @Test

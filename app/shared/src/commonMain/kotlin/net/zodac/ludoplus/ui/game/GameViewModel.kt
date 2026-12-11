@@ -56,9 +56,12 @@ import net.zodac.ludoplus.model.resolvePlayerName
 import net.zodac.ludoplus.model.sanitizePlayerName
 import net.zodac.ludoplus.model.withHouseRules
 import net.zodac.ludoplus.netplay.GuestState
+import net.zodac.ludoplus.netplay.HostedRoom
 import net.zodac.ludoplus.netplay.LinkFailure
 import net.zodac.ludoplus.netplay.LobbySeat
+import net.zodac.ludoplus.netplay.NetCodec
 import net.zodac.ludoplus.netplay.Netplay
+import net.zodac.ludoplus.netplay.NoNetplay
 import net.zodac.ludoplus.online.OnlineSyncRequests
 
 /**
@@ -94,6 +97,8 @@ class GameViewModel(
     val savedStyles: StateFlow<SavedStyles?> = MutableStateFlow(null),
     /** Where a finished game asks for an online sync: the app's ([AppContainer.syncRequests]), or, in a test, none heard. */
     private val syncRequests: OnlineSyncRequests = OnlineSyncRequests(),
+    /** The app's way online ([net.zodac.ludoplus.netplay.LocalNetplay]): Continue opens a room this phone left again over it. */
+    private val netplay: Netplay = NoNetplay,
 ) : ViewModel() {
 
     private var pacing = GamePacing()
@@ -339,8 +344,11 @@ class GameViewModel(
             id = Uuid.random().toHexString(),
         )
         GameBreadcrumbs.started(started)
-        // A game started here is the one Continue brings back, not one joined before it.
-        if (tutorial == null) forgetJoinedGame()
+        // A game started here is the one Continue brings back, not one joined or hosted and left before it.
+        if (tutorial == null) {
+            forgetJoinedGame()
+            if (lobby == null) forgetHostedRoom()
+        }
         tracker = AchievementTracker(players)
         record(AchievementEngine.atGameStart(players, previousGame, localHour(startedAt), game = started.state))
         commit(started)
@@ -354,19 +362,71 @@ class GameViewModel(
      * False with none to bring back (one that can't be read is removed): the screen goes back to the menu.
      */
     suspend fun resumeGame(): Boolean {
-        // An online game's guests aren't here to continue it: the CPU plays their seats.
         val saved = savedGame.load() ?: return false
         if (_game.value != null) return true
-        val game = saved.copy(players = saved.players.map { if (it.type == PlayerType.ONLINE) it.copy(type = PlayerType.AI) else it }, achievements = null)
+        // An online game this phone hosted and left opens its room again, paused until its guests are back; one whose room
+        // isn't kept, or with no way online, is played on here, the CPU playing its guests' seats.
+        val room = if (saved.players.any { it.type == PlayerType.ONLINE } && netplay.available) hostedRoom() else null
+        val game = (if (room != null) saved else saved.withoutOnlineSeats()).copy(achievements = null)
         forgetJoinedGame()
+        if (room == null) forgetHostedRoom()
         playMark = elapsedMillis().takeIf { foreground.value }
         _game.value = game
         GameBreadcrumbs.resumed(game)
         // Carrying on from what it had kept, where the save has it.
-        tracker = AchievementTracker(game.players, memory = saved.achievements ?: AchievementMemory())
+        tracker = AchievementTracker(game.players, mySeat = game.mySeat, memory = saved.achievements ?: AchievementMemory())
         record(AchievementEngine.atGameResume().earnableIn(game.state))
+        if (room != null) {
+            // Its guests left with this phone: not noted again, as they're waited for.
+            notedAway = game.players.indices.filter { game.players[it].type == PlayerType.ONLINE }.toSet()
+            hosting.reopen(netplay, game.players[game.mySeat].name, room, game)
+        }
         playCpuTurn()
         return true
+    }
+
+    /** The room this phone hosted and left, as kept, if it can be read. */
+    private suspend fun hostedRoom(): HostedRoom? = orNullOnFailure { settingsRepository.hostedRoom.first() }?.let(NetCodec::decodeRoom)
+
+    /** Keeps [room], the one this phone hosts, for Continue to open again should this phone leave it; null forgets it. */
+    private fun keepHostedRoom(room: HostedRoom?) {
+        viewModelScope.launch { withContext(NonCancellable) { orNullOnFailure { settingsRepository.setHostedRoom(room?.let(NetCodec::encodeRoom)) } } }
+    }
+
+    /** Forgets the room this phone hosted and left, removing it from the relay: nobody will open it again. */
+    private fun forgetHostedRoom() {
+        keepHostedRoom(null)
+        if (!hosting.isOpen) netplay.tidy()
+    }
+
+    /**
+     * The room this phone hosted couldn't be opened again (gone, too old, or no way through): the game is no longer online,
+     * the CPU playing its guests' seats, and its log says so.
+     */
+    private fun reopenFailed() {
+        hosting.close()
+        forgetHostedRoom()
+        val game = _game.value ?: return
+        commit(game.withoutOnlineSeats())
+        note(LogNoteKind.OFFLINE)
+        playCpuTurn()
+    }
+
+    /**
+     * On a guest's phone whose host is gone for good (it ended the game, or didn't come back), carries the game on here,
+     * offline: this phone's player in their seat, the CPU playing everyone else's. Continue brings it back like any game
+     * played here.
+     */
+    fun playOnOffline() {
+        val game = _game.value ?: return
+        val seat = game.guestSeat ?: return
+        if (game.state.isFinished || joining.guestState.value.let { it != GuestState.Lost && it != GuestState.Ended }) return
+        joining.clear()
+        forgetJoinedGame()
+        val players = game.players.mapIndexed { index, player -> player.copy(type = if (index == seat) PlayerType.HUMAN else PlayerType.AI) }
+        commit(game.copy(players = players, guestSeat = null, mySeat = seat))
+        note(LogNoteKind.OFFLINE)
+        playCpuTurn()
     }
 
     /**
@@ -615,7 +675,12 @@ class GameViewModel(
     // ---- Netplay (.claude/NETPLAY.md) ----
 
     /** This phone hosting an online game: see [openLobby]. */
-    private val hosting = NetHosting(table, onAbandoned = { note(LogNoteKind.ABANDONED) })
+    private val hosting = NetHosting(
+        table,
+        onAbandoned = { note(LogNoteKind.ABANDONED) },
+        onRoomKept = ::keepHostedRoom,
+        onReopenFailed = ::reopenFailed,
+    )
 
     /**
      * Whether the online game this phone hosts is paused, every other phone having left it: nobody plays until one comes back,
@@ -784,13 +849,19 @@ class GameViewModel(
         viewModelScope.launch { paused.collect { if (it) note(LogNoteKind.PAUSED) } }
     }
 
-    override fun onCleared() {
-        closeLobby()
+    /**
+     * Leaves the online game this phone hosts or joined, as the game is left: one it hosts keeps its room while it's under
+     * way, its guests waiting, for Continue to open again ([NetHosting.leave]); one it joined, its host is told.
+     */
+    fun leaveOnline() {
+        hosting.leave()
         leaveJoined()
     }
 
+    override fun onCleared() = leaveOnline()
+
     companion object {
-        fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
+        fun factory(container: AppContainer, netplay: Netplay = NoNetplay): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 GameViewModel(
                     settingsRepository = container.settingsRepository,
@@ -801,6 +872,7 @@ class GameViewModel(
                     savedStyles = container.savedStyles,
                     random = container.diceRandom,
                     syncRequests = container.syncRequests,
+                    netplay = netplay,
                 )
             }
         }

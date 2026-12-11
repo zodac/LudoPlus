@@ -24,11 +24,12 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.launch
 import net.zodac.ludoplus.app.AppContainer
-import net.zodac.ludoplus.app.ResumeAttempt
 import net.zodac.ludoplus.app.LocalAppContainer
+import net.zodac.ludoplus.app.ResumeAttempt
 import net.zodac.ludoplus.data.orNullOnFailure
-import net.zodac.ludoplus.model.Achievement
 import net.zodac.ludoplus.game.style.StyleCategory
+import net.zodac.ludoplus.model.Achievement
+import net.zodac.ludoplus.netplay.LocalNetplay
 import net.zodac.ludoplus.resources.Res
 import net.zodac.ludoplus.resources.common_default_player_name
 import net.zodac.ludoplus.resources.game_tutorial_cpu_name
@@ -153,7 +154,7 @@ private fun NavGraphBuilder.pages(navController: NavHostController, container: A
             val firstGame by produceState(initialValue = false) {
                 value = orNullOnFailure { !container.gameRecordRepository.hasFinishedGame() } ?: false
             }
-            val gameViewModel = viewModel<GameViewModel>(playGraphEntry, factory = GameViewModel.factory(container))
+            val gameViewModel = viewModel<GameViewModel>(playGraphEntry, factory = GameViewModel.factory(container, LocalNetplay.current))
             val savedStyles by container.savedStyles.collectAsStateWithLifecycle()
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 // Under the page, which is opaque: the game the form would start, drawn once while the form is open, so
@@ -176,7 +177,7 @@ private fun NavGraphBuilder.pages(navController: NavHostController, container: A
         composable(Screen.PLAY_LOBBY) { backStackEntry ->
             val playGraphEntry = remember(backStackEntry) { navController.getBackStackEntry(Screen.PLAY_GRAPH) }
             HostLobbyScreen(
-                viewModel = viewModel<GameViewModel>(playGraphEntry, factory = GameViewModel.factory(container)),
+                viewModel = viewModel<GameViewModel>(playGraphEntry, factory = GameViewModel.factory(container, LocalNetplay.current)),
                 // The board in the lobby's place, so back from the game doesn't land in a closed lobby.
                 onStart = { change { navController.navigate(Screen.PLAY_GAME) { popUpTo(Screen.PLAY_LOBBY) { inclusive = true } } } },
                 onBack = navigateUp,
@@ -184,7 +185,7 @@ private fun NavGraphBuilder.pages(navController: NavHostController, container: A
         }
         composable(Screen.PLAY_GAME) { backStackEntry ->
             val playGraphEntry = remember(backStackEntry) { navController.getBackStackEntry(Screen.PLAY_GRAPH) }
-            val gameViewModel = viewModel<GameViewModel>(playGraphEntry, factory = GameViewModel.factory(container))
+            val gameViewModel = viewModel<GameViewModel>(playGraphEntry, factory = GameViewModel.factory(container, LocalNetplay.current))
             // With no game in hand (Continue, or Android ended the app while it was in the background), the saved one
             // comes back; with none to bring back, the menu. One that can't be drawn takes the app to the crash page
             // (ResumeAttempt), which removes it.
@@ -211,7 +212,7 @@ private fun NavGraphBuilder.pages(navController: NavHostController, container: A
             composable(route) { backStackEntry ->
                 val joinGraphEntry = remember(backStackEntry) { navController.getBackStackEntry(Screen.JOIN_GRAPH) }
                 JoinScreen(
-                    viewModel = viewModel<GameViewModel>(joinGraphEntry, factory = GameViewModel.factory(container)),
+                    viewModel = viewModel<GameViewModel>(joinGraphEntry, factory = GameViewModel.factory(container, LocalNetplay.current)),
                     rejoin = rejoin,
                     onPlaying = { change { navController.navigate(Screen.JOIN_GAME) { popUpTo(route) { inclusive = true } } } },
                     onBack = navigateUp,
@@ -220,7 +221,7 @@ private fun NavGraphBuilder.pages(navController: NavHostController, container: A
         }
         composable(Screen.JOIN_GAME) { backStackEntry ->
             val joinGraphEntry = remember(backStackEntry) { navController.getBackStackEntry(Screen.JOIN_GRAPH) }
-            val gameViewModel = viewModel<GameViewModel>(joinGraphEntry, factory = GameViewModel.factory(container))
+            val gameViewModel = viewModel<GameViewModel>(joinGraphEntry, factory = GameViewModel.factory(container, LocalNetplay.current))
             GameScreen(viewModel = gameViewModel, onBackToMenu = {
                 gameViewModel.leaveJoined()
                 backToMenu()

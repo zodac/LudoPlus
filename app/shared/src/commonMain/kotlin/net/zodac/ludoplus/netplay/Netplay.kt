@@ -16,14 +16,21 @@ interface Netplay {
     /** Whether this device and build can play over it at all: Netplay's buttons show only where it can. */
     val available: Boolean
 
-    /** Opens a room for [name]'s game, telling [events] of each guest's link, by the guest's id: until [Hosting.close]. */
-    fun host(name: String, events: (LinkEvent) -> Unit): Hosting
+    /**
+     * Opens a room for [name]'s game, telling [events] of each guest's link, by the guest's id: until [Hosting.close]. With
+     * [code], opens again the room under it that this phone hosted and left ([Hosting.leave]), its guests linking again as
+     * they come back; [Hosting.failure] [LinkFailure.NO_ROOM] if it's gone or another's.
+     */
+    fun host(name: String, code: String? = null, events: (LinkEvent) -> Unit): Hosting
 
     /**
      * Joins the room under [code] as [name], telling [events] of the link to its host: until [Joining.close]. A room that
      * isn't there, or can't be reached, is a [LinkEvent.Disconnected] with no [LinkEvent.Connected] before it, saying why.
      */
     fun join(code: String, name: String, events: (LinkEvent) -> Unit): Joining
+
+    /** Removes the room this phone hosted and left ([Hosting.leave]), if there is one, once nobody will open it again. */
+    fun tidy() = Unit
 }
 
 /** What happens on a link, by the other side's id: a guest's, on the host; the host's, on a guest. */
@@ -83,7 +90,14 @@ interface Hosting {
 
     fun send(endpoint: String, bytes: ByteArray)
 
+    /** Closes the room: its guests' links drop, and it's gone. */
     fun close()
+
+    /**
+     * Leaves the room without closing it: its guests see the host gone away, as if its connection had dropped, until it's
+     * opened again ([Netplay.host] with its code) or removed ([Netplay.tidy]).
+     */
+    fun leave()
 }
 
 /** A phone's link to the game it joined. */
@@ -97,7 +111,7 @@ interface Joining {
 object NoNetplay : Netplay {
     override val available: Boolean = false
 
-    override fun host(name: String, events: (LinkEvent) -> Unit): Hosting = object : Hosting {
+    override fun host(name: String, code: String?, events: (LinkEvent) -> Unit): Hosting = object : Hosting {
         override val code: StateFlow<String?> = MutableStateFlow(null)
 
         override val failure: StateFlow<LinkFailure?> = MutableStateFlow(null)
@@ -107,6 +121,8 @@ object NoNetplay : Netplay {
         override fun send(endpoint: String, bytes: ByteArray) = Unit
 
         override fun close() = Unit
+
+        override fun leave() = Unit
     }
 
     override fun join(code: String, name: String, events: (LinkEvent) -> Unit): Joining = object : Joining {

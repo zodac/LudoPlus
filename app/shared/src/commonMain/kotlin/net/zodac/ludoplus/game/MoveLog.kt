@@ -33,6 +33,12 @@ enum class LogNoteKind {
 
     /** No phone came back to the paused game in time: it's no longer online, the CPU playing every seat that left. */
     ABANDONED,
+
+    /**
+     * The game is no longer online, the CPU playing the seats of other phones': carried on offline by a guest whose host is
+     * gone, or by a host that couldn't open its room again.
+     */
+    OFFLINE,
 }
 
 /**

@@ -41,7 +41,8 @@ sealed interface GuestAction {
  * the one that took it gets it back, by the transport's id for it (the relay's anonymous uid, which another phone can't
  * use) or its [NetMessage.Welcome]'s token, and no other phone does, whatever name it gives. [send] hands a message to the
  * transport for one guest, by its id; [newToken] makes each seat's token. No network here: the transport ([Netplay])
- * calls [connected], [received], and [disconnected]. Main thread only.
+ * calls [connected], [received], and [disconnected]. Main thread only. A game's session is kept as its [room], and made
+ * again from it ([resumed]) when the host comes back to a room it left.
  */
 class HostSession(
     seats: List<LobbySeat>,
@@ -62,6 +63,18 @@ class HostSession(
 
     /** Each taken seat's phone, by the transport's id for it: forgotten as its seat opens again in the lobby. */
     private val owners = HashMap<Int, String>()
+
+    private val mutableClaims = MutableStateFlow<Map<Int, SeatClaim>>(emptyMap())
+
+    /** Each taken seat's token and phone, by seat, as they change. */
+    val claims: StateFlow<Map<Int, SeatClaim>> = mutableClaims.asStateFlow()
+
+    private fun claimsChanged() {
+        mutableClaims.value = tokens.mapValues { (seat, token) -> SeatClaim(token, owners[seat].orEmpty()) }
+    }
+
+    /** What a host keeps of this session, for the room under [code], to make it again ([resumed]). */
+    fun room(code: String): HostedRoom = HostedRoom(code, mutableSeats.value, mutableClaims.value)
 
     private val mutableAway = MutableStateFlow<Set<Int>>(emptySet())
 
@@ -130,6 +143,7 @@ class HostSession(
         val seat = guests[endpoint] ?: mutableSeats.value.indexOfFirst { it.open }.also { guests[endpoint] = it }
         val token = tokens.getOrPut(seat, newToken)
         owners[seat] = endpoint
+        claimsChanged()
         val name = guestName(hello.name)
         mutableSeats.value = mutableSeats.value.mapIndexed { index, lobbySeat ->
             if (index != seat) return@mapIndexed lobbySeat
@@ -149,6 +163,7 @@ class HostSession(
         guests.entries.removeAll { it.value == seat && it.key != endpoint }
         guests[endpoint] = seat
         owners[seat] = endpoint
+        claimsChanged()
         val named = guestName(name)
         mutableSeats.value = mutableSeats.value.mapIndexed { index, it -> if (index == seat) it.copy(name = named) else it }
         send(endpoint, NetMessage.Welcome(seat, checkNotNull(tokens[seat])))
@@ -195,6 +210,7 @@ class HostSession(
     private fun open(seat: Int) {
         tokens.remove(seat)
         owners.remove(seat)
+        claimsChanged()
         mutableSeats.value = mutableSeats.value.mapIndexed { index, it -> if (index == seat) it.copy(name = null) else it }
         broadcast(NetMessage.Lobby(mutableSeats.value))
     }
@@ -232,6 +248,7 @@ class HostSession(
         guests.clear()
         tokens.clear()
         owners.clear()
+        claimsChanged()
         mutableAway.value = emptySet()
     }
 
@@ -239,11 +256,35 @@ class HostSession(
         for (endpoint in guests.keys) send(endpoint, message)
     }
 
-    private companion object {
+    companion object {
         /** A guest whose name is nothing but what [sanitizePlayerName] removes. */
-        const val DEFAULT_GUEST_NAME = "Guest" // i18n: not translated - a fallback name, as a typed one would be
+        private const val DEFAULT_GUEST_NAME = "Guest" // i18n: not translated - a fallback name, as a typed one would be
+
+        /**
+         * The session of the game in [room], made again for its host coming back: started, and every Online seat away until
+         * the phone that had it comes back to it. The game is the host's to send ([gameChanged]).
+         */
+        fun resumed(room: HostedRoom, newToken: () -> String = { Uuid.random().toHexString() }, send: (endpoint: String, NetMessage) -> Unit): HostSession =
+            HostSession(room.seats, newToken, send).apply {
+                for ((seat, claim) in room.claims) {
+                    tokens[seat] = claim.token
+                    if (claim.owner.isNotEmpty()) owners[seat] = claim.owner
+                }
+                claimsChanged()
+                started = true
+                mutableAway.value = room.seats.indices.filter { room.seats[it].kind == SeatKind.ONLINE }.toSet()
+            }
     }
 }
+
+/** A taken seat's [token] ([NetMessage.Welcome]'s) and its [owner], the transport's id for the phone that took it. */
+data class SeatClaim(val token: String, val owner: String)
+
+/**
+ * What a host keeps of its online game's room under [code], to open it again after leaving it (`.claude/NETPLAY.md`): the
+ * [seats], and each taken seat's [claims], so each phone comes back to its own.
+ */
+data class HostedRoom(val code: String, val seats: List<LobbySeat>, val claims: Map<Int, SeatClaim>)
 
 /** Where a guest is in a session. */
 sealed interface GuestState {
@@ -259,8 +300,11 @@ sealed interface GuestState {
      */
     data class Playing(val seat: Int, val game: StartedGame, val turnEnding: Boolean = false, val away: Set<Int> = emptySet()) : GuestState
 
-    /** The link to the host dropped in the game, at [seat]: finding it again to take the seat back ([game] the last sent). */
-    data class Reconnecting(val seat: Int, val game: StartedGame) : GuestState
+    /**
+     * The link to the host dropped in the game, at [seat]: finding it again to take the seat back ([game] the last sent).
+     * [hostAway] once the room is found with its host gone from it (left, or its connection lost): waiting for it to come back.
+     */
+    data class Reconnecting(val seat: Int, val game: StartedGame, val hostAway: Boolean = false) : GuestState
 
     data class Refused(val reason: RefusedReason) : GuestState
 
@@ -322,8 +366,9 @@ class GuestSession(private val onRejoinRefused: () -> Unit = {}, private val sen
         mutableState.value = when (message) {
             is NetMessage.Welcome -> {
                 if (now is GuestState.Reconnecting) {
-                    // Back in its seat, the game it's sent next carrying on; or seated afresh, by a host that isn't its own.
-                    if (message.token != token) onRejoinRefused()
+                    // Back in its seat, the game it's sent next carrying on, whatever its number (a host that left counts
+                    // afresh); or seated afresh, by a host that isn't its own.
+                    if (message.token != token) onRejoinRefused() else gameNumber = 0
                     return
                 }
                 token = message.token
@@ -358,12 +403,13 @@ class GuestSession(private val onRejoinRefused: () -> Unit = {}, private val sen
 
     /**
      * The link to the host is gone, unless the session had already ended: in a game under way, until it's found again
-     * ([GuestState.Reconnecting]); for good otherwise. A link never made, while still joining, is [GuestState.Failed] for
-     * its [failure].
+     * ([GuestState.Reconnecting], [GuestState.Reconnecting.hostAway] once a try finds the host away); for good otherwise.
+     * A link never made, while still joining, is [GuestState.Failed] for its [failure].
      */
     fun lost(failure: LinkFailure? = null) {
         mutableState.value = when (val now = mutableState.value) {
-            GuestState.Ended, is GuestState.Refused, is GuestState.Failed, is GuestState.Reconnecting -> return
+            is GuestState.Reconnecting -> if (failure == LinkFailure.HOST_AWAY && !now.hostAway) now.copy(hostAway = true) else return
+            GuestState.Ended, is GuestState.Refused, is GuestState.Failed -> return
             GuestState.Joining -> if (failure != null) GuestState.Failed(failure) else GuestState.Lost
             is GuestState.Playing -> if (now.game.state.isFinished) GuestState.Lost else GuestState.Reconnecting(now.seat, now.game)
             else -> GuestState.Lost

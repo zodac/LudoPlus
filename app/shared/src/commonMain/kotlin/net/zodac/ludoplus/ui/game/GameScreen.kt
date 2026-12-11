@@ -1,14 +1,14 @@
 package net.zodac.ludoplus.ui.game
 
-import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -43,15 +43,15 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -84,17 +84,13 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
-import net.zodac.ludoplus.game.StartedGame
-import net.zodac.ludoplus.ui.style.visualTheme
-import net.zodac.ludoplus.ui.style.TableBackground
-import net.zodac.ludoplus.ui.style.LocalGameVisualTheme
-import net.zodac.ludoplus.ui.style.GameVisualTheme
 import net.zodac.ludoplus.data.settings.DieSide
 import net.zodac.ludoplus.data.settings.MotionGroup
 import net.zodac.ludoplus.game.GameEvent
 import net.zodac.ludoplus.game.GameState
 import net.zodac.ludoplus.game.Move
 import net.zodac.ludoplus.game.PawnRef
+import net.zodac.ludoplus.game.StartedGame
 import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.game.TutorialStep
 import net.zodac.ludoplus.model.PlayerColour
@@ -103,28 +99,24 @@ import net.zodac.ludoplus.netplay.GuestState
 import net.zodac.ludoplus.platform.LocalPlatformServices
 import net.zodac.ludoplus.resources.Res
 import net.zodac.ludoplus.resources.common_default_player_name
+import net.zodac.ludoplus.resources.game_captures_action
+import net.zodac.ludoplus.resources.game_cataclysm
+import net.zodac.ludoplus.resources.game_cataclysm_coming
+import net.zodac.ludoplus.resources.game_cataclysm_over
+import net.zodac.ludoplus.resources.game_code_action
+import net.zodac.ludoplus.resources.game_code_tooltip
 import net.zodac.ludoplus.resources.game_die_first_cd
-import net.zodac.ludoplus.resources.netplay_ended
-import net.zodac.ludoplus.resources.netplay_lost
-import net.zodac.ludoplus.resources.netplay_host_offline
-import net.zodac.ludoplus.resources.netplay_reconnecting
-import net.zodac.ludoplus.resources.netplay_paused
-import net.zodac.ludoplus.resources.netplay_seat_away
-import net.zodac.ludoplus.resources.netplay_seats_away
-import net.zodac.ludoplus.resources.netplay_turn_ending
+import net.zodac.ludoplus.resources.game_die_no_move_spoken
 import net.zodac.ludoplus.resources.game_die_second_cd
 import net.zodac.ludoplus.resources.game_die_selected_spoken
 import net.zodac.ludoplus.resources.game_die_showing_named_cd
-import net.zodac.ludoplus.resources.game_captures_action
-import net.zodac.ludoplus.resources.game_code_action
-import net.zodac.ludoplus.resources.game_code_tooltip
-import net.zodac.ludoplus.resources.game_title_online
 import net.zodac.ludoplus.resources.game_die_used_spoken
-import net.zodac.ludoplus.resources.game_die_no_move_spoken
 import net.zodac.ludoplus.resources.game_over_results
 import net.zodac.ludoplus.resources.game_over_team_winner
 import net.zodac.ludoplus.resources.game_over_winner
-import net.zodac.ludoplus.resources.gameover_squares
+import net.zodac.ludoplus.resources.game_overtime_came
+import net.zodac.ludoplus.resources.game_overtime_coming
+import net.zodac.ludoplus.resources.game_player_away_spoken
 import net.zodac.ludoplus.resources.game_player_pawns_home_spoken
 import net.zodac.ludoplus.resources.game_player_pawns_left_spoken
 import net.zodac.ludoplus.resources.game_player_place
@@ -133,13 +125,12 @@ import net.zodac.ludoplus.resources.game_player_rank_tied
 import net.zodac.ludoplus.resources.game_player_rank_tied_spoken
 import net.zodac.ludoplus.resources.game_player_team_spoken
 import net.zodac.ludoplus.resources.game_player_turn_spoken
-import net.zodac.ludoplus.resources.game_player_away_spoken
 import net.zodac.ludoplus.resources.game_prompt_cpu_move
-import net.zodac.ludoplus.resources.game_prompt_free
 import net.zodac.ludoplus.resources.game_prompt_cpu_move_dice
 import net.zodac.ludoplus.resources.game_prompt_cpu_move_die_left
 import net.zodac.ludoplus.resources.game_prompt_cpu_roll
 import net.zodac.ludoplus.resources.game_prompt_cpu_roll_again
+import net.zodac.ludoplus.resources.game_prompt_free
 import net.zodac.ludoplus.resources.game_prompt_move
 import net.zodac.ludoplus.resources.game_prompt_move_dice
 import net.zodac.ludoplus.resources.game_prompt_move_die_left
@@ -149,23 +140,30 @@ import net.zodac.ludoplus.resources.game_prompt_roll
 import net.zodac.ludoplus.resources.game_prompt_roll_again
 import net.zodac.ludoplus.resources.game_prompt_roll_again_dice
 import net.zodac.ludoplus.resources.game_prompt_roll_dice
-import net.zodac.ludoplus.resources.game_cataclysm
-import net.zodac.ludoplus.resources.game_cataclysm_coming
-import net.zodac.ludoplus.resources.game_cataclysm_over
-import net.zodac.ludoplus.resources.game_overtime_came
-import net.zodac.ludoplus.resources.game_overtime_coming
+import net.zodac.ludoplus.resources.game_prompt_swap
 import net.zodac.ludoplus.resources.game_sudden_death_came
 import net.zodac.ludoplus.resources.game_sudden_death_coming
-import net.zodac.ludoplus.resources.game_prompt_swap
 import net.zodac.ludoplus.resources.game_swap_decline
+import net.zodac.ludoplus.resources.game_title_online
 import net.zodac.ludoplus.resources.game_tutorial_coach_name
 import net.zodac.ludoplus.resources.game_tutorial_cpu_turn
 import net.zodac.ludoplus.resources.game_tutorial_next
 import net.zodac.ludoplus.resources.game_tutorial_part
+import net.zodac.ludoplus.resources.gameover_squares
+import net.zodac.ludoplus.resources.netplay_ended
+import net.zodac.ludoplus.resources.netplay_host_away
+import net.zodac.ludoplus.resources.netplay_host_offline
+import net.zodac.ludoplus.resources.netplay_lost
+import net.zodac.ludoplus.resources.netplay_paused
+import net.zodac.ludoplus.resources.netplay_play_offline
+import net.zodac.ludoplus.resources.netplay_reconnecting
+import net.zodac.ludoplus.resources.netplay_seat_away
+import net.zodac.ludoplus.resources.netplay_seats_away
+import net.zodac.ludoplus.resources.netplay_turn_ending
 import net.zodac.ludoplus.ui.common.AppTooltip
 import net.zodac.ludoplus.ui.common.BackHandler
-import net.zodac.ludoplus.ui.common.LudoPlusDialog
 import net.zodac.ludoplus.ui.common.BoundedArt
+import net.zodac.ludoplus.ui.common.LudoPlusDialog
 import net.zodac.ludoplus.ui.common.ScreenScaffold
 import net.zodac.ludoplus.ui.common.TitleTooltip
 import net.zodac.ludoplus.ui.common.delayWhileResumed
@@ -177,6 +175,10 @@ import net.zodac.ludoplus.ui.common.rememberAppTooltipState
 import net.zodac.ludoplus.ui.common.spokenList
 import net.zodac.ludoplus.ui.common.stringResource
 import net.zodac.ludoplus.ui.icons.Symbols
+import net.zodac.ludoplus.ui.style.GameVisualTheme
+import net.zodac.ludoplus.ui.style.LocalGameVisualTheme
+import net.zodac.ludoplus.ui.style.TableBackground
+import net.zodac.ludoplus.ui.style.visualTheme
 import net.zodac.ludoplus.ui.theme.ArenaFloors
 import net.zodac.ludoplus.ui.theme.color
 
@@ -289,6 +291,7 @@ fun GameScreen(viewModel: GameViewModel, onBackToMenu: () -> Unit, onNewGame: ()
             settled = settled,
             actionShown = actionShown,
             notice = netplayNotice(guestState, hostOffline, awaySeats, started, paused),
+            onPlayOffline = viewModel::playOnOffline.takeIf { (guestState == GuestState.Lost || guestState == GuestState.Ended) && !started.state.isFinished },
             gameCode = gameCode,
             awaySeats = awaySeats,
             showLog = showLog,
@@ -322,6 +325,7 @@ private class Kept<T>(var value: T)
 @Composable
 private fun netplayNotice(guestState: GuestState?, hostOffline: Boolean, awaySeats: Set<Int>, game: StartedGame, paused: Boolean = false): String? = when {
     guestState is GuestState.Playing && guestState.turnEnding -> stringResource(Res.string.netplay_turn_ending)
+    guestState is GuestState.Reconnecting && guestState.hostAway -> pluralStringResource(Res.plurals.netplay_host_away, HOST_WAIT_MINUTES, HOST_WAIT_MINUTES)
     guestState is GuestState.Reconnecting -> stringResource(Res.string.netplay_reconnecting)
     guestState == GuestState.Lost -> stringResource(Res.string.netplay_lost)
     guestState == GuestState.Ended && !game.state.isFinished -> stringResource(Res.string.netplay_ended)
@@ -471,6 +475,7 @@ fun GameContent(
     settled: Boolean = true,
     actionShown: Boolean = true,
     notice: String? = null,
+    onPlayOffline: (() -> Unit)? = null,
     gameCode: String? = null,
     awaySeats: Set<Int> = emptySet(),
     tutorial: TutorialView? = null,
@@ -525,7 +530,7 @@ fun GameContent(
     val declineSwap: (() -> Unit)? = keepPlace?.let { move -> { onMove(move) } }
     val rollStep = tutorial?.step is TutorialStep.Roll
     val players = @Composable { compact: Boolean ->
-        if (shownNotice != null) NetplayNotice(shownNotice)
+        if (shownNotice != null) NetplayNotice(shownNotice, onPlayOffline.takeIf { !finished })
         if (tutorial == null) PlayerCards(started, turn, compact, over, awaySeats) else TutorialCoachCard(tutorial)
         if (started.state.rules.suddenDeath && !over) SuddenDeathNotice(noticeState.value)
     }
@@ -639,19 +644,31 @@ private val PORTRAIT_GAP = 12.dp
 // M3's button is a 40dp pill.
 private val NEXT_CORNER = 20.dp
 
-/** An online game's [notice] over the players: TalkBack hears it as it comes and as it changes (a polite live region). */
+/**
+ * An online game's [notice] over the players: TalkBack hears it as it comes and as it changes (a polite live region). With
+ * [onPlayOffline], a guest's whose host is gone, a button under it carries the game on at this phone.
+ */
 @Composable
-private fun NetplayNotice(notice: String) {
-    Text(
-        text = notice,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSecondaryContainer,
-        textAlign = TextAlign.Center,
+private fun NetplayNotice(notice: String, onPlayOffline: (() -> Unit)? = null) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite },
-    )
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = notice,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (onPlayOffline != null) {
+            Button(onClick = onPlayOffline, modifier = Modifier.padding(top = 8.dp)) {
+                Text(stringResource(Res.string.netplay_play_offline))
+            }
+        }
+    }
 }
 
 /**
@@ -1309,6 +1326,9 @@ private fun lastRoll(event: GameEvent?): Int? = when (event) {
 
 /** How long, in minutes, a paused online game waits for a player to come back ([NetHosting.ABANDON_MILLIS]). */
 private const val PAUSE_MINUTES = (NetHosting.ABANDON_MILLIS / 60_000L).toInt()
+
+/** How long, in minutes, a guest waits for its host to come back ([NetJoining.RECONNECT_MILLIS]). */
+private const val HOST_WAIT_MINUTES = (NetJoining.RECONNECT_MILLIS / 60_000L).toInt()
 
 /** Where a join code goes in a string formatted for [verbatimCodeText]: formatted in, then replaced by the code. */
 internal const val CODE_MARK = "\u0000"

@@ -33,6 +33,11 @@ data class StartedGame(
      */
     val guestSeat: Int? = null,
     /**
+     * The seat of this phone's own player (its records' and achievements' player) in a game played on it: 0, but in an
+     * online game a guest's phone carried on offline, where it's the seat the guest had. Saved with the game.
+     */
+    val mySeat: Int = 0,
+    /**
      * Every move in the game so far, first first ([MoveLog]): saved with it, but not sent to an online guest, whose phone
      * builds its own from the host's states as they come.
      */
@@ -60,6 +65,9 @@ data class StartedGame(
 
     /** Whether the player whose turn it is is the computer, which the host plays. */
     val currentIsComputer: Boolean get() = guestSeat == null && players[state.current].type == PlayerType.AI
+
+    /** This game no longer online: the CPU plays every Online seat (another phone's) from now on. */
+    fun withoutOnlineSeats(): StartedGame = copy(players = players.map { if (it.type == PlayerType.ONLINE) it.copy(type = PlayerType.AI) else it })
 
     /** Whether [other] is a copy of this game, maybe further on or behind: the same [id], started at the same moment. */
     fun isSameGameAs(other: StartedGame?): Boolean = other != null && other.id == id && other.startedAtEpochMillis == startedAtEpochMillis

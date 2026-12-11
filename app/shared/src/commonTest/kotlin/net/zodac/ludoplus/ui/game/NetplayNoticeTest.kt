@@ -1,8 +1,10 @@
 package net.zodac.ludoplus.ui.game
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import kotlin.test.Test
 import net.zodac.ludoplus.Showcase
 import net.zodac.ludoplus.TestScreen
@@ -15,6 +17,7 @@ import net.zodac.ludoplus.data.records.InMemoryGameResultDao
 import net.zodac.ludoplus.data.settings.SettingsRepository
 import net.zodac.ludoplus.game.GameState
 import net.zodac.ludoplus.game.LudoEngine
+import net.zodac.ludoplus.game.StartedGame
 import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.PlayerConfig
@@ -26,7 +29,6 @@ import net.zodac.ludoplus.netplay.ScriptedGuest
 import net.zodac.ludoplus.netplay.ScriptedHost
 import net.zodac.ludoplus.platform.LocalPlatformServices
 import net.zodac.ludoplus.ui.common.SilentPlatformServices
-import net.zodac.ludoplus.game.StartedGame
 import net.zodac.ludoplus.ui.theme.LudoPlusTheme
 
 /** The board's note of an online game's link, on a guest's phone and on the host's, as it's shown and spoken. */
@@ -63,6 +65,40 @@ class NetplayNoticeTest : UiTest() {
         host.send("jo", NetMessage.Ended)
         compose.waitForIdle()
         compose.onNodeWithText("The host ended the game.").assertExists()
+    }
+
+    @Test
+    fun `a guest whose host leaves hears it's waited for`() = uiTest(TestScreen(411, 891)) {
+        val host = ScriptedHost(relay)
+        val guest = guest(host)
+        host.send("jo", NetMessage.Game(1, SavedGameJson.encode(StartedGame(GameMode.CLASSIC, players, GameState.new(GameMode.CLASSIC, 2, first = 0), id = "a".repeat(32)))))
+        compose.waitForIdle()
+        show(guest)
+
+        host.leave()
+        compose.waitForIdle()
+        compose.onNodeWithText("The host has left. Waiting up to 5 minutes for them to come back...").assertExists()
+        compose.onNodeWithText("Keep Playing Offline").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a guest whose host is gone for good can keep playing offline - the game no longer online`() = uiTest(TestScreen(411, 891)) {
+        val host = ScriptedHost(relay)
+        val guest = guest(host)
+        host.send("jo", NetMessage.Game(1, SavedGameJson.encode(StartedGame(GameMode.CLASSIC, players, GameState.new(GameMode.CLASSIC, 2, first = 0), id = "a".repeat(32)))))
+        compose.waitForIdle()
+        show(guest)
+        compose.onNodeWithText("Keep Playing Offline").assertDoesNotExist()
+
+        host.send("jo", NetMessage.Ended)
+        compose.waitForIdle()
+        compose.onNodeWithText("The host ended the game.").assertExists()
+        compose.onNodeWithText("Keep Playing Offline").assertHasClickAction().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("The host ended the game.").assertDoesNotExist()
+        compose.onNodeWithText("Keep Playing Offline").assertDoesNotExist()
+        compose.onNodeWithText("Online Classic").assertDoesNotExist()
+        compose.onNodeWithText("The game is no longer online: the CPU plays for the players on other phones.").assertExists()
     }
 
     @Test

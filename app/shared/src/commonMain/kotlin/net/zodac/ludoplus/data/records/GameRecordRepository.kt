@@ -50,12 +50,12 @@ class GameRecordRepository(
      * finish time, turns, captures, times captured, pawns home, and squares, with the game's mode, length, and
      * [endedAtEpochMillis]. The computer's players and an online game's other phones' players aren't recorded, and a game
      * with no person in it writes nothing. On a guest's phone ([StartedGame.guestSeat]) only its own seat is, as the
-     * device's own: elsewhere that's seat 0.
+     * device's own: elsewhere that's [StartedGame.mySeat].
      */
     suspend fun recordGame(game: StartedGame, endedAtEpochMillis: Long = nowEpochMillis()) {
         val state = game.state
         require(state.isFinished) { "Only a finished game is recorded" }
-        val mySeat = game.guestSeat ?: 0
+        val mySeat = game.guestSeat ?: game.mySeat
         val rows = game.players.mapIndexedNotNull { index, player ->
             val atThisPhone = if (game.guestSeat != null) index == game.guestSeat else player.type == PlayerType.HUMAN
             if (!atThisPhone) return@mapIndexedNotNull null

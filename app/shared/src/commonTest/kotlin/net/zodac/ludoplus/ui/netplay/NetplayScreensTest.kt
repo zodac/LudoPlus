@@ -58,7 +58,7 @@ class NetplayScreensTest : UiTest() {
         var hosted = 0
         override val available = true
 
-        override fun host(name: String, events: (LinkEvent) -> Unit): Hosting {
+        override fun host(name: String, code: String?, events: (LinkEvent) -> Unit): Hosting {
             hosted++
             return object : Hosting {
                 override val code: StateFlow<String?> = MutableStateFlow(null)
@@ -68,6 +68,8 @@ class NetplayScreensTest : UiTest() {
                 override fun send(endpoint: String, bytes: ByteArray) = Unit
 
                 override fun close() = Unit
+
+                override fun leave() = Unit
             }
         }
 

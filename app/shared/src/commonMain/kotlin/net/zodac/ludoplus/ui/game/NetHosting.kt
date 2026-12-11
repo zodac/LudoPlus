@@ -5,6 +5,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import net.zodac.ludoplus.game.GameState
 import net.zodac.ludoplus.game.LudoEngine
@@ -14,6 +15,7 @@ import net.zodac.ludoplus.model.PlayerConfig
 import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.netplay.GuestAction
 import net.zodac.ludoplus.netplay.HostSession
+import net.zodac.ludoplus.netplay.HostedRoom
 import net.zodac.ludoplus.netplay.Hosting
 import net.zodac.ludoplus.netplay.LinkEvent
 import net.zodac.ludoplus.netplay.LinkFailure
@@ -26,8 +28,17 @@ import net.zodac.ludoplus.netplay.SeatKind
  * This phone hosting an online game ([GameViewModel]'s; `.claude/NETPLAY.md`): the lobby, the guests' rolls and moves, a
  * guest's turn timed, and the seats whose phone is away. With every guest's phone gone the game is [paused], and after
  * [ABANDON_MILLIS] of that it stops being online ([onAbandoned]). The game itself is the [table]'s.
+ *
+ * A game under way keeps its room when this phone leaves it ([leave]), for Continue to open again ([reopen]): what that
+ * takes is handed to [onRoomKept] as it changes, and null once the room is closed. A room that can't be opened again is
+ * [onReopenFailed].
  */
-internal class NetHosting(private val table: GameTable, private val onAbandoned: () -> Unit = {}) {
+internal class NetHosting(
+    private val table: GameTable,
+    private val onAbandoned: () -> Unit = {},
+    private val onRoomKept: (HostedRoom?) -> Unit = {},
+    private val onReopenFailed: () -> Unit = {},
+) {
 
 
     private var session: HostSession? = null
@@ -100,17 +111,36 @@ internal class NetHosting(private val table: GameTable, private val onAbandoned:
             LobbySeat(kind, player.name.takeUnless { kind == SeatKind.ONLINE }, player.colour)
         }
         lateinit var hosting: Hosting
-        val opened = HostSession(seats) { endpoint, message -> hosting.send(endpoint, NetCodec.encode(message)) }
-        hosting = netplay.host(hostName) { event ->
+        follow(netplay, hostName, HostSession(seats) { endpoint, message -> hosting.send(endpoint, NetCodec.encode(message)) }, code = null) { hosting = it }
+    }
+
+    /**
+     * Opens again the [room] this phone left ([leave]) for the game under way, [game] (the [table]'s), over [netplay] as
+     * [hostName]: every Online seat away, the game [paused], until each phone comes back to its own.
+     */
+    fun reopen(netplay: Netplay, hostName: String, room: HostedRoom, game: StartedGame) {
+        if (session != null) return
+        lateinit var hosting: Hosting
+        val resumed = HostSession.resumed(room) { endpoint, message -> hosting.send(endpoint, NetCodec.encode(message)) }
+        follow(netplay, hostName, resumed, room.code) { hosting = it }
+        _awaySeats.value = resumed.away.value
+        gameChanged(game)
+    }
+
+    /** Links [opened] to a room over [netplay] (the one under [code], with one), handing [linked] its link, and follows it. */
+    private fun follow(netplay: Netplay, hostName: String, opened: HostSession, code: String?, linked: (Hosting) -> Unit) {
+        val hosting = netplay.host(hostName, code) { event ->
             when (event) {
                 is LinkEvent.Connected -> opened.connected(event.endpoint)
                 is LinkEvent.Received -> opened.received(event.endpoint, event.bytes)
                 is LinkEvent.Disconnected -> opened.disconnected(event.endpoint)
             }
         }
+        linked(hosting)
         session = opened
         link = hosting
         sessionJob = table.scope.launch {
+            launch { combine(opened.claims, opened.seats, hosting.code) { _, _, _ -> }.collect { keepRoom() } }
             launch { opened.seats.collect { _lobby.value = it } }
             launch {
                 opened.away.collect {
@@ -119,7 +149,12 @@ internal class NetHosting(private val table: GameTable, private val onAbandoned:
                 }
             }
             launch { hosting.code.collect { _code.value = it } }
-            launch { hosting.failure.collect { _failure.value = it } }
+            launch {
+                hosting.failure.collect {
+                    _failure.value = it
+                    if (it != null && code != null) onReopenFailed()
+                }
+            }
             launch { hosting.connected.collect(::connectionChanged) }
             opened.actions.collect(::onGuestAction)
         }
@@ -129,7 +164,15 @@ internal class NetHosting(private val table: GameTable, private val onAbandoned:
     fun start(): List<LobbySeat>? {
         val opened = session ?: return null
         if (!opened.start()) return null
+        keepRoom()
         return opened.seats.value
+    }
+
+    /** Hands [onRoomKept] what opening the room again would take, once the game has started. */
+    private fun keepRoom() {
+        val opened = started ?: return
+        val code = link?.code?.value ?: return
+        onRoomKept(opened.room(code))
     }
 
     /** Game Over's Play Again in a game this phone hosts: the same seats, or null when it hosts none. */
@@ -184,7 +227,7 @@ internal class NetHosting(private val table: GameTable, private val onAbandoned:
     private fun abandon() {
         abandoning = null
         val game = table.game ?: return
-        table.commit(game.copy(players = game.players.map { if (it.type == PlayerType.ONLINE) it.copy(type = PlayerType.AI) else it }))
+        table.commit(game.withoutOnlineSeats())
         onAbandoned()
         close()
         table.playCpuTurn()
@@ -197,10 +240,29 @@ internal class NetHosting(private val table: GameTable, private val onAbandoned:
         return game.players[seat].type == PlayerType.ONLINE && (seat in opened.away.value || seat == timedOutSeat)
     }
 
-    /** Stops hosting: every guest is told the session is over. */
+    /** Stops hosting: every guest is told the session is over, and the room is closed. */
     fun close() {
+        if (session != null) onRoomKept(null)
         session?.end()
         link?.close()
+        stop()
+    }
+
+    /**
+     * Stops hosting for now: a game under way keeps its room, its guests waiting for this phone, for Continue to open again
+     * ([reopen]); anything else is [close]d.
+     */
+    fun leave() {
+        val game = table.game
+        if (started == null || game == null || game.state.isFinished) {
+            close()
+            return
+        }
+        link?.leave()
+        stop()
+    }
+
+    private fun stop() {
         sessionJob?.cancel()
         sessionJob = null
         guestTurn?.cancel()
@@ -309,9 +371,9 @@ internal class NetHosting(private val table: GameTable, private val onAbandoned:
         const val TURN_WARNING_MILLIS = 15_000L
 
         /**
-     * How long a game [paused] with every guest's phone gone waits for one to come back, while it's on screen, before it
-     * stops being online.
-     */
+         * How long a game [paused] with every guest's phone gone waits for one to come back, while it's on screen, before
+         * it stops being online.
+         */
         const val ABANDON_MILLIS = 5 * 60_000L
     }
 }

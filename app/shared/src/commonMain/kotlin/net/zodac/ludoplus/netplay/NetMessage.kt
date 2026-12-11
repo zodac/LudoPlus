@@ -133,18 +133,7 @@ object NetCodec {
         }
         is NetMessage.Lobby -> buildJsonObject {
             put("type", "lobby")
-            put(
-                "seats",
-                JsonArray(
-                    message.seats.map { seat ->
-                        buildJsonObject {
-                            put("kind", seat.kind.id)
-                            seat.name?.let { put("name", it) }
-                            put("colour", seat.colour.id)
-                        }
-                    },
-                ),
-            )
+            put("seats", encodeSeats(message.seats))
         }
         is NetMessage.Game -> buildJsonObject {
             put("type", "game")
@@ -171,19 +160,58 @@ object NetCodec {
             "leave" -> NetMessage.Leave
             "welcome" -> NetMessage.Welcome(obj.int("seat"), obj.string("token"))
             "refused" -> NetMessage.Refused(RefusedReason.entries.first { it.id == obj.string("reason") })
-            "lobby" -> NetMessage.Lobby(
-                obj.objectList("seats").map { seat ->
-                    LobbySeat(
-                        kind = SeatKind.entries.first { it.id == seat.string("kind") },
-                        name = seat.stringOrNull("name"),
-                        colour = checkNotNull(storedIdOf<PlayerColour>(seat.string("colour"))),
-                    )
-                },
-            )
+            "lobby" -> NetMessage.Lobby(decodeSeats(obj))
             "game" -> NetMessage.Game(obj.int("number"), obj.string("game"), obj.intsOrEmpty("away"))
             "ended" -> NetMessage.Ended
             "turn_ending" -> NetMessage.TurnEnding
             else -> null
         }
     }.getOrNull()
+
+    /** [room] as JSON, for this phone to keep: never sent. */
+    fun encodeRoom(room: HostedRoom): String = buildJsonObject {
+        put("code", room.code)
+        put("seats", encodeSeats(room.seats))
+        put(
+            "claims",
+            JsonArray(
+                room.claims.entries.sortedBy { it.key }.map { (seat, claim) ->
+                    buildJsonObject {
+                        put("seat", seat)
+                        put("token", claim.token)
+                        put("owner", claim.owner)
+                    }
+                },
+            ),
+        )
+    }.toJson()
+
+    /** The room in [json] ([encodeRoom]), or null if it can't be read. */
+    fun decodeRoom(json: String): HostedRoom? = runCatching {
+        val obj = parseJson(json) as JsonObject
+        val seats = decodeSeats(obj)
+        val claims = obj.objectList("claims").associate { claim ->
+            claim.int("seat").also { require(seats.getOrNull(it)?.kind == SeatKind.ONLINE) { "No Online seat $it" } } to
+                SeatClaim(claim.string("token"), claim.string("owner"))
+        }
+        HostedRoom(obj.string("code").also { require(JoinCode.isValid(it)) { "Not a join code" } }, seats, claims)
+    }.getOrNull()
+
+    private fun encodeSeats(seats: List<LobbySeat>): JsonArray = JsonArray(
+        seats.map { seat ->
+            buildJsonObject {
+                put("kind", seat.kind.id)
+                seat.name?.let { put("name", it) }
+                put("colour", seat.colour.id)
+            }
+        },
+    )
+
+    private fun decodeSeats(obj: JsonObject): List<LobbySeat> = obj.objectList("seats").map { seat ->
+        LobbySeat(
+            kind = SeatKind.entries.first { it.id == seat.string("kind") },
+            name = seat.stringOrNull("name"),
+            colour = checkNotNull(storedIdOf<PlayerColour>(seat.string("colour"))),
+        )
+    }
 }

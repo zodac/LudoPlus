@@ -14,6 +14,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -39,6 +40,8 @@ import net.zodac.ludoplus.netplay.HOST_RETURN_GRACE_MILLIS
 import net.zodac.ludoplus.netplay.InMemoryRelay
 import net.zodac.ludoplus.netplay.LinkFailure
 import net.zodac.ludoplus.netplay.NetMessage
+import net.zodac.ludoplus.netplay.Netplay
+import net.zodac.ludoplus.netplay.NoNetplay
 import net.zodac.ludoplus.netplay.PROTOCOL_VERSION
 import net.zodac.ludoplus.netplay.RefusedReason
 import net.zodac.ludoplus.netplay.ScriptedGuest
@@ -61,14 +64,17 @@ class NetplayGameTest {
         records: GameRecordRepository = GameRecordRepository(InMemoryGameResultDao()),
         seed: Int = 1,
         settings: SettingsRepository = SettingsRepository(InMemoryPreferences()),
+        saved: InProgressGameRepository = InProgressGameRepository(InMemoryPreferences(), backgroundScope),
+        netplay: Netplay = NoNetplay,
     ): GameViewModel =
         GameViewModel(
             settings,
-            InProgressGameRepository(InMemoryPreferences(), backgroundScope),
+            saved,
             records,
             Random(seed),
             elapsedMillis = { 0L },
             now = { 1_000L },
+            netplay = netplay,
         ).also {
             it.setPacing(GamePacing(thinkMillis = 700, pawnsAnimated = false, dieAnimated = false))
             runCurrent()
@@ -86,8 +92,13 @@ class NetplayGameTest {
     private lateinit var ada: ScriptedGuest
 
     /** A host with seat 2 an Online seat, Jo's phone in it, and with [ada], seat 3 one with Ada's; and the game started. */
-    private fun TestScope.hostWithGuest(seed: Int = 1, ada: Boolean = false): GameViewModel {
-        val host = viewModel(seed = seed)
+    private fun TestScope.hostWithGuest(
+        seed: Int = 1,
+        ada: Boolean = false,
+        settings: SettingsRepository = SettingsRepository(InMemoryPreferences()),
+        saved: InProgressGameRepository = InProgressGameRepository(InMemoryPreferences(), backgroundScope),
+    ): GameViewModel {
+        val host = viewModel(seed = seed, settings = settings, saved = saved)
         host.setupForm.setPlayerCount(if (ada) 3 else 2)
         host.setupForm.setPlayerType(2, PlayerType.ONLINE)
         if (ada) host.setupForm.setPlayerType(3, PlayerType.ONLINE)
@@ -123,6 +134,125 @@ class NetplayGameTest {
     }
 
     private val players = listOf(PlayerConfig(1, PlayerType.HUMAN, "Sam"), PlayerConfig(2, PlayerType.ONLINE, "Jo"))
+
+    /** Jo's seat's token, as the host gave it. */
+    private fun joToken(): String = (hostSent.first { it.first == "jo" && it.second is NetMessage.Welcome }.second as NetMessage.Welcome).token
+
+    @Test
+    fun `a host leaving a game under way keeps its room - and Continue opens it again, paused until its guest is back in its own seat`() = runTest(dispatcher) {
+        val settings = SettingsRepository(InMemoryPreferences())
+        val saved = InProgressGameRepository(InMemoryPreferences(), backgroundScope)
+        val host = hostWithGuest(samNoSix, settings = settings, saved = saved)
+        val code = checkNotNull(host.roomCode.value)
+        val token = joToken()
+        host.leaveOnline()
+        runCurrent()
+        // Not ended: the room is there, its host away.
+        assertFalse(NetMessage.Ended in jo.received)
+        assertEquals(setOf(code), relay.codes)
+        assertNotNull(settings.hostedRoom.first())
+
+        // Continue, on the host's phone.
+        val back = viewModel(settings = settings, saved = saved, netplay = relay.phone("sam"))
+        assertTrue(back.resumeGame())
+        runCurrent()
+        assertEquals(code, back.roomCode.value)
+        assertTrue(back.paused.value)
+        assertEquals(PlayerType.ONLINE, back.game.value?.players?.get(1)?.type)
+        assertEquals(listOf(LogNoteKind.PAUSED), assertNotNull(back.game.value).notes.map { it.kind })
+
+        // Jo's phone comes back to its own seat, by its token.
+        val again = ScriptedGuest(relay, "jo", code)
+        runCurrent()
+        again.send(NetMessage.Hello(PROTOCOL_VERSION, "Jo", null, token))
+        runCurrent()
+        assertEquals(NetMessage.Welcome(1, token), again.received.first())
+        assertFalse(back.paused.value)
+        assertEquals(listOf(LogNoteKind.PAUSED to null, LogNoteKind.BACK to 1), assertNotNull(back.game.value).notes.map { it.kind to it.player })
+        assertEquals(SavedGameJson.encode(assertNotNull(back.game.value), withLog = false), (again.received.last() as NetMessage.Game).json)
+    }
+
+    @Test
+    fun `Continue on a host whose room is gone plays on offline - the CPU in its guests' seats - and says so`() = runTest(dispatcher) {
+        val settings = SettingsRepository(InMemoryPreferences())
+        val saved = InProgressGameRepository(InMemoryPreferences(), backgroundScope)
+        val host = hostWithGuest(samNoSix, settings = settings, saved = saved)
+        host.leaveOnline()
+        runCurrent()
+        relay.phone("sam").tidy()
+        assertTrue(relay.codes.isEmpty())
+
+        val back = viewModel(settings = settings, saved = saved, netplay = relay.phone("sam"))
+        assertTrue(back.resumeGame())
+        runCurrent()
+        assertNull(back.roomCode.value)
+        assertFalse(back.paused.value)
+        assertEquals(PlayerType.AI, back.game.value?.players?.get(1)?.type)
+        assertEquals(LogNoteKind.OFFLINE, assertNotNull(back.game.value).notes.last().kind)
+        assertNull(settings.hostedRoom.first())
+    }
+
+    @Test
+    fun `a game started after a host left one forgets its room - and takes it off the relay`() = runTest(dispatcher) {
+        val settings = SettingsRepository(InMemoryPreferences())
+        val saved = InProgressGameRepository(InMemoryPreferences(), backgroundScope)
+        hostWithGuest(samNoSix, settings = settings, saved = saved).leaveOnline()
+        runCurrent()
+        assertEquals(1, relay.codes.size)
+
+        val next = viewModel(settings = settings, saved = saved, netplay = relay.phone("sam"))
+        next.setupForm.setPlayerType(2, PlayerType.AI)
+        assertTrue(next.startGame { "Player $it" })
+        runCurrent()
+        assertTrue(relay.codes.isEmpty())
+        assertNull(settings.hostedRoom.first())
+    }
+
+    @Test
+    fun `a host's room kept for Continue is forgotten once the host closes it - its guests told the game is over`() = runTest(dispatcher) {
+        val settings = SettingsRepository(InMemoryPreferences())
+        val host = hostWithGuest(samNoSix, settings = settings)
+        assertNotNull(settings.hostedRoom.first())
+        host.closeLobby()
+        runCurrent()
+        assertTrue(NetMessage.Ended in jo.received)
+        assertTrue(relay.codes.isEmpty())
+        assertNull(settings.hostedRoom.first())
+    }
+
+    @Test
+    fun `a guest whose host leaves waits for it - then can carry the game on offline, as its own seat`() = runTest(dispatcher) {
+        val saved = InProgressGameRepository(InMemoryPreferences(), backgroundScope)
+        val guest = viewModel(saved = saved)
+        val host = joinedGuest(guest)
+        host.send("jo", NetMessage.Game(1, SavedGameJson.encode(StartedGame(GameMode.CLASSIC, players, GameState.new(GameMode.CLASSIC, 2, first = 0), id = "a".repeat(32)))))
+        runCurrent()
+        guest.playOnOffline()
+        assertEquals(1, guest.game.value?.guestSeat)
+
+        host.leave()
+        runCurrent()
+        advanceTimeBy(NetJoining.REJOIN_RETRY_MILLIS + 1)
+        runCurrent()
+        assertEquals(true, (guest.guestState.value as? GuestState.Reconnecting)?.hostAway)
+        advanceTimeBy(NetJoining.RECONNECT_MILLIS)
+        runCurrent()
+        assertEquals(GuestState.Lost, guest.guestState.value)
+
+        guest.playOnOffline()
+        runCurrent()
+        val game = assertNotNull(guest.game.value)
+        assertNull(game.guestSeat)
+        assertEquals(1, game.mySeat)
+        assertEquals(listOf(PlayerType.AI, PlayerType.HUMAN), game.players.map { it.type })
+        assertEquals(LogNoteKind.OFFLINE, game.notes.last().kind)
+        assertNull(guest.guestState.value)
+        assertEquals(1, saved.load()?.mySeat)
+        // The CPU plays Sam's seat, which goes first.
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(0, guest.game.value?.state?.lastEvent?.player)
+    }
 
     @Test
     fun `with every guest gone the host's game pauses - nobody plays - and carries on as one comes back`() = runTest(dispatcher) {

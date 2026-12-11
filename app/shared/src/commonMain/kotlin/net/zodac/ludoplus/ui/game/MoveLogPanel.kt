@@ -73,17 +73,18 @@ import net.zodac.ludoplus.resources.game_event_swap
 import net.zodac.ludoplus.resources.game_event_swap_nobody
 import net.zodac.ludoplus.resources.game_event_team_finished
 import net.zodac.ludoplus.resources.game_event_three_doubles
-import net.zodac.ludoplus.resources.game_event_vanished
 import net.zodac.ludoplus.resources.game_event_three_sixes
-import net.zodac.ludoplus.resources.game_log_line
-import net.zodac.ludoplus.resources.game_log_back
+import net.zodac.ludoplus.resources.game_event_vanished
 import net.zodac.ludoplus.resources.game_log_abandoned
+import net.zodac.ludoplus.resources.game_log_back
 import net.zodac.ludoplus.resources.game_log_left
+import net.zodac.ludoplus.resources.game_log_line
+import net.zodac.ludoplus.resources.game_log_offline
 import net.zodac.ludoplus.resources.game_log_paused
+import net.zodac.ludoplus.resources.game_log_round
 import net.zodac.ludoplus.resources.game_log_start
 import net.zodac.ludoplus.resources.game_log_start_code
 import net.zodac.ludoplus.resources.game_log_time_pattern
-import net.zodac.ludoplus.resources.game_log_round
 import net.zodac.ludoplus.ui.common.LazyListScrollbar
 import net.zodac.ludoplus.ui.common.formatTimestamp
 import net.zodac.ludoplus.ui.common.groupReduceMotion
@@ -301,6 +302,7 @@ private fun NoteLine(game: StartedGame, seatColours: List<PlayerColour?>, note: 
         LogNoteKind.BACK -> stringResource(Res.string.game_log_back, name)
         LogNoteKind.PAUSED -> stringResource(Res.string.game_log_paused)
         LogNoteKind.ABANDONED -> stringResource(Res.string.game_log_abandoned)
+        LogNoteKind.OFFLINE -> stringResource(Res.string.game_log_offline)
     }
     TimedLine(game, seatColours, line, listOfNotNull(note.player), note.atEpochMillis, newest, modifier)
 }

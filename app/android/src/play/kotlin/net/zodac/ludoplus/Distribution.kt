@@ -23,12 +23,12 @@ import net.zodac.ludoplus.purchases.Store
 internal object Distribution {
 
     /**
-     * Sets Play Games up (it starts once the player has signed in from Settings), and removes the online room an app
-     * killed mid-game left open, if there is one: the only time the relay connects at launch.
+     * Sets Play Games up (it starts once the player has signed in from Settings). The relay doesn't connect at launch: an
+     * online room this phone left open is kept for its game's Continue, and removed once that game is over or replaced
+     * ([Netplay.tidy]).
      */
     fun initialize(application: Application) {
         PlayGamesServices.initialize(application)
-        relay(application)?.tidy()
     }
 
     fun gameServices(activity: ComponentActivity): GameServices = PlayGamesServices.attach(activity)

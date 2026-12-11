@@ -95,6 +95,8 @@ object SavedGameJson {
         // The game's id, for telling its copies apart from other games' in a merge; absent for a game without one.
         game.id?.let { put("id", it) }
         put("steps", game.steps)
+        // This phone's own seat, where it isn't the first (a guest's online game carried on offline); absent otherwise.
+        if (game.mySeat != 0) put("mySeat", game.mySeat)
         putIfTrue("stopAtFirstWinner", game.state.rules.stopAtFirstWinner)
         // The house rules on, in their own order; absent for none.
         if (game.state.rules.houseRules.isNotEmpty()) put("houseRules", JsonArray(HouseRule.entries.filter { it in game.state.rules.houseRules }.map { JsonString(it.id) }))
@@ -149,6 +151,7 @@ object SavedGameJson {
             customName = obj.stringOrNull("customName"),
             id = obj.stringOrNull("id"),
             steps = obj.intOrNull("steps")?.also { require(it >= 0) { "Negative steps" } } ?: 0,
+            mySeat = obj.intOrNull("mySeat")?.also { require(it in players.indices) { "No player $it to be this phone's" } } ?: 0,
             log = runCatching {
                 if ("log" in obj) MoveLog.withTurns(obj.objectList("log").map { decodeLogEntry(it, players.size) }, state) else emptyList()
             }.getOrDefault(emptyList()),

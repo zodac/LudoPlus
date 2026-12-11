@@ -439,6 +439,8 @@
     <!-- Move log lines in an online game the host is left in alone: paused (until someone comes back), and the online game ended when nobody did in time. -->
     <string name="game_log_paused">Everyone else has left: the game is paused until someone comes back.</string>
     <string name="game_log_abandoned">Nobody came back, so the game is no longer online: the CPU plays for everyone who left.</string>
+    <!-- A move log line as an online game is carried on offline: a guest's phone whose host is gone, or a host's that couldn't open the game's room again. -->
+    <string name="game_log_offline">The game is no longer online: the CPU plays for the players on other phones.</string>
     <!-- The move log's last heading in an online game: %1$s is the game's join code (6 characters, as K7QM3X), for a player who leaves to join again with. -->
     <string name="game_log_start_code">Start (game code %1$s)</string>
     <!-- A line of the move log: %1$s is when it happened (in game_log_time_pattern), %2$s what happened. -->
@@ -764,6 +766,13 @@
     <string name="netplay_failed_host_away">That game's host has lost its connection. Try again in a moment.</string>
     <!-- On a guest's board while its link to the host is down in a game: it's joining the game again to get its seat back. -->
     <string name="netplay_reconnecting">Reconnecting to the host...</string>
+    <!-- On a guest's board while its host's phone has left the game (or lost its connection): %1$d minutes is about how long it waits for the host to come back. -->
+    <plurals name="netplay_host_away">
+        <item quantity="one">The host has left. Waiting up to %1$d minute for them to come back...</item>
+        <item quantity="other">The host has left. Waiting up to %1$d minutes for them to come back...</item>
+    </plurals>
+    <!-- On a guest's board once its host is gone for good (netplay_lost, netplay_ended): carries the game on at this phone, the CPU playing everyone else. -->
+    <string name="netplay_play_offline">Keep Playing Offline</string>
     <!-- On a guest's board when the host says its turn is nearly up: the CPU makes the roll or move soon unless the player does. -->
     <string name="netplay_turn_ending">Your turn is nearly up: play now, or the CPU will.</string>
     <!-- On the host's board while its own phone has lost its connection: the other phones wait for it, frozen. -->

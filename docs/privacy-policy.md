@@ -85,8 +85,8 @@ the App's data from Google Play Games in your Play Games profile or your Google 
 ## 4a. Playing Online (the Google Play version)
 
 You can play one game across several phones, wherever they are. The phones reach each other through Google Firebase, a
-service of Google LLC. The App connects to it only while you host, join, or play an online game, and once more if the
-App was closed while hosting one, the next time it starts, to remove that game.
+service of Google LLC. The App connects to it only while you host, join, or play an online game, and once more, as you
+next start a game, to remove an online game you hosted and left unfinished.
 
 - **An anonymous identifier.** The first time you host or join, Firebase Authentication gives your copy of the App a
     random identifier. It isn't linked to your name, email address, or Google account. The App keeps it on your device
@@ -94,9 +94,10 @@ App was closed while hosting one, the next time it starts, to remove that game.
 - **What is sent.** A hosted game is kept on Firebase under its six-character code, with the host's player name. While
     you're in a game, the phones send each other, through Firebase, the player names and colours set up for it and the
     game itself: its moves and turns. Each message is removed as soon as the phone it's for has read it.
-- **How long it's kept.** A game is removed when its host leaves it or it ends, or, if the App was closed mid-game, the
-    next time the host's App starts. A game the App can't remove (for example, if it's uninstalled mid-game) takes no
-    more changes after a day, and stays on Firebase until removed.
+- **How long it's kept.** A game is removed when it ends. One its host leaves unfinished (or whose App was closed
+    mid-game) is kept for the host to continue, and is removed when the host's App starts another game, or finds it can't
+    continue that one. A game the App can't remove (for example, if it's uninstalled mid-game) takes no more changes
+    after a day, and stays on Firebase until removed.
 - **Who can see it.** Only copies of the App can reach the games: Google's App Check, using the Play Integrity API,
     checks that each is a genuine copy installed from Google Play, and Google receives information about the App and
     your device for that check. A game can be found only by its code. Anyone with the code can see the host's player

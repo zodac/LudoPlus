@@ -57,7 +57,7 @@ subject. Commits go under `[Netplay]`.
 - **The device's own seat** is no longer always seat 1 in an online game: what records and achievements count as "this
     device's" is the seat the game names (`StartedGame.guestSeat`), 0 everywhere else.
 - **A guest coming back** joins its room again by code (its uid unchanged) and says `Hello` with its seat's token; a
-    failed link is tried again every `REJOIN_RETRY_MILLIS` (3 s) for `RECONNECT_MILLIS` (2 minutes on screen). A host
+    failed link is tried again every `REJOIN_RETRY_MILLIS` (3 s) for `RECONNECT_MILLIS` (5 minutes on screen). A host
     that refuses it, or seats it afresh, has given its seat up: it's `Lost`. The host's resent last game, under the number
     the guest already has, ends its reconnecting. A room gone ends the reconnecting at once; a host away (its own
     connection dropped) is waited for (slice 6).
@@ -65,6 +65,10 @@ subject. Commits go under `[Netplay]`.
     endpoint, which the rules tie to its anonymous account) or its token, and no other phone ever does, whatever name it
     gives. A guest that leaves (back to the menu) or whose app is killed is away, the CPU playing its seat, until it
     joins again by code or by the menu's Continue, under the name it now gives (slice 9).
+- **The host leaving is a player leaving** (the maintainer, 2026-12-11; host migration weighed and dropped as not worth
+    its weight): its room stays, its guests waiting up to 5 minutes for it, and its Continue opens the room again, each
+    phone back to its own seat. A guest whose host doesn't come back (or ended the game) can carry the game on offline,
+    the CPU playing everyone else (slice 9).
 
 ## The online plan (Phase 13)
 
@@ -83,7 +87,7 @@ from the maintainer; slice 2 needs the Firebase project.
     rooms/{code}/guests/{uid}      online: true; false by that guest's on-disconnect write
     rooms/{code}/to/{uid}/{push}   host to guest: a NetCodec message (Welcome, Lobby, Game, TurnEnding, Ended, ...)
     rooms/{code}/from/{uid}/{push} guest to host: a NetCodec message (Hello, Roll, Move, Leave)
-    hosts/{uid}                    the code of the room this host has open, for tidying it away
+    hosts/{uid}                    the code of the room this host has open or left, for tidying it away
     ```
 
 - **Each side reads, then removes, its own inbox.** That keeps the seam's `send(endpoint, bytes)` exactly: a guest's
@@ -95,7 +99,7 @@ from the maintainer; slice 2 needs the Firebase project.
 - **Presence.** `.info/connected` and on-disconnect writes: a guest's `online: false` is the seam's `Disconnected`, and
     `HostSession` marks the seat away as it does now. The host's `hostOnline: false` tells guests the host has dropped.
 - **Connections only in a game.** The database is offline (`goOffline`) except while hosting, joining, or playing
-    online (and the launch after an app killed mid-game, to remove its room), with no disk cache, so the app holds no
+    online (and the start of the game after one whose room was left, to remove it), with no disk cache, so the app holds no
     connection otherwise and the 100-connection cap counts only games.
 
 ### Slices
@@ -217,15 +221,16 @@ from the maintainer; slice 2 needs the Firebase project.
         CPU playing it. No new message: protocol version 3 then.
     - A guest whose room has gone (`NO_ROOM` while reconnecting: the host left, or the game ended) stops at its next
         try, not after `RECONNECT_MILLIS`.
-    - **Rooms tidied away**: the host removes its room when the game ends or it leaves, and as it hosts again. The room
-        open is kept on the device (`PreferencesOpenRoom`, `netplay.xml`, left out of backups and transfers): at launch
-        (`Distribution.initialize`) a room an app killed mid-game left is removed, the only launch that connects. The
-        rules' one-day limit covers the rest; Spark has no Cloud Functions.
+    - **Rooms tidied away**: the host removes its room when the game ends, and as it hosts again. The room open is kept
+        on the device (`PreferencesOpenRoom`, `netplay.xml`, left out of backups and transfers). Until slice 9 a room an
+        app killed mid-game left was removed at launch; since, one left (or killed) mid-game stays for Continue, and is
+        removed (`Netplay.tidy`) once a game is started here or the left one can't go online again. The rules' one-day
+        limit covers the rest; Spark has no Cloud Functions.
     - **Backups carry Firebase's anonymous account** (Claude's call in slice 6, 2026-12-03, the maintainer's to overturn): the same player
         on a new phone, joining as before. Its file's name holds the app id, a build variable, so a rule couldn't name
         it anyway. Two phones from one backup share a uid, which matters only were both in the same game.
-    - Over the relay (`RelayNetplayTest`, 18 tests): the time limits, the host dropping (guests waiting, back within
-        the grace or gone after it), tidying at launch, and a game whose guest drops and rejoins its seat by token. Turn
+    - Over the relay (`RelayNetplayTest`, 18 tests then): the time limits, the host dropping (guests waiting, back within
+        the grace or gone after it), tidying a room left, and a game whose guest drops and rejoins its seat by token. Turn
         timeouts, the CPU stepping in, and Play Again are the host's own (`NetHosting`), the same over any transport
         (`NetplayGameTest`).
     - **Online play in the play release**: `Distribution.netplay` gives the process's one `RelayNetplay` where
@@ -243,8 +248,7 @@ from the maintainer; slice 2 needs the Firebase project.
 8. **On phones** (the maintainer; Play Integrity needs a Play-signed build from the internal testing track): two
     phones on different networks, one on mobile data; a game of three phones and a CPU; a guest dropping and
     rejoining; the host dropping and coming back; Play Again.
-9. **Done** (2026-12-11, steps 1-3; step 4, host migration, to come): **leaving and coming back** (the maintainer's
-    list, 2026-12-11).
+9. **Done** (2026-12-11): **leaving and coming back** (the maintainer's list, 2026-12-11).
     - The join page's name field is "Your online display name". An online game's title is its mode's after "Online" ("Online Classic", on the host
         and every guest); tapped, it shows "Game code: K7QM3X" in a tooltip (`TitleTooltip`), and TalkBack hears the code
         after the title, character by character, with the tap named "Show the game code". The log's last heading is
@@ -262,9 +266,28 @@ from the maintainer; slice 2 needs the Firebase project.
         moves, CPU or host), noted in the log, with the board saying so; a guest back carries it on. After
         `NetHosting.ABANDON_MILLIS` (5 minutes, of the game on screen: nothing runs in the background) it stops being
         online: the Online seats become CPU players, the room is closed, and the log says so.
-    - Tests: `NetplaySessionsTest` (a seat by phone, never by name; away seats in `Game`), `NetplayGameTest` (leaving and
-        back, renamed; the pause and its end; Continue's code kept and forgotten; a guest's away seats),
-        `NetplayNoticeTest`, `OnlineGameTitleTest`.
+    - The host leaving (back to the menu, or its app killed) with its game under way: `Hosting.leave` keeps the room,
+        `hostOnline` false, as a dropped connection does (`GameViewModel.leaveOnline`, `NetHosting.leave`; a finished
+        game's room is closed). What opening it again takes, its code, seats, and each seat's token and phone
+        (`HostedRoom`), is kept as it changes (`hosted_room`, a device-only setting) and forgotten as the room closes or
+        another game starts here. Continue opens it again (`Netplay.host` with its code; `HostSession.resumed`): every
+        Online seat away, the game paused, each phone back to its own seat by token or uid, and the 5 minutes as above.
+        A room gone, another's, a day old, or out of reach is played on offline, the CPU in its Online seats, the log
+        saying so (`LogNoteKind.OFFLINE`). No database rule changes: the host could always write `hostOnline`.
+    - A guest whose host has left waits for it, reconnecting, for `RECONNECT_MILLIS` (now 5 minutes on screen), the
+        board saying "The host has left. Waiting up to 5 minutes for them to come back..." (`GuestState.Reconnecting`
+        `.hostAway`, once a try finds the host away). The host that left counts its games afresh, so a guest back takes
+        the next game whatever its number. Once the host is gone for good (lost, or the game ended by its host) a
+        filled "Keep Playing Offline" button under the notice carries the game on here (`GameViewModel.playOnOffline`):
+        its seat a person, every other the CPU, saved, and Continue's like any other game. Its records and
+        achievements are the guest's seat's (`StartedGame.mySeat`, saved as `mySeat` where it isn't 0). TalkBack: the
+        notice as a polite live region, then "Keep Playing Offline, button".
+    - Tests: `NetplaySessionsTest` (a seat by phone, never by name; away seats in `Game`; a session made again from its
+        room; a guest finding its host away), `NetplayGameTest` (leaving and back, renamed; the pause and its end;
+        Continue's code kept and forgotten; a guest's away seats; the host leaving and Continue opening its room again,
+        or playing on offline; a guest carrying the game on offline), `NetplayNoticeTest`, `OnlineGameTitleTest`,
+        `RelayNetplayTest` (a room left and opened again; another's or one gone, refused), `SavedGameJsonTest`, and
+        `GameRecordRepositoryTest`.
 
 ### The maintainer's steps
 

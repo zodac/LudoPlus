@@ -43,7 +43,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * a failure, and a [RelayException] saying what failed, with App Check's token status, goes to [report], which by
  * default throws it on the main thread for the crash page. So does a listener the relay cancels. A host whose own
  * connection drops waits for its guests ([Hosting.connected]), each given [graceMillis] after it's back. The code of
- * the room open is kept in [openRoom], so [tidy] can remove one an app killed mid-game left behind.
+ * the room open is kept in [openRoom], so [tidy] can remove one left behind ([Hosting.leave], or an app killed
+ * mid-game) once the app has no use for it; until then, its host can open it again ([host] with its code).
  */
 internal class RelayNetplay(
     private val services: () -> RelayServices,
@@ -71,15 +72,15 @@ internal class RelayNetplay(
      */
     private var appCheckFailure: Exception? = null
 
-    override fun host(name: String, events: (LinkEvent) -> Unit): Hosting = RelayHosting(name, events).also { it.start() }
+    override fun host(name: String, code: String?, events: (LinkEvent) -> Unit): Hosting = RelayHosting(name, events, code).also { it.start() }
 
     override fun join(code: String, name: String, events: (LinkEvent) -> Unit): Joining = RelayJoining(code, events).also { it.start() }
 
     /**
-     * Removes the room [openRoom] says this phone left open (an app killed mid-game, or a room it couldn't remove), and
-     * forgets it; nothing, and no connection, when there's none.
+     * Removes the room [openRoom] says this phone left open (left for its host to come back to, an app killed mid-game, or
+     * a room it couldn't remove), and forgets it; nothing, and no connection, when there's none.
      */
-    fun tidy() {
+    override fun tidy() {
         val code = openRoom.code ?: return
         val relay = services()
         open(
@@ -334,7 +335,12 @@ internal class RelayNetplay(
         }
     }
 
-    private inner class RelayHosting(private val name: String, private val events: (LinkEvent) -> Unit) : RelaySession("Couldn't open a room"), Hosting {
+    /** A room claimed afresh; or, with [reopen], the room under that code this phone hosted and left, opened again. */
+    private inner class RelayHosting(
+        private val name: String,
+        private val events: (LinkEvent) -> Unit,
+        private val reopen: String?,
+    ) : RelaySession("Couldn't open a room"), Hosting {
         override val code = MutableStateFlow<String?>(null)
         override val failure = MutableStateFlow<LinkFailure?>(null)
         override val connected = MutableStateFlow(true)
@@ -351,6 +357,9 @@ internal class RelayNetplay(
         /** The guests linked when this host's connection dropped: not told apart as gone unless they're not back in time. */
         private val waitedFor = mutableSetOf<String>()
 
+        /** Left ([leave]) rather than closed: the room stays, its host away. */
+        private var leaving = false
+
         override fun timedOut() {
             if (room != null) return
             Log.w(LOG_TAG, "No room after ${connectMillis}ms")
@@ -364,8 +373,29 @@ internal class RelayNetplay(
 
         fun start() = open(ready = { uid ->
             this.uid = uid
-            tidyThenClaim()
+            if (reopen != null) reopen(reopen) else tidyThenClaim()
         }, failed = ::failed)
+
+        /** Opens again the room under [code], if it's still there and this phone's: [LinkFailure.NO_ROOM] otherwise. */
+        private fun reopen(code: String) {
+            val room = relay.database.getReference("rooms/$code")
+            room.child("meta/host").get().addOnCompleteListener { meta ->
+                if (closed) return@addOnCompleteListener
+                when {
+                    !meta.isSuccessful -> if (isLoad(relay, meta.exception)) failed() else broke("Couldn't find the room left: ${describe(meta.exception)}", meta.exception)
+                    meta.result.value != uid -> failed(LinkFailure.NO_ROOM)
+                    // The rules take no writes to a room a day old: one too old to open again is gone.
+                    else -> room.child("hostOnline").setValue(true) { error, _ ->
+                        when {
+                            closed -> Unit
+                            error == null -> opened(code)
+                            isLoad(error.code) -> failed()
+                            else -> failed(LinkFailure.NO_ROOM)
+                        }
+                    }
+                }
+            }
+        }
 
         /** No room: why ([why], or out of reach), and the session over. */
         private fun failed(why: LinkFailure = unreachable()) {
@@ -496,7 +526,12 @@ internal class RelayNetplay(
 
         override fun close() = end()
 
-        /** The room removed, and forgotten once it is. */
+        override fun leave() {
+            leaving = true
+            end()
+        }
+
+        /** The room removed, and forgotten once it is; or, [leaving], kept, its host away. */
         override fun finish(): List<Task<*>> {
             main.removeCallbacks(graceOver)
             code.value = null
@@ -504,6 +539,7 @@ internal class RelayNetplay(
             linked.clear()
             val room = room ?: return emptyList()
             room.child("hostOnline").onDisconnect().cancel()
+            if (leaving) return listOf(room.child("hostOnline").setValue(false))
             return listOf(room.removeValue(), relay.database.getReference("hosts/$uid").removeValue()).also { writes ->
                 Tasks.whenAll(writes).addOnSuccessListener { if (openRoom.code == room.key) openRoom.code = null }
             }

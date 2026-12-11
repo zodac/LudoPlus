@@ -444,7 +444,7 @@ class RelayNetplayTest {
     }
 
     @Test
-    fun `a room left open by an app killed mid-game - removed at the next launch, and forgotten`() {
+    fun `a room left open by an app killed mid-game - removed once tidied after a restart, and forgotten`() {
         val host = Phone()
         val code = checkNotNull(host.host().code.value)
         assertEquals(code, host.openRoom.code)
@@ -455,6 +455,54 @@ class RelayNetplayTest {
 
         await("the room gone") { owner("GET", "rooms/$code/meta") == "null" && owner("GET", "hosts/${host.uid}") == "null" }
         await("forgotten") { host.openRoom.code == null }
+    }
+
+    @Test
+    fun `the host leaving - its guest told, the room kept with its host away, and opened again by its host, its guest back`() {
+        val host = Phone()
+        val hosting = host.host()
+        val code = checkNotNull(hosting.code.value)
+        val guest = Phone()
+        guest.join(code)
+        await("linked") { LinkEvent.Connected(guest.uid) in host.events && LinkEvent.Connected(host.uid) in guest.events }
+
+        hosting.leave()
+
+        await("the guest told") { LinkEvent.Disconnected(host.uid) in guest.events }
+        await("the host away") { owner("GET", "rooms/$code/hostOnline") == "false" }
+        assertEquals("\"$code\"", owner("GET", "hosts/${host.uid}"))
+        assertEquals(code, host.openRoom.code)
+        assertEquals(null, hosting.code.value)
+        val meanwhile = Phone()
+        meanwhile.join(code)
+        await("refused") { meanwhile.events.isNotEmpty() }
+        assertEquals(listOf(LinkEvent.Disconnected(code, LinkFailure.HOST_AWAY)), meanwhile.events)
+
+        // Continue, after the app was killed.
+        host.restart()
+        val reopened = host.netplay.host("Sam", code) { host.events += it }
+        await("open again") { reopened.code.value == code }
+        assertEquals("true", owner("GET", "rooms/$code/hostOnline"))
+        guest.events.clear()
+        guest.join(code)
+        await("linked again") { LinkEvent.Connected(host.uid) in guest.events }
+    }
+
+    @Test
+    fun `a room another phone hosts - or one gone - isn't opened again`() {
+        val host = Phone()
+        val code = checkNotNull(host.host().code.value)
+        val other = Phone()
+
+        val theirs = other.netplay.host("Ada", code) {}
+        await("refused") { theirs.failure.value != null }
+        assertEquals(LinkFailure.NO_ROOM, theirs.failure.value)
+        assertEquals("true", owner("GET", "rooms/$code/hostOnline"))
+
+        val gone = other.netplay.host("Ada", if (code == "K7QM3X") "K7QM3Y" else "K7QM3X") {}
+        await("refused") { gone.failure.value != null }
+        assertEquals(LinkFailure.NO_ROOM, gone.failure.value)
+        assertEquals(emptyList<RelayException>(), other.errors)
     }
 
     @Test

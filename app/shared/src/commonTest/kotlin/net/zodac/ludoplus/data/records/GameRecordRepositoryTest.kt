@@ -89,6 +89,15 @@ class GameRecordRepositoryTest {
     }
 
     @Test
+    fun `a game a guest carried on offline records its own seat as this phone's player`() = runTest {
+        val dao = InMemoryGameResultDao()
+        val finished = game(order = listOf(3, 1, 0, 2))
+        val offline = finished.copy(players = finished.players.mapIndexed { index, it -> it.copy(type = if (index == 3) PlayerType.HUMAN else PlayerType.AI) }, mySeat = 3)
+        GameRecordRepository(dao).recordGame(offline, endedAtEpochMillis = 5_000)
+        assertEquals(listOf("Sam" to true), dao.allByPlayer().map { it.playerName to it.isPrimaryPlayer })
+    }
+
+    @Test
     fun `a finished game is known once one is recorded - for New Game's tutorial link`() = runTest {
         val repository = GameRecordRepository(InMemoryGameResultDao())
         assertEquals(false, repository.hasFinishedGame())

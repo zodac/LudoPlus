@@ -166,8 +166,11 @@ internal class NetJoining(
     }
 
     companion object {
-        /** How long a guest whose link dropped tries to join its room again before giving up. */
-        const val RECONNECT_MILLIS = 120_000L
+        /**
+         * How long a guest whose link dropped tries to join its room again before giving up (while the game is on screen):
+         * long enough for a host that left to come back to it ([NetHosting.ABANDON_MILLIS], as long as a host waits for its guests).
+         */
+        const val RECONNECT_MILLIS = NetHosting.ABANDON_MILLIS
 
         /** How long a guest reconnecting waits after a failed link before trying again. */
         const val REJOIN_RETRY_MILLIS = 3_000L
