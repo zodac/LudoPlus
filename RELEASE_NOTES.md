@@ -1,5 +1,0 @@
-- Online games are now titled `Online` with their mode, and tapping the title shows the game code, which also heads the move log
-- While a player is away, their name is crossed out and the CPU plays for them, and the move log notes when they leave and come back
-- If everyone else leaves, the host's game pauses, and stops being online after 5 minutes if nobody comes back
-- A player who leaves an online game can rejoin it with its code
-- If the host leaves, the other players wait up to 5 minutes for them to come back with `Continue`, then can keep playing offline against the CPU
