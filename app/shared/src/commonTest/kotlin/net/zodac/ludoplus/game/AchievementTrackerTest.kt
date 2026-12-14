@@ -47,8 +47,8 @@ private fun game(vararg pawns: List<Int>, current: Int = RED, rules: GameRules =
 }
 
 /** Plays a game step by step through [LudoEngine], each step shown to one [AchievementTracker]. */
-private class Play(var state: GameState, players: List<PlayerConfig> = configs()) {
-    val tracker = AchievementTracker(players)
+private class Play(var state: GameState, players: List<PlayerConfig> = configs(), memory: AchievementMemory = AchievementMemory()) {
+    val tracker = AchievementTracker(players, memory = memory)
 
     /** Everything earned so far. */
     val earned = mutableSetOf<Achievement>()
@@ -640,13 +640,27 @@ class AchievementTrackerTest {
     }
 
     @Test
-    fun `Counting Up is 1 to 6 in order - across turns`() {
+    fun `Counting Up is four rolls in a row each one higher - across turns`() {
         // Every pawn in the yard, so a 6 alone moves: the turn passes back after each other roll.
-        val counting = Play(game()).rollEach(1, 2, 3, 4, 5)
-        assertFalse(Achievement.COUNTING_UP in counting.earned)
-        counting.roll(6)
-        assertTrue(Achievement.COUNTING_UP in counting.earned)
-        assertFalse(Achievement.COUNTING_UP in Play(game()).rollEach(1, 2, 4, 3, 5).roll(6).earned)
+        for (start in 1..3) {
+            val counting = Play(game()).rollEach(start, start + 1, start + 2)
+            assertFalse(Achievement.COUNTING_UP in counting.earned, "from $start")
+            counting.roll(start + 3)
+            assertTrue(Achievement.COUNTING_UP in counting.earned, "from $start")
+        }
+    }
+
+    @Test
+    fun `Counting Up - a gap, a repeat, a swap, or counting down earns nothing`() {
+        for (rolls in listOf(listOf(1, 2, 3, 5), listOf(2, 3, 3, 4), listOf(1, 3, 2, 4), listOf(5, 4, 3, 2), listOf(1, 2, 3, 1, 2, 3))) {
+            assertFalse(Achievement.COUNTING_UP in Play(game()).rollEach(*rolls.toIntArray()).earned, "$rolls")
+        }
+    }
+
+    @Test
+    fun `Counting Up - a run carried in a saved game's longer memory counts its last four rolls`() {
+        val memory = AchievementMemory(recentRolls = listOf(4, 5, 6, 1, 2, 3))
+        assertTrue(Achievement.COUNTING_UP in Play(game(), memory = memory).roll(4).earned)
     }
 
     @Test

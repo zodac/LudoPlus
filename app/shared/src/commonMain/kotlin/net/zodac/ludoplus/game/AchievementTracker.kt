@@ -312,8 +312,10 @@ class AchievementTracker(
             feats += Achievement.DRY_SPELL
         }
         recentRolls.addLast(roll)
-        if (recentRolls.size > COUNTING_UP.size) recentRolls.removeFirst()
-        if (recentRolls.toList() == COUNTING_UP) feats += Achievement.COUNTING_UP
+        while (recentRolls.size > COUNTING_UP_ROLLS) recentRolls.removeFirst()
+        if (recentRolls.size == COUNTING_UP_ROLLS && recentRolls.zipWithNext().all { (a, b) -> b == a + 1 }) {
+            feats += Achievement.COUNTING_UP
+        }
         onesInARow = if (roll == 1) onesInARow + 1 else 0
         if (onesInARow >= ONES_IN_A_ROW) feats += Achievement.BOTTOM_OF_THE_BARREL
         sameInARow = if (roll == lastRoll) sameInARow + 1 else 1
@@ -525,7 +527,7 @@ class AchievementTracker(
         const val SAME_IN_A_ROW = 5
         const val EXPRESS_TURNS = 15
         const val ESCAPE_TURNS = 4
-        val COUNTING_UP = (1..SIX).toList()
+        const val COUNTING_UP_ROLLS = 4
         const val TIME_FLIES_MILLIS = 60 * 60 * 1_000L
 
         /** Five minutes of the game on screen (the maintainer, 2026-11-23). */

@@ -549,6 +549,12 @@ enum class Achievement(
         Res.string.achievement_off_the_mark_description,
         AchievementCategory.THE_DIE,
     ),
+    COUNTING_UP(
+        "counting_up",
+        Res.string.achievement_counting_up_title,
+        Res.string.achievement_counting_up_description,
+        AchievementCategory.THE_DIE, notEarnableIn = setOf(GameMode.TWO_DICE),
+    ),
     SIX_SHOOTER(
         "six_shooter",
         Res.string.achievement_six_shooter_title,
@@ -566,12 +572,6 @@ enum class Achievement(
         Res.string.achievement_six_pack_title,
         Res.string.achievement_six_pack_description,
         AchievementCategory.THE_DIE,
-    ),
-    COUNTING_UP(
-        "counting_up",
-        Res.string.achievement_counting_up_title,
-        Res.string.achievement_counting_up_description,
-        AchievementCategory.THE_DIE, notEarnableIn = setOf(GameMode.TWO_DICE),
     ),
 
     // ---- Captures: sending opponents' pawns back to their yards, easiest first ------------------------------------

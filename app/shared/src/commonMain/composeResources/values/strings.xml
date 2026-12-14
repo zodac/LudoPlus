@@ -1074,7 +1074,7 @@
     <string name="achievement_six_pack_title">Six Pack</string>
     <string name="achievement_six_pack_description">Roll 30 6s in one game</string>
     <string name="achievement_counting_up_title">Counting Up</string>
-    <string name="achievement_counting_up_description">Roll 1, 2, 3, 4, 5, and 6, in that order</string>
+    <string name="achievement_counting_up_description">Roll four numbers in a sequence (1-2-3-4, 2-3-4-5, or 3-4-5-6)</string>
     <string name="achievement_gotcha_title">Gotcha!</string>
     <string name="achievement_gotcha_description">Capture an opponent's pawn</string>
     <string name="achievement_two_for_one_title">Two For One</string>
