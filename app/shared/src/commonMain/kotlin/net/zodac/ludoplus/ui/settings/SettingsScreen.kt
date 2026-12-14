@@ -36,7 +36,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.flowOf
 import net.zodac.ludoplus.ads.LocalAds
 import net.zodac.ludoplus.app.LocalAppContainer
-import net.zodac.ludoplus.data.settings.DieSide
 import net.zodac.ludoplus.online.GameServicesState
 import net.zodac.ludoplus.online.LocalGameServices
 import net.zodac.ludoplus.online.LocalOnlineSyncStatus
@@ -57,14 +56,10 @@ import net.zodac.ludoplus.resources.settings_ad_privacy_action
 import net.zodac.ludoplus.resources.settings_ads_removed
 import net.zodac.ludoplus.resources.settings_already_developer
 import net.zodac.ludoplus.resources.settings_confirm_leaving
-import net.zodac.ludoplus.resources.settings_die_side
-import net.zodac.ludoplus.resources.settings_die_side_left
-import net.zodac.ludoplus.resources.settings_die_side_right
 import net.zodac.ludoplus.resources.settings_graphics
 import net.zodac.ludoplus.resources.settings_import_progress_confirm
 import net.zodac.ludoplus.resources.settings_import_progress_message
 import net.zodac.ludoplus.resources.settings_import_progress_title
-import net.zodac.ludoplus.resources.settings_move_log
 import net.zodac.ludoplus.resources.settings_remove_ads
 import net.zodac.ludoplus.resources.settings_remove_ads_action
 import net.zodac.ludoplus.resources.settings_remove_ads_dialog_message
@@ -77,7 +72,6 @@ import net.zodac.ludoplus.resources.settings_reset_leaderboard_online_note
 import net.zodac.ludoplus.resources.settings_reset_leaderboard_title
 import net.zodac.ludoplus.resources.settings_sound
 import net.zodac.ludoplus.resources.settings_steps_from_developer
-import net.zodac.ludoplus.resources.settings_stop_at_first_winner
 import net.zodac.ludoplus.resources.settings_title
 import net.zodac.ludoplus.resources.settings_version
 import net.zodac.ludoplus.resources.settings_vibration
@@ -170,16 +164,8 @@ internal fun SwitchSetting(icon: ImageVector, label: String, checked: Boolean, o
     )
 }
 
-@Composable
-private fun dieSideLabel(side: DieSide): String = stringResource(
-    when (side) {
-        DieSide.LEFT -> Res.string.settings_die_side_left
-        DieSide.RIGHT -> Res.string.settings_die_side_right
-    },
-)
-
 /**
- * A row that opens a page of its own - the Graphics page: its icon and label, and a gold arrow pointing onward
+ * A row that opens a page of its own - the Advanced page: its icon and label, and a gold arrow pointing onward
  * (mirrored right to left), as a picker field has. The whole row is the button, named by its label.
  */
 @Composable
@@ -249,26 +235,11 @@ fun SettingsScreen(
             CompactSettingsCard {
                 SwitchSetting(Symbols.VolumeUp, stringResource(Res.string.settings_sound), toggles.soundEnabled, viewModel::setSoundEnabled)
                 SwitchSetting(Symbols.Vibration, stringResource(Res.string.settings_vibration), toggles.vibrationEnabled, viewModel::setVibrationEnabled)
-                SwitchSetting(Symbols.FormatListNumbered, stringResource(Res.string.settings_move_log), toggles.showMoveLog, viewModel::setShowMoveLog)
                 SwitchSetting(
                     Symbols.CheckCircle,
                     stringResource(Res.string.settings_confirm_leaving),
                     toggles.confirmBeforeLeavingGame,
                     viewModel::setConfirmBeforeLeavingGame,
-                )
-                SwitchSetting(
-                    Symbols.EmojiEvents,
-                    stringResource(Res.string.settings_stop_at_first_winner),
-                    toggles.stopAtFirstWinner,
-                    viewModel::setStopAtFirstWinner,
-                )
-                TitledChoice(
-                    icon = Symbols.Casino,
-                    title = stringResource(Res.string.settings_die_side),
-                    options = DieSide.entries,
-                    selected = toggles.dieSide,
-                    onSelect = viewModel::setDieSide,
-                    optionLabel = { dieSideLabel(it) },
                 )
             }
         }
@@ -323,7 +294,7 @@ fun SettingsScreen(
                 }
             }
         }
-        // The Orientation, the Animations level and its Advanced settings, on a page of their own.
+        // The Orientation, the Animations level, the Move log, the Die side, and the Advanced settings, on a page of their own.
         val graphicsCard = @Composable {
             CompactSettingsCard {
                 PageLinkSetting(Symbols.AutoAwesome, stringResource(Res.string.settings_graphics), onGraphics)
@@ -369,7 +340,7 @@ fun SettingsScreen(
         }
 
         if (LocalLandscapePage.current) {
-            // Side by side: the online account or the progress files, the switches, and About; then the Graphics row, the ads,
+            // Side by side: the online account or the progress files, the switches, and About; then the Advanced row, the ads,
             // the reset, and Licences.
             TwoPanes(
                 start = {

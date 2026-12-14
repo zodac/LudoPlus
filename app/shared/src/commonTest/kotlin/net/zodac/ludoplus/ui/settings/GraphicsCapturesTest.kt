@@ -22,7 +22,7 @@ import net.zodac.ludoplus.data.settings.MotionGroup
 import net.zodac.ludoplus.data.settings.SettingsRepository
 import net.zodac.ludoplus.ui.theme.LudoPlusTheme
 
-/** The Graphics page's Captures row, first in the Gameplay card: Bounce (the default) or Rewind. */
+/** The Advanced page's Captures row, first in the Gameplay card: Bounce (the default) or Rewind. */
 class GraphicsCapturesTest : UiTest() {
 
     private fun showPage(repository: SettingsRepository) {

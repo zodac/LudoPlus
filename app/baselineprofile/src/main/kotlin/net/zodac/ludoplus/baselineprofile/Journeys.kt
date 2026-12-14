@@ -449,7 +449,7 @@ internal fun MacrobenchmarkScope.visitRecords() {
 }
 
 /**
- * Settings: one switch flipped and flipped back, its Graphics page with an animation level picked (and High again, so
+ * Settings: one switch flipped and flipped back, its Advanced page with an animation level picked (and High again, so
  * the next lap profiles the full animations), then the Licences and About dialogs.
  */
 internal fun MacrobenchmarkScope.visitSettings() {
@@ -458,11 +458,11 @@ internal fun MacrobenchmarkScope.visitSettings() {
     val soundOn = isChecked("Sound effects")
     setChecked(sound, "Sound effects", !soundOn)
     setChecked(sound, "Sound effects", soundOn)
-    tapTextUntil("Graphics") { device.hasObject(By.text("Advanced graphics settings")) }
+    tapTextUntil("Advanced") { device.hasObject(By.text("Advanced settings")) }
     setChecked(By.text("Low"), "Low", true)
     setChecked(By.text("High"), "High", true)
     back()
-    await(By.text("Sound effects"), "Settings after the Graphics page")
+    await(By.text("Sound effects"), "Settings after the Advanced page")
 
     // Each dialog is waited for by its OK button and left by it: the Settings page behind has the same "Licences" text,
     // so a back press sent too early would leave Settings altogether.

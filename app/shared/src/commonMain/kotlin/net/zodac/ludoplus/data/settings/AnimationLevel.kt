@@ -6,7 +6,7 @@ import net.zodac.ludoplus.model.StoredId
  * The player's "Animations" setting: how much of the app moves, and how fast it's drawn. A step down trades
  * smoothness and decoration for less work a frame (an older phone, a longer battery), never what the game does.
  *
- * Each level is a preset of [MotionSettings] ([motion]), which the Graphics page's Advanced graphics settings show and the
+ * Each level is a preset of [MotionSettings] ([motion]), which the Advanced page's Advanced settings show and the
  * player can change group by group; settings matching no level leave none picked ([matching] is null).
  *
  * Saved by [id]. [HIGH] is the default; a player who had the old "Remove animations" switch on starts at [OFF].

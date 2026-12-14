@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import net.zodac.ludoplus.app.AppContainer
 import net.zodac.ludoplus.data.settings.AnimationLevel
 import net.zodac.ludoplus.data.settings.CaptureAnimation
+import net.zodac.ludoplus.data.settings.DieSide
 import net.zodac.ludoplus.data.settings.FrameRate
 import net.zodac.ludoplus.data.settings.IdleTimeout
 import net.zodac.ludoplus.data.settings.MotionGroup
@@ -21,30 +22,41 @@ import net.zodac.ludoplus.data.settings.ScreenOrientation
 import net.zodac.ludoplus.data.settings.SettingsRepository
 
 /**
- * The Graphics page's settings, as saved. [level] is the Animations level [motion] is the preset of, or null where it
- * matches none (no level is picked); [captureAnimation] is no part of either.
+ * The Advanced page's settings, as saved. [level] is the Animations level [motion] is the preset of, or null where it
+ * matches none (no level is picked); [captureAnimation], [showMoveLog], [dieSide], and [stopAtFirstWinner] are no part of either.
  */
 data class GraphicsSettings(
     val orientation: ScreenOrientation,
     val motion: MotionSettings,
     val captureAnimation: CaptureAnimation = CaptureAnimation.default,
+    val showMoveLog: Boolean = true,
+    val dieSide: DieSide = DieSide.default,
+    val stopAtFirstWinner: Boolean = false,
 ) {
     val level: AnimationLevel? get() = AnimationLevel.matching(motion)
 }
 
-/** The Graphics page, opened from Settings: the Orientation, the Animations level, and the Advanced graphics settings. */
+/**
+ * The Advanced page, opened from Settings: the Move log, the Die side, the Orientation, the Animations level, and the
+ * Advanced settings.
+ */
 class GraphicsViewModel(private val settingsRepository: SettingsRepository) : ViewModel() {
 
-    /** Null until all three have loaded, so the page never draws a default before the player's own. */
-    val settings: StateFlow<GraphicsSettings?> =
-        combine(settingsRepository.screenOrientation, settingsRepository.motionSettings, settingsRepository.captureAnimation, ::GraphicsSettings)
-            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /** Null until every one has loaded, so the page never draws a default before the player's own. */
+    val settings: StateFlow<GraphicsSettings?> = combine(
+        combine(settingsRepository.screenOrientation, settingsRepository.motionSettings, settingsRepository.captureAnimation, ::GraphicsSettings),
+        settingsRepository.showMoveLog,
+        settingsRepository.dieSide,
+        settingsRepository.stopAtFirstWinner,
+    ) { graphics, showMoveLog, dieSide, stopAtFirstWinner ->
+        graphics.copy(showMoveLog = showMoveLog, dieSide = dieSide, stopAtFirstWinner = stopAtFirstWinner)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun setScreenOrientation(orientation: ScreenOrientation) {
         viewModelScope.launch { settingsRepository.setScreenOrientation(orientation) }
     }
 
-    /** Picks [level], putting every group of the Advanced graphics settings back to its preset. */
+    /** Picks [level], putting every group of the Advanced settings back to its preset. */
     fun setAnimationLevel(level: AnimationLevel) {
         viewModelScope.launch { settingsRepository.setAnimationLevel(level) }
     }
@@ -57,6 +69,18 @@ class GraphicsViewModel(private val settingsRepository: SettingsRepository) : Vi
     /** Sets how a captured pawn goes back to its yard, the Animations level as it is. */
     fun setCaptureAnimation(animation: CaptureAnimation) {
         viewModelScope.launch { settingsRepository.setCaptureAnimation(animation) }
+    }
+
+    fun setShowMoveLog(show: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowMoveLog(show) }
+    }
+
+    fun setDieSide(side: DieSide) {
+        viewModelScope.launch { settingsRepository.setDieSide(side) }
+    }
+
+    fun setStopAtFirstWinner(stop: Boolean) {
+        viewModelScope.launch { settingsRepository.setStopAtFirstWinner(stop) }
     }
 
     private fun setMotion(change: (MotionSettings) -> MotionSettings) {

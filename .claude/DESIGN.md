@@ -349,7 +349,8 @@ will map to Play Games.
     later of two, and drops every row that ended by it, so another device, a cloud save, or a progress file from before
     never brings one back. Signing in with another account clears it with the records (`GameRecordRepository.wipe`).
     `hasFinishedGame` stays true after a reset, so New Game's House Rules stay open and the ad banner stays.
-- **Settings**: every key but the Graphics page's and the two list filters is synced (`SettingsRepository.SYNCED_KEYS`,
+- **Settings**: every key but the Orientation, the Animations level, its Advanced settings (Stop at first winner apart),
+    and the two list filters is synced (`SettingsRepository.SYNCED_KEYS`,
     house rules as a string set), stamped `synced_at:<key>` when it changes, and merged last writer wins.
 - **The saved game**: stamped `saved_at` on every save and clear, never earlier than the last; `finished_id` is the last
     game finished here. Each game has an id (`StartedGame.id`) and a step count (`steps`, one a state change), saved with
@@ -702,7 +703,7 @@ Each category is two lists in the same order:
 - **A move on the board** (`LudoBoard`, 2026-11-23): the pawn hops square by square (`PAWN_STEP_MILLIS`), rising and
     falling over a shadow left on the board; out of the yard it glides to its start square. A capture bursts on the
     square (a ring of the captured pawn's colour and ivory streaks) as the captured pawn is thrown in an arc back to its
-    yard (`CAPTURE_FLIGHT_MILLIS`); or, with the Graphics page's **Captures** set to Rewind (`CaptureAnimation`, saved as
+    yard (`CAPTURE_FLIGHT_MILLIS`); or, with the Advanced page's **Captures** set to Rewind (`CaptureAnimation`, saved as
     `capture_animation`, not synced; Bounce the default), it runs back along the track, sped up, tile by tile to its
     start tile, then into its yard (`Rewind`, `REWIND_STEP_MILLIS` a tile, the run at most `REWIND_RUN_MAX_MILLIS`, then
     `REWIND_YARD_MILLIS`). A ghost's catch goes back the same way. The pacing follows its length (`CaptureFlights`).
@@ -716,7 +717,7 @@ Each category is two lists in the same order:
     a style that tumbles itself is handed the clock (`LocalDieTumbleMillis`). A roll that passes the turn on then shows for
     `TURN_PASSED_MILLIS` before the next player is prompted (`rollMillis`; `UI_BOARD.md`, "The die and its line").
 - **Animations setting** (`AnimationLevel`): High (uncapped), Medium (60fps, ambient decoration still), Low (30fps), or Off,
-    each a preset of the Graphics page's **Advanced graphics settings** (`MotionSettings`): Off, 30fps, 60fps, or Max for
+    each a preset of the Advanced page's **Advanced settings** (`MotionSettings`): Off, 30fps, 60fps, or Max for
     the Die's and Background's decoration, Menus & pages, Achievement banners, Celebrations, the Die roll, and Pawn
     moves, and Pause when idle (High and Medium 60s, Low and Off 30s). The system's remove-animations setting counts as
     Off. Details are in `UI.md`, "Reduced motion". Tests: `MotionSettingsTest`, `AnimationLevelSettingTest`.
@@ -724,28 +725,29 @@ Each category is two lists in the same order:
 ## Settings
 
 - **Contents.** The online account card (the play app) or the progress files card (the github app), at the top; switches
-    for Sound effects, Vibration, Move log, Confirm leaving game, and Stop at first winner, then **Die side**, in one
-    card; the **Graphics** row; in the play app, Remove ads and the ad privacy choices (`ADS.md`); and **Reset
+    for Sound effects, Vibration, and Confirm leaving game, in one card; the **Advanced** row (Move log, Die side, and Stop
+    at first winner live on its page; the maintainer, 2026-12-15); in the play app, Remove ads and the ad privacy choices (`ADS.md`); and **Reset
     leaderboard**.
 - **Die side** (`DieSide`, `die_side`; the maintainer, 2026-12-09): Left (the default) or Right, a two-way choice under
-    its title (Graphics' `TitledChoice`): the side of the game screen's turn panel the die (or Two Dice's pair) is on,
-    beside the line saying what to do (`UI_BOARD.md`, "The die and its line"). The screen's own sides, in a
-    right-to-left language too. Synced, as the page's other settings are. Tests: `DieSideSettingTest`,
-    `SettingsDieSideTest`, `DieSideTest`.
+    its title (`TitledChoice`), on the Advanced page between Move log and the Orientation: the side of the game screen's
+    turn panel the die (or Two Dice's pair) is on, beside the line saying what to do (`UI_BOARD.md`, "The die and its
+    line"). The screen's own sides, in a right-to-left language too. Synced, as Move log and Stop at first winner are. Tests: `DieSideSettingTest`,
+    `GraphicsMovedSettingsTest`, `DieSideTest`.
 - **Reset leaderboard**: a row in the error colour, its whole width a button (TalkBack: "Reset leaderboard, Delete every
     recorded game, button, double-tap to reset"), opening a confirmation. Reset deletes every game recorded, emptying the
     Leaderboard and Statistics, and asks for a sync, which takes the reset to the account's other devices
     ("Persistence"). Achievements (Grand Tour's level included), settings, and the game in progress stay. While signed in,
     the dialog adds that Play Games' own leaderboards keep what was sent. Tests: `ResetLeaderboardTest`.
-- **Graphics** (`GraphicsScreen`, `GraphicsViewModel`, route `settings/graphics`): a page of its own, opened by a button
-    row with an onward arrow. The Orientation, then the Animations level, each under its title, in one card; then the
-    Advanced graphics settings, under their own heading in three cards, each collapsed until opened (`UI.md`, "Reduced
-    motion"). The Gameplay card also holds **Captures** (Bounce or Rewind; "Sound, haptics and motion") and
-    **Pause when idle** (`IdleTimeout`, `motion_idle_timeout`: 30s, 60s, 90s, or
-    Off), how long an untouched screen waits before its infinite animations freeze, preset by the level like the rest.
-    None is synced: they're about this device. Tests: `AnimationLevelSettingTest`,
-    `MotionSettingsTest`, `IdleTimeoutSettingTest`, `ScreenIdleTest`, `CaptureAnimationSettingTest`, `GraphicsCapturesTest`,
-    `CaptureRewindTest`.
+- **Advanced** (`GraphicsScreen`, `GraphicsViewModel`, route `settings/graphics`): a page of its own, opened by a button
+    row with an onward arrow. The **Move log** switch, then the Die side, the Orientation, and the Animations level, each
+    under its title, in one card; then the Advanced settings, under their own heading in three cards,
+    each collapsed until opened (`UI.md`, "Reduced motion"). The Gameplay card also holds **Captures** (Bounce or Rewind;
+    "Sound, haptics and motion"), **Pause when idle** (`IdleTimeout`, `motion_idle_timeout`: 30s, 60s, 90s, or
+    Off), how long an untouched screen waits before its infinite animations freeze, preset by the level like the rest,
+    and, last, the **Stop at first winner** switch. The Orientation, the level, and the Advanced settings but Stop at
+    first winner aren't synced: they're about this device. Move log, Die side, and Stop at first winner are. Tests:
+    `AnimationLevelSettingTest`, `MotionSettingsTest`, `IdleTimeoutSettingTest`, `ScreenIdleTest`,
+    `CaptureAnimationSettingTest`, `GraphicsCapturesTest`, `GraphicsMovedSettingsTest`, `CaptureRewindTest`.
 - **Orientation** (`ScreenOrientation`): Device (the default: turns as the system allows), Portrait or Landscape. Not
     synced, as a phone and a tablet can want different ones. `LudoPlusApp` hands it to `PlatformServices.lockOrientation`;
     on Android `MainActivity` sets `requestedOrientation` (sensor portrait or landscape, so either way up). The manifest's

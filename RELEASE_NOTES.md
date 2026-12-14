@@ -1,0 +1,2 @@
+- The `Counting Up` achievement has been updated to be more achievable
+- Settings `Move log`, `Die side`, and `Stop at first winner` have moved into the Settings submenu

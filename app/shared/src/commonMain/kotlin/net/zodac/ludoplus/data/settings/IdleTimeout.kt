@@ -3,7 +3,7 @@ package net.zodac.ludoplus.data.settings
 import net.zodac.ludoplus.model.StoredId
 
 /**
- * "Pause when idle", one of the Advanced graphics settings ([MotionSettings.idleTimeout]): how long after the last touch
+ * "Pause when idle", one of the Advanced settings ([MotionSettings.idleTimeout]): how long after the last touch
  * every infinite animation freezes (`ScreenIdle`), or never ([OFF]). In order of least motion to most: [OFF] freezes
  * nothing. Saved by [id]; [SECONDS_60] is the default.
  */

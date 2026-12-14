@@ -41,7 +41,7 @@ class CaptureAnimationSettingTest {
         assertEquals(AnimationLevel.HIGH, AnimationLevel.matching(repository.motionSettings.first()))
         repository.setAnimationLevel(AnimationLevel.LOW)
         assertEquals(CaptureAnimation.REWIND, repository.captureAnimation.first())
-        // This device's, as the rest of the Graphics page is: never in the cloud save.
+        // This device's, as the Orientation and the Animations level are: never in the cloud save.
         assertFalse("capture_animation" in repository.cloudSettings().keys)
     }
 }

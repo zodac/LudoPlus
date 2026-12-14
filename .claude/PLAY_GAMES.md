@@ -147,7 +147,7 @@ Every sync merges; nothing is picked or thrown away.
 | Game records | Union by `GameResult.uuid` (`GameRecordRepository.mergeCloud`), less every row that ended by the later reset (`recordsReset`) |
 | Synced settings (`SettingsRepository.SYNCED_KEYS`) | Last writer wins per key (`synced_at:<key>`); an unstamped one beats one never set |
 | In-progress game | Newest wins (`saved_at`, never earlier than the last); of two copies of one game (`StartedGame.id`) the one with more `steps` wins (`furtherOn`), so neither a clock set back nor another device takes back a move; one finished here (`finished_id`) or one this app can't read is never taken |
-| The Graphics page's settings and the list filters | Not saved: they're about the device |
+| The Orientation, the Animations level, its Advanced settings (Stop at first winner apart), and the list filters | Not saved: they're about the device |
 
 - **Ids, not enums**, so an older app carries a newer one's achievements, counters and settings through a merge.
 - **Versions.** Fields are only added within a `version`. An app reads a newer version's known fields but never writes

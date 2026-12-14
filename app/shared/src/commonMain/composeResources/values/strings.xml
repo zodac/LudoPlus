@@ -834,11 +834,11 @@
     <string name="settings_orientation_device">Device</string>
     <string name="settings_orientation_portrait">Portrait</string>
     <string name="settings_orientation_landscape">Landscape</string>
-    <!-- The Graphics page (ui/settings/GraphicsScreen.kt), opened from its row in Settings: its title, and that row's name. -->
-    <string name="settings_graphics">Graphics</string>
+    <!-- The Advanced page (ui/settings/GraphicsScreen.kt), opened from its row in Settings: its title, and that row's name. -->
+    <string name="settings_graphics">Advanced</string>
     <!-- The card under Animations giving each part of the app's motion a frame rate of its own, and the parts' names (the styles' own decoration is named by styles_category_*). -->
-    <string name="settings_advanced">Advanced graphics settings</string>
-    <!-- The Advanced graphics settings' cards: Gameplay, what moves on the game screen, first; the styles' (styles_title); then Miscellaneous, the rest (menus and pages, banners, celebrations). -->
+    <string name="settings_advanced">Advanced settings</string>
+    <!-- The Advanced settings' cards: Gameplay, what moves on the game screen, first; the styles' (styles_title); then Miscellaneous, the rest (menus and pages, banners, celebrations). -->
     <string name="settings_advanced_gameplay">Gameplay</string>
     <string name="settings_advanced_misc">Miscellaneous</string>
     <!-- Everything that moves without a setting of its own: pages fading in, lists gliding, pickers opening, the turn timer's flash. -->
@@ -873,9 +873,9 @@
     <!-- Whether the game screen shows its list of every move (game_log_line). -->
     <string name="settings_move_log">Move log</string>
     <string name="settings_confirm_leaving">Confirm leaving game</string>
-    <!-- Ends a new game as soon as one player has every pawn home; the others are placed as they stand. -->
+    <!-- In the Advanced settings' Gameplay card: ends a new game as soon as one player has every pawn home; the others are placed as they stand. -->
     <string name="settings_stop_at_first_winner">Stop at first winner</string>
-    <!-- The "Die side" setting, last of the switches card, under Stop at first winner: which side of the game screen the die is on, beside the line saying what to do - the screen's left or right. -->
+    <!-- The "Die side" setting, on the Advanced page (settings_graphics), under Move log and above the Orientation: which side of the game screen the die is on, beside the line saying what to do - the screen's left or right. -->
     <string name="settings_die_side">Die side</string>
     <string name="settings_die_side_left">Left</string>
     <string name="settings_die_side_right">Right</string>
@@ -1311,7 +1311,7 @@
     <string name="rules_winning_1">To bring a pawn home, you must roll exactly the number needed.</string>
     <string name="rules_winning_home_roll">Bringing a pawn home earns you another roll, unless it was your last.</string>
     <string name="rules_winning_2">The first player to bring all four pawns home wins, and everyone else plays on for the places.</string>
-    <string name="rules_winning_3">With *Stop at first winner* on in Settings, the game ends as soon as one player has every pawn home. Everyone else is placed by how far their pawns have come.</string>
+    <string name="rules_winning_3">With *Stop at first winner* on in Advanced settings, the game ends as soon as one player has every pawn home. Everyone else is placed by how far their pawns have come.</string>
     <!-- The Game Modes pages: a page a mode beyond Classic, titled by its name (mode_*). -->
     <string name="rules_colour_rush_1">In Colour Rush the first pawn to land on a tile of the track claims it, and it takes that player's colour. Claiming a tile doesn't make it safe. Stars can be claimed too, but start tiles can't.</string>
     <string name="rules_colour_rush_2">A claimed tile only changes hands when another player captures a pawn on it, whoever's pawn that was. Pawns on stars can't be captured, so a claimed star never changes hands.</string>

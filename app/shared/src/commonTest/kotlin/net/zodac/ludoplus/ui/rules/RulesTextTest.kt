@@ -83,7 +83,7 @@ class RulesTextTest : UiTest() {
                 "To bring a pawn home, you must roll exactly the number needed.",
                 "Bringing a pawn home earns you another roll, unless it was your last.",
                 "The first player to bring all four pawns home wins, and everyone else plays on for the places.",
-                "With Stop at first winner on in Settings, the game ends as soon as one player has every pawn home. Everyone else is placed by how far their pawns have come.",
+                "With Stop at first winner on in Advanced settings, the game ends as soon as one player has every pawn home. Everyone else is placed by how far their pawns have come.",
             ),
             "Diagram: a red pawn 3 tiles from home needs exactly 3 to get there. Another red pawn is already home.",
         ),

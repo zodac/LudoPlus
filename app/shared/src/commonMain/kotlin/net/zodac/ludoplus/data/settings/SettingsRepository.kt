@@ -35,8 +35,8 @@ import net.zodac.ludoplus.model.storedIdOf
  * The player's settings and the setup form's remembered choices, in the settings preferences file. Every key's name is
  * permanent once released (`CLAUDE.md`, "Stored ids are permanent").
  *
- * Every setting but the Graphics page's (the Orientation, the Animations level and its Advanced settings) and the two list
- * filters goes in the cloud save and progress files ([SYNCED_KEYS]): those are about this device, what it can draw and
+ * Every setting but the Orientation, the Animations level, and its Advanced settings (Stop at first winner apart), and the
+ * two list filters, goes in the cloud save and progress files ([SYNCED_KEYS]): those are about this device, what it can draw and
  * how it's held, and how this player likes to browse. Each synced key is stamped with when its value last changed
  * ([stampKey]), and a merge keeps whichever device set it last.
  */
@@ -266,7 +266,7 @@ class SettingsRepository(
         prefs.stored<AnimationLevel>(ANIMATION_LEVEL_KEY) ?: AnimationLevel.default
     }
 
-    /** Sets the "Animations" level, putting every group of the Advanced graphics settings back to its preset. */
+    /** Sets the "Animations" level, putting every group of the Advanced settings back to its preset. */
     suspend fun setAnimationLevel(level: AnimationLevel) {
         dataStore.edit { prefs ->
             prefs[ANIMATION_LEVEL_KEY] = level.id
@@ -275,7 +275,7 @@ class SettingsRepository(
     }
 
     /**
-     * How the app moves: the Advanced graphics settings the player last set, or the [animationLevel]'s preset where they
+     * How the app moves: the Advanced settings the player last set, or the [animationLevel]'s preset where they
      * haven't (since it was last picked). A group saved with an id nothing recognises is the level's.
      */
     val motionSettings: Flow<MotionSettings> = read { prefs ->
@@ -286,7 +286,7 @@ class SettingsRepository(
         )
     }
 
-    /** Sets every group of the Advanced graphics settings, leaving the saved [animationLevel] for them to fall back to. */
+    /** Sets every group of the Advanced settings, leaving the saved [animationLevel] for them to fall back to. */
     suspend fun setMotionSettings(motion: MotionSettings) {
         dataStore.edit { prefs ->
             MotionGroup.entries.forEach { prefs[motionKey(it)] = motion.rate(it).id }
@@ -372,7 +372,7 @@ class SettingsRepository(
         val TABLE_BACKGROUND_ID_KEY = stringPreferencesKey("table_background_id")
         val UNLOCKED_ONLY_STYLES_KEY = booleanPreferencesKey("unlocked_only_styles")
 
-        // The Advanced graphics settings' groups and Pause when idle, each set only once the player changes one (setMotionSettings).
+        // The Advanced settings' groups and Pause when idle, each set only once the player changes one (setMotionSettings).
         fun motionKey(group: MotionGroup) = stringPreferencesKey("motion_${group.key}")
         val MOTION_IDLE_TIMEOUT_KEY = stringPreferencesKey("motion_idle_timeout")
         val MOTION_KEYS = MotionGroup.entries.map(::motionKey) + MOTION_IDLE_TIMEOUT_KEY
@@ -386,7 +386,7 @@ class SettingsRepository(
         fun playerDifficultyKey(slot: Int) = stringPreferencesKey("player_difficulty_$slot")
 
         /**
-         * What the cloud save carries: everything but the Graphics page's settings ([ANIMATION_LEVEL_KEY], [MOTION_KEYS],
+         * What the cloud save carries: everything but the Advanced page's device settings ([ANIMATION_LEVEL_KEY], [MOTION_KEYS],
          * [SCREEN_ORIENTATION_KEY], [CAPTURE_ANIMATION_KEY]), chosen for this device, and the two list filters ([LOCKED_ONLY_ACHIEVEMENTS_KEY],
          * [UNLOCKED_ONLY_STYLES_KEY]), a way of browsing.
          */

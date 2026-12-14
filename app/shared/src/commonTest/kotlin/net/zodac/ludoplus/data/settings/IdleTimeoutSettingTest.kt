@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import net.zodac.ludoplus.data.InMemoryPreferences
 
-/** "Pause when idle", saved with the rest of the Advanced graphics settings, and each Animations level's preset of it. */
+/** "Pause when idle", saved with the rest of the Advanced settings, and each Animations level's preset of it. */
 class IdleTimeoutSettingTest {
 
     // The saved name, written by hand: what's on a phone already must keep reading back.

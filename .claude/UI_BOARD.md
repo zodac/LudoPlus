@@ -184,7 +184,7 @@ whose turn it is has an outline in their colour.
 
 ## The die and its line
 
-- **Which side** (`LocalDieSide`, Settings' Die side; `DESIGN.md`, "Settings"): the die is left of the line by
+- **Which side** (`LocalDieSide`, the Advanced page's Die side; `DESIGN.md`, "Settings"): the die is left of the line by
     default, or right of it, at the screen's edge past the tutorial's Next, in portrait and landscape alike. TalkBack
     goes through the panel as it's laid out, so with the die on the right it hears the line before the die. `DieSideTest`.
 - `GameDie` draws the player's die style, with a ring in the turn's colour: in full while it can be rolled, and faint the
@@ -218,7 +218,7 @@ whose turn it is has an outline in their colour.
 Each round is under a heading ("Round 3", `LogEntry.turn`: which of its player's turns each move was in), and who went first
 under "Start". A roll again's moves are lines of the same turn. The card has no title (the maintainer, 2026-11-25: it only
 took room). Where there isn't room for a line under the heading, it has no heading; where there isn't room for a line, or
-with Settings' **Move log** off (`show_move_log`, on by default), nothing is drawn, and TalkBack still hears the newest; with
+with the Advanced page's **Move log** off (`show_move_log`, on by default), nothing is drawn, and TalkBack still hears the newest; with
 it off, the board has the log's room. Pawns are named by their numbers, a held yard's (the maintainer, 2026-11-25):
 the one that moved ("Alex's Pawn 2 moved 4 tiles.", which fits a line at a large font), a partner's with their own
 name, and any captured, caught, swapped, or brought back out ("Alex captured Sam's Pawn 1 and Pawn 3 with Pawn 2."). A

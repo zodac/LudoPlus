@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.zodac.ludoplus.data.settings.AnimationLevel
 import net.zodac.ludoplus.data.settings.CaptureAnimation
+import net.zodac.ludoplus.data.settings.DieSide
 import net.zodac.ludoplus.data.settings.FrameRate
 import net.zodac.ludoplus.data.settings.IdleTimeout
 import net.zodac.ludoplus.data.settings.MotionGroup
@@ -55,6 +56,9 @@ import net.zodac.ludoplus.resources.settings_animations_off
 import net.zodac.ludoplus.resources.settings_captures
 import net.zodac.ludoplus.resources.settings_captures_bounce
 import net.zodac.ludoplus.resources.settings_captures_rewind
+import net.zodac.ludoplus.resources.settings_die_side
+import net.zodac.ludoplus.resources.settings_die_side_left
+import net.zodac.ludoplus.resources.settings_die_side_right
 import net.zodac.ludoplus.resources.settings_frame_rate
 import net.zodac.ludoplus.resources.settings_frame_rate_max
 import net.zodac.ludoplus.resources.settings_frame_rate_max_spoken
@@ -68,10 +72,12 @@ import net.zodac.ludoplus.resources.settings_motion_celebrations
 import net.zodac.ludoplus.resources.settings_motion_die_roll
 import net.zodac.ludoplus.resources.settings_motion_menus
 import net.zodac.ludoplus.resources.settings_motion_pawn_move
+import net.zodac.ludoplus.resources.settings_move_log
 import net.zodac.ludoplus.resources.settings_orientation
 import net.zodac.ludoplus.resources.settings_orientation_device
 import net.zodac.ludoplus.resources.settings_orientation_landscape
 import net.zodac.ludoplus.resources.settings_orientation_portrait
+import net.zodac.ludoplus.resources.settings_stop_at_first_winner
 import net.zodac.ludoplus.resources.styles_category_background
 import net.zodac.ludoplus.resources.styles_category_dice
 import net.zodac.ludoplus.resources.styles_title
@@ -187,6 +193,14 @@ private fun frameRateSpoken(rate: FrameRate): String = when (rate) {
 }
 
 @Composable
+private fun dieSideLabel(side: DieSide): String = stringResource(
+    when (side) {
+        DieSide.LEFT -> Res.string.settings_die_side_left
+        DieSide.RIGHT -> Res.string.settings_die_side_right
+    },
+)
+
+@Composable
 private fun captureAnimationLabel(animation: CaptureAnimation): String = stringResource(
     when (animation) {
         CaptureAnimation.BOUNCE -> Res.string.settings_captures_bounce
@@ -208,7 +222,7 @@ private fun idleTimeoutShortLabel(timeout: IdleTimeout): String = timeout.second
 private fun idleTimeoutSpoken(timeout: IdleTimeout): String =
     timeout.seconds?.let { pluralStringResource(Res.plurals.settings_idle_seconds_spoken, it, it) } ?: idleTimeoutLabel(timeout)
 
-/** Each [MotionGroup]'s row in the Advanced graphics settings: its icon and name - a style's as the Styles page names it. */
+/** Each [MotionGroup]'s row in the Advanced settings: its icon and name - a style's as the Styles page names it. */
 private val MotionGroup.icon: ImageVector
     get() = when (this) {
         MotionGroup.DICE -> Symbols.AutoAwesome
@@ -234,8 +248,8 @@ private fun MotionGroup.title(): String = stringResource(
 )
 
 /**
- * The Graphics page, opened from Settings: the Orientation and the Animations level, each under its title, then the
- * Advanced graphics settings, closed until opened - a frame rate for each [MotionGroup] (Off, 30fps, 60fps, or Max), and Pause when idle (30s, 60s, 90s or Off). They start
+ * The Advanced page, opened from Settings: the Move log switch, then the Die side, the Orientation, and the Animations
+ * level, each under its title; then the Advanced settings, closed until opened - a frame rate for each [MotionGroup] (Off, 30fps, 60fps, or Max), and Pause when idle (30s, 60s, 90s or Off). They start
  * as the level's preset; changing one leaves no level picked, and picking a level puts them all back to its preset.
  */
 @Composable
@@ -251,10 +265,18 @@ fun GraphicsScreen(viewModel: GraphicsViewModel, onBack: () -> Unit, modifier: M
         // Nothing but the title bar until the saved settings are back, as Settings does.
         val settings = loaded ?: return@ScreenScaffold HoldPageCover()
         val level = settings.level
-        val motion = settings.motion
         val choicesCard = @Composable {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                    SwitchSetting(Symbols.FormatListNumbered, stringResource(Res.string.settings_move_log), settings.showMoveLog, viewModel::setShowMoveLog)
+                    TitledChoice(
+                        icon = Symbols.Casino,
+                        title = stringResource(Res.string.settings_die_side),
+                        options = DieSide.entries,
+                        selected = settings.dieSide,
+                        onSelect = viewModel::setDieSide,
+                        optionLabel = { dieSideLabel(it) },
+                    )
                     TitledChoice(
                         icon = Symbols.ScreenRotation,
                         title = stringResource(Res.string.settings_orientation),
@@ -269,7 +291,7 @@ fun GraphicsScreen(viewModel: GraphicsViewModel, onBack: () -> Unit, modifier: M
                         title = stringResource(Res.string.settings_animations),
                         // Least to most, Off first: from the start edge, so left to right here and mirrored in a right-to-left language.
                         options = AnimationLevel.entries.reversed(),
-                        // None picked while the Advanced graphics settings match no level: no word for it, by the maintainer's choice.
+                        // None picked while the Advanced settings match no level: no word for it, by the maintainer's choice.
                         selected = level,
                         onSelect = { it?.let(viewModel::setAnimationLevel) },
                         optionLabel = { animationLevelLabel(it) },
@@ -280,25 +302,27 @@ fun GraphicsScreen(viewModel: GraphicsViewModel, onBack: () -> Unit, modifier: M
                 }
             }
         }
-        // Side by side in landscape: the titled choices, then the Advanced graphics settings.
-        TwoPanes(start = { choicesCard() }, end = { AdvancedSettings(motion, settings.captureAnimation, viewModel) })
+        // Side by side in landscape: the top card, then the Advanced settings.
+        TwoPanes(start = { choicesCard() }, end = { AdvancedSettings(settings, viewModel) })
     }
 }
 
-/** How long an Advanced graphics settings card takes to open or close, as a modifier's settings do (none under reduced motion). */
+/** How long an Advanced settings card takes to open or close, as a modifier's settings do (none under reduced motion). */
 private const val ADVANCED_OPEN_MILLIS = 220
 
 /**
- * The Advanced graphics settings: their title (a heading, in the page's text colour), then three cards, each closed each time
- * the page opens (kept open across a rotation). Gameplay, what moves on the game screen: Captures (how a captured pawn
+ * The Advanced settings: their title (a heading, in the page's text colour), then three cards, each closed each time
+ * the page opens (kept open across a rotation). Gameplay, the game screen: Captures (how a captured pawn
  * goes back to its yard, [CaptureAnimation]: Bounce or Rewind; greyed while Pawn moves is Off, as nothing moves then), the
- * Die roll, Pause when idle (30s, 60s, 90s, or Off: least motion to most, so Off is last), and Pawn moves. Styles: each style's own decoration
+ * Die roll, Pause when idle (30s, 60s, 90s, or Off: least motion to most, so Off is last), Pawn moves, and the Stop at
+ * first winner switch. Styles: each style's own decoration
  * ([MotionGroup.decoration]). Miscellaneous: Achievement banners (on every screen),
  * Celebrations (the results), and Menus & pages. Gameplay's and Miscellaneous' rows are in their names' English
  * alphabetical order.
  */
 @Composable
-private fun AdvancedSettings(motion: MotionSettings, captureAnimation: CaptureAnimation, viewModel: GraphicsViewModel) {
+private fun AdvancedSettings(settings: GraphicsSettings, viewModel: GraphicsViewModel) {
+    val motion = settings.motion
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = stringResource(Res.string.settings_advanced),
@@ -311,7 +335,7 @@ private fun AdvancedSettings(motion: MotionSettings, captureAnimation: CaptureAn
                 icon = Symbols.Undo,
                 title = stringResource(Res.string.settings_captures),
                 options = CaptureAnimation.entries,
-                selected = captureAnimation,
+                selected = settings.captureAnimation,
                 onSelect = viewModel::setCaptureAnimation,
                 optionLabel = { captureAnimationLabel(it) },
                 enabled = motion.pawnMotion,
@@ -330,6 +354,12 @@ private fun AdvancedSettings(motion: MotionSettings, captureAnimation: CaptureAn
                 spokenLabel = { idleTimeoutSpoken(it) },
             )
             FrameRateChoice(MotionGroup.PAWN_MOVE, FrameRate.entries, motion, viewModel)
+            SwitchSetting(
+                Symbols.EmojiEvents,
+                stringResource(Res.string.settings_stop_at_first_winner),
+                settings.stopAtFirstWinner,
+                viewModel::setStopAtFirstWinner,
+            )
         }
         CollapsibleCard(stringResource(Res.string.styles_title)) {
             for (group in MotionGroup.decoration) FrameRateChoice(group, FrameRate.entries, motion, viewModel)
@@ -365,7 +395,7 @@ private fun CollapsibleCard(title: String, rows: @Composable () -> Unit) {
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // In the page's text colour, as the Advanced graphics settings heading is: not gold.
+            // In the page's text colour, as the Advanced settings heading is: not gold.
             Text(text = title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
             Icon(
                 imageVector = if (expanded) Symbols.KeyboardArrowUp else Symbols.KeyboardArrowDown,

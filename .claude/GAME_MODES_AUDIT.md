@@ -33,7 +33,7 @@ game (15 or more about 1-3%), and a win takes player 1 about 80 turns. Re-measur
 or the die. Speed Demon is a win within 5 minutes on screen (the maintainer, 2026-11-23), so anything that shortens a
 game makes it easier: fewer players and a lower Animations level, as well as a mode.
 
-## Stop at first winner (Settings)
+## Stop at first winner (Settings, Advanced)
 
 A rules setting, not a modifier: games with it count on the Leaderboard and earn everything.
 

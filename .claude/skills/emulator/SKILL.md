@@ -46,7 +46,7 @@ emulator.sh stop
 
 - The journey (`app/baselineprofile/.../Journeys.kt`): a game's first turns (the player's rolls and moves, waiting out
     the CPUs'), Continue with a move in landscape, every Rules tab, the whole tutorial to its Game Over, Achievements
-    scrolled through, the Leaderboard and Statistics, and Settings with its Graphics page and dialogs. First run here
+    scrolled through, the Leaderboard and Statistics, and Settings with its Advanced page and dialogs. First run here
     2026-11-17: a lap takes about two and a half minutes. Under the two-core stress below the app draws under two frames
     a second: the tutorial alone can take over six minutes, so each of its steps has a budget of its own.
 - Just after a boot on starved cores, the uninstall can fail with `DELETE_FAILED_INTERNAL_ERROR`, which the `2>/dev/null`

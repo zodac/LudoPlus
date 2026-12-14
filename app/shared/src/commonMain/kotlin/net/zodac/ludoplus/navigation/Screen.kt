@@ -25,7 +25,7 @@ object Screen {
 
     const val SETTINGS = "settings"
 
-    /** The Graphics page, opened from its row in Settings. */
+    /** The Advanced page, opened from its row in Settings. */
     const val GRAPHICS = "settings/graphics"
 
     const val RULES = "rules"

@@ -311,17 +311,18 @@ file read three times (after 1s, 3s and 5s) and then stops, which nothing a play
 
 ## Reduced motion
 
-**The player's Animations level** (`AnimationLevel`, `SettingsRepository.animationLevel`) is on the **Graphics** page
-(Settings' Graphics row), under its title and below the Orientation, in one card (`GraphicsScreen.TitledChoice`).
+**The player's Animations level** (`AnimationLevel`, `SettingsRepository.animationLevel`) is on the **Advanced** page
+(Settings' Advanced row), under its title and last in one card (`GraphicsScreen.TitledChoice`), below the Move log switch,
+the Die side, and the Orientation.
 
 - It runs Off to High from the start edge, so it's mirrored in Arabic. It uses `FittedSegmentedChoiceRow`, with Off as
     a crossed-out motion icon.
-- It has no description, by the maintainer's choice. While the Advanced graphics settings match none of its levels
+- It has no description, by the maintainer's choice. While the Advanced settings match none of its levels
     (`AnimationLevel.matching`), no level is picked, and nothing says "Custom" (the maintainer's choice).
 - It isn't inside a `ListItem`, whose intrinsic measuring throws on `BoxWithConstraints`.
 
-**The Advanced graphics settings** (`MotionSettings`, `SettingsRepository.motionSettings`) are below it: their own heading
-("Advanced graphics settings", in the page's text colour, not gold), then three cards (`CollapsibleCard`), each closed each time
+**The Advanced settings** (`MotionSettings`, `SettingsRepository.motionSettings`) are below it: their own heading
+("Advanced settings", in the page's text colour, not gold), then three cards (`CollapsibleCard`), each closed each time
 the page opens. A card's title row (also in the text colour), an arrow at its end, is its full width and runs to its top edge, so the press ripple
 fills it; it opens and closes the card over 220ms (at once under reduced motion), and TalkBack hears "Gameplay,
 Collapsed, heading", a button. Off, 30fps, 60fps or Max (spoken "Off", "30 frames a second", "60 frames a second",
@@ -333,7 +334,8 @@ Styles page's:
     back to its yard; no part of any level's preset, so changing it leaves the level picked; greyed while Pawn moves is
     Off), the Die roll (Off, it lands on its result at once), Pause when idle (30s,
     60s, 90s, or Off, spoken "30 seconds" and so on; least motion to most, so Off is last and a word, not the crossed-out
-    glyph; "The idle screen" below, not a `MotionGroup`), and Pawn moves (Off, a pawn jumps to its square);
+    glyph; "The idle screen" below, not a `MotionGroup`), Pawn moves (Off, a pawn jumps to its square), and, after them,
+    the Stop at first winner switch (a rule, not motion; no part of any preset);
 - **Styles**: each style's own decoration (`MotionGroup.decoration`), named as the Styles page names them: Die, and
     Background (the menu's drift too). Boards and pawns have no moving art, so no rows;
 - **Miscellaneous**: Achievement banners (the unlock, style, and progress banners, on every screen), Celebrations (the
@@ -369,7 +371,7 @@ test's). Menus & pages' own Off doesn't touch it.
 without a touch, every infinite animation freezes mid-motion, so an untouched screen asks for no frames for it
 (`ScreenIdle`, `ScreenIdleTest`, `ScreenIdleUiTest`). Off, nothing ever freezes.
 
-- Each level presets it (High and Medium 60s, Low and Off 30s), and it's a row in the Advanced graphics settings'
+- Each level presets it (High and Medium 60s, Low and Off 30s), and it's a row in the Advanced settings'
     Gameplay card like the rest: changing it leaves no level picked (`IdleTimeoutSettingTest`).
 
 - `ScreenIdle` is the `InfiniteAnimationPolicy` on the window's recomposer (`MainActivity`): an `InfiniteTransition` or a
@@ -457,7 +459,7 @@ never changes.** Every die and background follows it. Examples:
 - What each page does in landscape:
     - Menu: the logo beside the buttons, Play then the rest two to a row.
     - New Game: players on the left, mode, modifiers, teams, and Start on the right, each side scrolling; its cards are tighter.
-    - Settings: two panes; Graphics: its titled choices beside the Advanced graphics settings. The
+    - Settings: two panes; Advanced: its top card beside the Advanced settings. The
         version is the last thing on the page in either orientation, at its foot (not pinned).
     - Achievements: two cards to a row (a tooltip row's card sized by the `Box` around it), the count after the back arrow
         and the Unearned switch at the app bar's end. Positions count rows of two (`flatIndexOf`, `indexOfKey`), and the

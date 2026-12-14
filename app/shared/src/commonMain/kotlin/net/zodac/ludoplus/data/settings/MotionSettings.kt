@@ -61,7 +61,7 @@ enum class MotionGroup(val key: String) {
 /**
  * How the app moves: a [FrameRate] for each [MotionGroup] ([rates]), and how long an untouched screen waits before its
  * infinite animations freeze ([idleTimeout]). Each [AnimationLevel] is one of these; the player's own come from the
- * Graphics page's Advanced graphics settings.
+ * Advanced page's Advanced settings.
  *
  * Each group runs at its own rate, and the window at the fastest of those that move ([maxFramesPerSecond]).
  */
