@@ -58,10 +58,10 @@ class VersionTapTest {
     }
 
     /** What the version taps at each of [times] message, in order (see [SettingsViewModel.versionTapMessages]), with the achievement [earned] or not. */
-    private fun messagesFor(earned: Boolean, vararg times: Long): List<Int> {
+    private fun messagesFor(earned: Boolean, vararg times: Long): List<VersionTapMessage> {
         val store = InMemoryAchievementStore()
         val viewModel = settingsViewModel(achievements = store)
-        val messages = mutableListOf<Int>()
+        val messages = mutableListOf<VersionTapMessage>()
         runTest {
             if (earned) store.record(mapOf(Achievement.ARE_YOU_A_DEVELOPER to 1L), emptyMap())
             val job = launch { viewModel.versionTapMessages.collect { messages += it } }
@@ -72,25 +72,27 @@ class VersionTapTest {
         return messages
     }
 
+    private fun steps(vararg steps: Int): List<VersionTapMessage> = steps.map { VersionTapMessage.StepsAway(it) }
+
     @Test
-    fun `repeated taps before the achievement count down the steps left`() {
+    fun `repeated taps before the achievement count down the steps left, then say it is earned`() {
         assertEquals(emptyList(), messagesFor(false, 0L))
-        assertEquals(listOf(5), messagesFor(false, 0L, 300L))
-        // The seventh tap earns it, and its banner is the message.
-        assertEquals(listOf(5, 4, 3, 2, 1), messagesFor(false, *LongArray(7) { it * 300L }))
+        assertEquals(steps(5), messagesFor(false, 0L, 300L))
+        // The seventh tap earns it: its banner, and a message too.
+        assertEquals(steps(5, 4, 3, 2, 1) + VersionTapMessage.NowDeveloper, messagesFor(false, *LongArray(7) { it * 300L }))
     }
 
     @Test
     fun `repeated taps after the achievement say so every time`() {
         assertEquals(emptyList(), messagesFor(true, 0L))
-        assertEquals(listOf(0, 0, 0), messagesFor(true, 0L, 300L, 600L, 900L).take(3))
-        assertEquals(List(6) { 0 }, messagesFor(true, *LongArray(7) { it * 300L }))
+        assertEquals(List(3) { VersionTapMessage.AlreadyDeveloper }, messagesFor(true, 0L, 300L, 600L, 900L))
+        assertEquals(List(6) { VersionTapMessage.AlreadyDeveloper }, messagesFor(true, *LongArray(7) { it * 300L }))
     }
 
     @Test
     fun `a slow tap restarts the messages`() {
         val gap = SettingsViewModel.VERSION_TAP_GAP_MILLIS
-        assertEquals(listOf(5), messagesFor(false, 0L, 300L, 300L + gap + 1))
-        assertEquals(listOf(5, 5), messagesFor(false, 0L, 300L, 10_000L, 10_300L))
+        assertEquals(steps(5), messagesFor(false, 0L, 300L, 300L + gap + 1))
+        assertEquals(steps(5, 5), messagesFor(false, 0L, 300L, 10_000L, 10_300L))
     }
 }

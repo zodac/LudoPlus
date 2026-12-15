@@ -60,6 +60,7 @@ import net.zodac.ludoplus.resources.settings_graphics
 import net.zodac.ludoplus.resources.settings_import_progress_confirm
 import net.zodac.ludoplus.resources.settings_import_progress_message
 import net.zodac.ludoplus.resources.settings_import_progress_title
+import net.zodac.ludoplus.resources.settings_now_developer
 import net.zodac.ludoplus.resources.settings_remove_ads
 import net.zodac.ludoplus.resources.settings_remove_ads_action
 import net.zodac.ludoplus.resources.settings_remove_ads_dialog_message
@@ -215,10 +216,18 @@ fun SettingsScreen(
     val storeState by store.state.collectAsStateWithLifecycle()
     SayWhenGained(Entitlement.NO_ADS, stringResource(Res.string.settings_ads_removed))
     val alreadyDeveloper = stringResource(Res.string.settings_already_developer)
+    val nowDeveloper = stringResource(Res.string.settings_now_developer)
     // Index 0 is steps-away 1: resolved in composition, as the plural form and numerals need it.
     val stepsAway = (1 until SettingsViewModel.VERSION_TAP_TARGET).map { pluralStringResource(Res.plurals.settings_steps_from_developer, it, it) }
     LaunchedEffect(viewModel) {
-        viewModel.versionTapMessages.collect { steps -> platform.showTransientMessage(if (steps == 0) alreadyDeveloper else stepsAway[steps - 1]) }
+        viewModel.versionTapMessages.collect { message ->
+            val text = when (message) {
+                is VersionTapMessage.StepsAway -> stepsAway[message.steps - 1]
+                VersionTapMessage.NowDeveloper -> nowDeveloper
+                VersionTapMessage.AlreadyDeveloper -> alreadyDeveloper
+            }
+            platform.showTransientMessage(text)
+        }
     }
     ScreenScaffold(
         title = stringResource(Res.string.settings_title),

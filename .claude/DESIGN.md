@@ -754,7 +754,9 @@ Each category is two lists in the same order:
     `android:appCategory="game"` is what lets the lock hold on a large screen: Android 16+ ignores it there otherwise.
     Tests: `ScreenOrientationSettingTest`, `OrientationLockTest`.
 - **Foot of the page.** The version pill is the last thing on the page (not pinned), after About and **Licences**: every
-    library, font and sound, with its licence text, generated at build time (`app/licensing/README.md`).
+    library, font and sound, with its licence text, generated at build time (`app/licensing/README.md`). Tapped again
+    and again, it counts down in toasts ("You are now 3 steps away from being a developer"), and the seventh tap earns
+    Are You A Developer? with its banner and "You are now a developer!"; once earned, "You're already a developer!".
 - **Licence guards.** The build fails on a copyleft or unknown licence, a missing text or copyright line, or an
     unlisted bundled asset.
 - **The Licences list** is one card per licence. On Android each card is **one platform `TextView`**

@@ -102,13 +102,13 @@ class SettingsViewModel(
     private var versionTaps = 0
 
     // A Channel, not a StateFlow: a one-shot toast rather than state to replay.
-    private val _versionTapMessages = Channel<Int>(Channel.BUFFERED)
+    private val _versionTapMessages = Channel<VersionTapMessage>(Channel.BUFFERED)
 
     /**
-     * What to tell the player after a repeated tap on the version number, as the number of taps still needed for
-     * "Are You A Developer?" - 0 once they have it. Android's own build number counts down the same way.
+     * What to tell the player after a repeated tap on the version number. Android's own build number counts down,
+     * then says so, the same way.
      */
-    val versionTapMessages: Flow<Int> = _versionTapMessages.receiveAsFlow()
+    val versionTapMessages: Flow<VersionTapMessage> = _versionTapMessages.receiveAsFlow()
 
     private var lastVersionTapMillis = 0L
 
@@ -117,8 +117,8 @@ class SettingsViewModel(
      * [VERSION_TAP_GAP_MILLIS] of the last - earns "Are You A Developer?", as the same taps on Android's own build
      * number turn on its developer options. A slower tap starts the count again.
      *
-     * From the [VERSION_TAP_MESSAGE_FROM]th tap in a row, each also emits on [versionTapMessages], except the one that
-     * earns it (its banner is the message).
+     * From the [VERSION_TAP_MESSAGE_FROM]th tap in a row, each also emits on [versionTapMessages]: the one that earns
+     * it [VersionTapMessage.NowDeveloper], as well as its banner.
      */
     fun onVersionTapped(nowMillis: Long = nowEpochMillis()) {
         versionTaps = if (versionTaps > 0 && nowMillis - lastVersionTapMillis <= VERSION_TAP_GAP_MILLIS) versionTaps + 1 else 1
@@ -128,9 +128,13 @@ class SettingsViewModel(
         if (stepsAway <= 0) versionTaps = 0
         viewModelScope.launch {
             when {
-                achievementsRepository.current().isUnlocked(Achievement.ARE_YOU_A_DEVELOPER) -> _versionTapMessages.trySend(0)
-                stepsAway <= 0 -> achievementUnlocker.unlock(setOf(Achievement.ARE_YOU_A_DEVELOPER))
-                else -> _versionTapMessages.trySend(stepsAway)
+                achievementsRepository.current().isUnlocked(Achievement.ARE_YOU_A_DEVELOPER) ->
+                    _versionTapMessages.trySend(VersionTapMessage.AlreadyDeveloper)
+                stepsAway <= 0 -> {
+                    _versionTapMessages.trySend(VersionTapMessage.NowDeveloper)
+                    achievementUnlocker.unlock(setOf(Achievement.ARE_YOU_A_DEVELOPER))
+                }
+                else -> _versionTapMessages.trySend(VersionTapMessage.StepsAway(stepsAway))
             }
         }
     }
@@ -236,4 +240,16 @@ enum class ProgressOutcome {
 
     /** Whether it went wrong: said in red. */
     val failed: Boolean get() = this != EXPORTED && this != IMPORTED
+}
+
+/** A toast after a repeated tap on the version number ([SettingsViewModel.onVersionTapped]). */
+sealed interface VersionTapMessage {
+    /** [steps] more taps earn "Are You A Developer?". */
+    data class StepsAway(val steps: Int) : VersionTapMessage
+
+    /** This tap earned "Are You A Developer?". */
+    data object NowDeveloper : VersionTapMessage
+
+    /** The player already has "Are You A Developer?". */
+    data object AlreadyDeveloper : VersionTapMessage
 }

@@ -812,6 +812,8 @@
     <string name="settings_version">Version %1$s</string>
     <!-- A toast when the version number is tapped again and again by a player who has already earned the achievement for it. -->
     <string name="settings_already_developer">You're already a developer!</string>
+    <!-- A toast on the tap of the version number that earns the achievement for it, as well as its banner. -->
+    <string name="settings_now_developer">You are now a developer!</string>
     <!-- A toast on each repeated tap of the version number before the achievement is earned. %1$d is how many more taps it needs. -->
     <plurals name="settings_steps_from_developer">
         <item quantity="one">You are now %1$d step away from being a developer</item>
