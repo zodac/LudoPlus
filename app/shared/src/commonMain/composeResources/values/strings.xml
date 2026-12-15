@@ -457,6 +457,8 @@
 
     <!-- The results page (ui/game/GameOverScreen.kt) -->
     <string name="gameover_title">Game Over</string>
+    <!-- Over the winner's card when their score tops the mode's Leaderboard, beating every win on it. -->
+    <string name="gameover_new_top_score">New top score</string>
     <string name="gameover_winner">Winner</string>
     <string name="gameover_review">Review Board</string>
     <string name="gameover_main_menu">Main Menu</string>

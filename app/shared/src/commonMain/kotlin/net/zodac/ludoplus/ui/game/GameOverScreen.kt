@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,6 +56,7 @@ import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.resources.Res
 import net.zodac.ludoplus.resources.gameover_captures
 import net.zodac.ludoplus.resources.gameover_main_menu
+import net.zodac.ludoplus.resources.gameover_new_top_score
 import net.zodac.ludoplus.resources.gameover_pawns_home
 import net.zodac.ludoplus.resources.gameover_captured
 import net.zodac.ludoplus.resources.gameover_duration_hours
@@ -89,6 +92,7 @@ import net.zodac.ludoplus.ui.icons.Symbols
 import net.zodac.ludoplus.ui.theme.CupRimGold
 import net.zodac.ludoplus.ui.theme.GoldAccent
 import net.zodac.ludoplus.ui.theme.GoldAccentDim
+import net.zodac.ludoplus.ui.theme.OnPrimary
 import net.zodac.ludoplus.ui.theme.color
 
 /** The place column's width: "4th" and the like at the place's 16sp, with room to spare. */
@@ -103,6 +107,9 @@ private const val CELEBRATION_MILLIS = 3300
  * (the last, who never brought every pawn home, with their pawns home in place of turns). With
  * [celebrate], a person's win gets the fanfare and gold fireworks (these only with the Celebrations motion on), once:
  * [onCelebrated] is called as it starts.
+ *
+ * A winner whose score tops the mode's Leaderboard ([newTopScoreSeats], [net.zodac.ludoplus.game.newTopScoreSeats]) has a
+ * gold band saying so across their card's top.
  *
  * The ways on are [onReviewBoard] (back to the finished board), [onBackToMenu], and [onPlayAgain] (a new game with the
  * same players). A guest's phone in an online game has no [onPlayAgain]: with [hostPlaysAgain], a line says the host's
@@ -122,6 +129,7 @@ fun GameOverScreen(
     onCelebrated: () -> Unit = {},
     tutorial: Boolean = false,
     hostPlaysAgain: Boolean = false,
+    newTopScoreSeats: Set<Int> = emptySet(),
 ) {
     val state = game.state
     val order = state.finishingOrder
@@ -155,7 +163,7 @@ fun GameOverScreen(
                     TwoPanes(
                         spacing = 12.dp,
                         start = {
-                            winners.forEach { WinnerCard(game, it, details = !tutorial) }
+                            winners.forEach { WinnerCard(game, it, details = !tutorial, newTopScore = it in newTopScoreSeats) }
                             if (tutorial) {
                                 Text(
                                     text = stringResource(Res.string.gameover_tutorial_finished),
@@ -258,9 +266,12 @@ private fun finishedText(millis: Long, survived: Boolean): String {
 }
 
 
-/** The winner's card: their name, and with [details] their finish time and figures. */
+/**
+ * The winner's card: their name, and with [details] their finish time and figures. [newTopScore] puts a gold band across
+ * its top saying their score tops the mode's Leaderboard; the row under it is unchanged.
+ */
 @Composable
-private fun WinnerCard(game: StartedGame, player: Int, details: Boolean = true) {
+private fun WinnerCard(game: StartedGame, player: Int, details: Boolean = true, newTopScore: Boolean = false) {
     Card(
         modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         colors = CardDefaults.cardColors(
@@ -269,6 +280,7 @@ private fun WinnerCard(game: StartedGame, player: Int, details: Boolean = true) 
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
     ) {
+        if (newTopScore) NewTopScoreBand()
         Row(
             modifier = Modifier.fillMaxWidth().padding(20.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -284,6 +296,26 @@ private fun WinnerCard(game: StartedGame, player: Int, details: Boolean = true) 
                 }
             }
         }
+    }
+}
+
+/** The gold band over a winner's card whose score tops the board: a crown (silent) and its words, read with the card. */
+@Composable
+private fun NewTopScoreBand() {
+    Row(
+        modifier = Modifier.fillMaxWidth().background(GoldAccent).padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // In sp, so it grows with its words at a larger font.
+        Icon(imageVector = Symbols.Crown, contentDescription = null, tint = OnPrimary, modifier = Modifier.size(with(LocalDensity.current) { 18.sp.toDp() }))
+        Text(
+            text = stringResource(Res.string.gameover_new_top_score),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = OnPrimary,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

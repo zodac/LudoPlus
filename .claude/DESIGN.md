@@ -492,6 +492,11 @@ query and in `statistics`. A team game records each player at their team's place
 stays off the Leaderboard (`playedUnmodified` false): a team's win is its players' together, not one player's race.
 A game with house rules is in neither (`GameResult.houseRules`; "Modifiers").
 
+**New top score.** On Game Over, a winner played at this phone whose score beats the best on their board as it stood
+before the game (strictly: a level score doesn't) wears a gold band across their card, a crown and "New top score",
+read with the card (`newTopScoreSeats`, worked out in `GameViewModel.recordFinished` before the game's own row is
+written). Never on an empty board, or for a game on none (teams, house rules, the tutorial).
+
 **Time played** is a line at the top of Statistics, on every page and with no players yet: `PlayTimeLine`, seconds
 counting up for the first minute ("42s"), then minutes, hours and minutes ("12h 34m"), and from 24 hours days, hours,
 and minutes, however many days ("Time played: 3d 4h 12m", spoken "3 days, 4 hours, and 12 minutes"). Its numbers are

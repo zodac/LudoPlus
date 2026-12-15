@@ -45,6 +45,7 @@ import net.zodac.ludoplus.game.TurnPhase
 import net.zodac.ludoplus.game.TutorialScript
 import net.zodac.ludoplus.game.TutorialStep
 import net.zodac.ludoplus.game.localHourOfDay
+import net.zodac.ludoplus.game.newTopScoreSeats
 import net.zodac.ludoplus.game.nowEpochMillis
 import net.zodac.ludoplus.game.style.SavedStyles
 import net.zodac.ludoplus.model.AchievementCounter
@@ -116,6 +117,11 @@ class GameViewModel(
     val game: StateFlow<StartedGame?> = _game.asStateFlow()
 
     private var cpuTurn: Job? = null
+
+    private val _newTopScore = MutableStateFlow<NewTopScore?>(null)
+
+    /** The last game finished here whose winner topped its board ([newTopScoreSeats]), for Game Over to mark; null for none. */
+    val newTopScore: StateFlow<NewTopScore?> = _newTopScore.asStateFlow()
 
     /** Whether the game is in front of the player, and not held under a dialog - see [setForeground]. */
     private val foreground = MutableStateFlow(true)
@@ -259,6 +265,9 @@ class GameViewModel(
         viewModelScope.launch {
             withContext(NonCancellable) {
                 orNullOnFailure {
+                    // The board as it was before this game's own row.
+                    val topped = newTopScoreSeats(game, records.bestScore(game.state.mode, game.players.size))
+                    _newTopScore.value = topped.takeIf { it.isNotEmpty() }?.let { NewTopScore(game.startedAtEpochMillis, it) }
                     records.recordGame(game, endedAt)
                     // Each mode finished counts towards Grand Tour, whichever game it was in.
                     if (!game.state.rules.hasHouseRules) record(GameFeats(levels = mapOf(AchievementCounter.MODES_FINISHED to records.modesFinished())), after = game.state)
@@ -929,3 +938,6 @@ internal fun newGame(
         id = id,
     )
 }
+
+/** The [seats] of the game started at [gameStartedAt] whose winner topped its board ([newTopScoreSeats]). */
+data class NewTopScore(val gameStartedAt: Long, val seats: Set<Int>)

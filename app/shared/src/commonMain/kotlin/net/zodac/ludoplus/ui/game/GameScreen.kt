@@ -241,6 +241,7 @@ fun GameScreen(viewModel: GameViewModel, onBackToMenu: () -> Unit, onNewGame: ()
         finishedView = FinishedView.RESULTS
     }
     val guestState by viewModel.guestState.collectAsStateWithLifecycle()
+    val newTopScore by viewModel.newTopScore.collectAsStateWithLifecycle()
     if (started.state.isFinished && finishedView == FinishedView.RESULTS) {
         val defaultNames = (1..started.players.size).map { stringResource(Res.string.common_default_player_name, it) }
         val playAgain: () -> Unit = { viewModel.playAgain { defaultNames[it - 1] } }
@@ -258,6 +259,7 @@ fun GameScreen(viewModel: GameViewModel, onBackToMenu: () -> Unit, onNewGame: ()
             onCelebrated = { celebrate = false },
             tutorial = isTutorial,
             hostPlaysAgain = guestState is GuestState.Playing,
+            newTopScoreSeats = newTopScore?.takeIf { it.gameStartedAt == started.startedAtEpochMillis }?.seats.orEmpty(),
         )
         return
     }

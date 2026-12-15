@@ -63,6 +63,12 @@ data class StartedGame(
      */
     val automaticMove: Move? get() = if (currentPlaysElsewhere) null else LudoEngine.automaticMove(state)
 
+    /**
+     * Whether [seat] is played by a person at this phone, whose result its records keep: on a guest's phone only its own
+     * seat ([guestSeat]), elsewhere every human seat.
+     */
+    fun isPlayedHere(seat: Int): Boolean = if (guestSeat != null) seat == guestSeat else players[seat].type == PlayerType.HUMAN
+
     /** Whether the player whose turn it is is the computer, which the host plays. */
     val currentIsComputer: Boolean get() = guestSeat == null && players[state.current].type == PlayerType.AI
 

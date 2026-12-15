@@ -29,6 +29,7 @@ import net.zodac.ludoplus.data.game.InProgressGameRepository
 import net.zodac.ludoplus.data.records.GameRecordRepository
 import net.zodac.ludoplus.data.records.InMemoryGameResultDao
 import net.zodac.ludoplus.data.records.playerStatistics
+import net.zodac.ludoplus.online.cloudRecord
 import net.zodac.ludoplus.data.settings.SettingsRepository
 import net.zodac.ludoplus.game.GameEvent
 import net.zodac.ludoplus.game.GameState
@@ -398,6 +399,33 @@ class GameViewModelTest {
         assertEquals(game.state.winner == 0, row.totals.gamesWon == 1)
         assertEquals(game.state.players[0].captures, row.totals.captures)
         assertEquals(1, records.writes.value)
+    }
+
+    /** A game of four people at this phone, played out by its seed: whoever wins is a person. */
+    private fun TestScope.playedOut(records: GameRecordRepository): GameViewModel {
+        val viewModel = started(0, humans = true, records = records)
+        while (!viewModel.state.isFinished) {
+            when (val phase = viewModel.state.phase) {
+                is TurnPhase.AwaitingMove -> viewModel.move(phase.moves.first().pawn)
+                else -> viewModel.roll()
+            }
+            runCurrent()
+        }
+        runCurrent()
+        return viewModel
+    }
+
+    @Test
+    fun `a win that tops the board as it stood is marked for Game Over - one that doesn't, or on an empty board, isn't`() = runTest(dispatcher) {
+        // An empty board has nothing to top: the game's own row doesn't count.
+        assertNull(playedOut(GameRecordRepository(InMemoryGameResultDao())).newTopScore.value)
+
+        val slow = GameRecordRepository(InMemoryGameResultDao()).apply { mergeCloud(listOf(cloudRecord("slow", at = 5L, turns = 999))) }
+        val topped = playedOut(slow)
+        assertEquals(NewTopScore(START, setOf(assertNotNull(topped.state.winner))), topped.newTopScore.value)
+
+        val fast = GameRecordRepository(InMemoryGameResultDao()).apply { mergeCloud(listOf(cloudRecord("fast", at = 5L, turns = 1))) }
+        assertNull(playedOut(fast).newTopScore.value)
     }
 
     @Test

@@ -1,7 +1,12 @@
 package net.zodac.ludoplus.ui.game
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import kotlin.random.Random
@@ -133,6 +138,21 @@ class GameOverTest : UiTest() {
             .assertExists()
         compose.onNode(hasText("4th") and hasText("Pip") and hasText("Finished in 1h 13m") and hasText("1 of 4 pawns home, 1 capture, 6 captured"))
             .assertExists()
+    }
+
+    @Test
+    fun `a winner whose score tops the board wears the band - read with their card - and no one else does`() = uiTest(TestScreen(411, 891)) {
+        var topSeats by mutableStateOf(setOf(1))
+        showcase.show {
+            CompositionLocalProvider(LocalPlatformServices provides SilentPlatformServices) {
+                LudoPlusTheme { GameOverScreen(finished, onBackToMenu = {}, onPlayAgain = {}, onReviewBoard = {}, celebrate = false, newTopScoreSeats = topSeats) }
+            }
+        }
+        compose.onNode(hasText("New top score") and hasText("Winner") and hasText("Gambit")).assertExists()
+        compose.onAllNodesWithText("New top score", useUnmergedTree = true).assertCountEquals(1)
+
+        topSeats = emptySet()
+        compose.onAllNodesWithText("New top score", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test

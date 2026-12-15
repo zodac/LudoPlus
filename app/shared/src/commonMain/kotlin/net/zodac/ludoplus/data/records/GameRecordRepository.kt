@@ -10,7 +10,6 @@ import kotlinx.coroutines.withContext
 import net.zodac.ludoplus.game.nowEpochMillis
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.LeaderboardRanking
-import net.zodac.ludoplus.model.PlayerType
 import net.zodac.ludoplus.model.playerNameKey
 import net.zodac.ludoplus.model.storedIdOf
 import net.zodac.ludoplus.game.StartedGame
@@ -57,8 +56,7 @@ class GameRecordRepository(
         require(state.isFinished) { "Only a finished game is recorded" }
         val mySeat = game.guestSeat ?: game.mySeat
         val rows = game.players.mapIndexedNotNull { index, player ->
-            val atThisPhone = if (game.guestSeat != null) index == game.guestSeat else player.type == PlayerType.HUMAN
-            if (!atThisPhone) return@mapIndexedNotNull null
+            if (!game.isPlayedHere(index)) return@mapIndexedNotNull null
             val side = state.players[index]
             val place = requireNotNull(state.placeOf(index)) { "Player $index isn't placed" }
             GameResult(
@@ -99,6 +97,18 @@ class GameRecordRepository(
             LeaderboardRanking.MOST_SQUARES_MOVED -> dao.leaderboardBySquaresMoved(gameMode.id, playerCount, limit = pageSize, offset = pageIndex * pageSize)
             LeaderboardRanking.MOST_SQUARES -> dao.leaderboardBySquares(gameMode.id, playerCount, limit = pageSize, offset = pageIndex * pageSize)
         }
+
+    /**
+     * The best score on [gameMode]'s Leaderboard for games of [playerCount], by its [GameMode.ranking]: null if it has
+     * none, or only wins from before the squares walked were kept.
+     */
+    suspend fun bestScore(gameMode: GameMode, playerCount: Int): Int? = leaderboard(gameMode, playerCount, pageIndex = 0, pageSize = 1).firstOrNull()?.let { row ->
+        when (gameMode.ranking) {
+            LeaderboardRanking.FEWEST_TURNS -> row.turns
+            LeaderboardRanking.MOST_SQUARES_MOVED -> row.squaresMoved
+            LeaderboardRanking.MOST_SQUARES -> row.squares
+        }
+    }
 
     /**
      * Opens the database with a read, so it is migrated to this build's schema now: throws whatever the opening does (a
