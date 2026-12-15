@@ -164,9 +164,11 @@ Every sync merges; nothing is picked or thrown away.
 - **The write** reopens the snapshot and merges with anything committed since the read (`RESOLUTION_POLICY_MANUAL`,
     up to 10 retries). It writes only if this device added something, and before posting wins.
 - **A sync with nothing to do costs no rows.** The save is still read from the service, but one matching the hash of
-    what this device left there isn't decoded, and with `CloudSaveStore.changeStamp` unchanged too (the writes
-    `GameRecordRepository` has made, and the save's other parts) no row is read and nothing is written. It is kept in memory, so
-    each launch's first sync does it all.
+    what this device left there isn't decoded, and with `CloudSaveStore.changeStamp` unchanged too (a digest of
+    `GameResultDao.fingerprint`, one query's count, sum, and last id over the records, with the records' reset, and the
+    save's other parts, less the time played) no row is read and nothing is written. Both are kept on disk
+    (`OnlineSettingsRepository.cloudSynced`, wiped by another account's switch), so a relaunch with nothing new on either
+    side writes nothing either.
 - **When.** A new unlock syncs at once, as Play announces it. An update with only counters or progress waits while the
     game screen is up (`requestOutsideGame` on `AppContainer.syncRequests`, the app's one `OnlineSyncRequests`): a
     finished game, leaving the screen, and going to the background each ask for a sync anyway.
