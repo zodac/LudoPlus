@@ -68,6 +68,13 @@ class InMemoryGameResultDao(finishedGame: Boolean = false) : GameResultDao {
 
     override suspend fun count(): Int = rows.size
 
+    override suspend fun fingerprint(): RecordsFingerprint = RecordsFingerprint(
+        records = rows.size,
+        endTimes = rows.sumOf { it.endedAtEpochMillis.toDouble() },
+        lastId = rows.maxOfOrNull { it.id } ?: 0,
+        resetAt = 0,
+    )
+
     override suspend fun hasAny(): Boolean = rows.isNotEmpty()
 
     override suspend fun clearAll() = rows.clear()

@@ -21,7 +21,6 @@ import net.zodac.ludoplus.model.Achievement
 import net.zodac.ludoplus.model.BoardGeometry
 import net.zodac.ludoplus.model.GameMode
 import net.zodac.ludoplus.model.ProgressStyle
-import okio.ByteString
 import okio.ByteString.Companion.toByteString
 
 /**
@@ -50,7 +49,8 @@ import okio.ByteString.Companion.toByteString
  * match ([OnlineSettingsRepository.cloudSavedAt]). A different account's switch wipes all of it here first, and waits
  * for the service to answer about the save too. A save written by a newer app is merged in but never written over, and
  * one too large to read here ([DecodedSave.TooLarge]) is left as it is, counted as the service not being reached. A save
- * unchanged since this device left it isn't read again, and is written only once something here has changed.
+ * unchanged since this device left it isn't read again, and is written only once something here has changed - a
+ * relaunch too, as where it was left is kept on disk ([OnlineSettingsRepository.cloudSynced]).
  * Another device's counts can carry a counter past a target neither reached alone: those achievements are unlocked
  * quietly here, and so reach the service, whose own pop-up announces them.
  *
@@ -138,7 +138,7 @@ class OnlineSync(
      */
     suspend fun needsSyncOnLeaving(): Boolean = lock.withLock {
         val store = cloudSave ?: return true
-        settledForAccount() == null || synced?.stamp != store.changeStamp()
+        settledForAccount() == null || settings.cloudSynced()?.stamp != store.changeStamp()
     }
 
     /**
@@ -165,14 +165,15 @@ class OnlineSync(
         val cloud = cloudSave?.let { services.readCloudSave(::mergeSaves) }
         val switched = settings.syncedAccount.first().let { it != null && it != account.accountKey }
         val found = (cloud as? CloudSaveRead.Found)?.bytes
+        val synced = settings.cloudSynced()
         // The save as this device left it holds nothing new, so isn't read: the most a sync can cost, for every row.
-        val alreadyMerged = found != null && withContext(Dispatchers.Default) { synced?.isSave(account.accountKey, found) } == true
+        val alreadyMerged = found != null && synced != null && withContext(Dispatchers.Default) { synced.isSave(account.accountKey, found) }
         val decoded = if (found == null || alreadyMerged) null else withContext(Dispatchers.Default) { CloudSaveCodec.read(found) }
         val tooLarge = decoded == DecodedSave.TooLarge
         if (switched && (cloud == CloudSaveRead.Failed || tooLarge)) return 0.also { mutableUnreachable.value = true }
 
         if (switched) {
-            synced = null
+            settings.setCloudSynced(null)
             store.locked { store.resetAll() }
             cloudSave?.wipe()
         }
@@ -213,7 +214,7 @@ class OnlineSync(
         val saved = when {
             cloudSave == null -> true
             cloud == CloudSaveRead.Failed || tooLarge -> false
-            alreadyMerged && synced?.stamp == cloudSave.changeStamp() -> true.also { settings.setCloudSavedAt(account.accountKey, now()) }
+            alreadyMerged && synced.stamp == cloudSave.changeStamp() -> true.also { settings.setCloudSavedAt(account.accountKey, now()) }
             else -> saveToCloud(cloudSave, account.accountKey, found, remoteSave)
         }
         step(SyncStep.LEADERBOARDS)
@@ -238,9 +239,6 @@ class OnlineSync(
         if (sent[achievement] == progress) return true
         return services.setProgress(achievement.id, progress).also { if (it) sent[achievement] = progress }
     }
-
-    /** Where the last [saveToCloud] left the save and this device, until another device's write or a change here moves on. */
-    private var synced: SyncedSave? = null
 
     /**
      * Writes this device's progress, merged with [remoteSave] (the save read as [found], if it was read), unless the two
@@ -273,7 +271,7 @@ class OnlineSync(
             }
         }
         settings.setCloudSavedAt(accountKey, now())
-        synced = onService?.let { SyncedSave(accountKey, withContext(Dispatchers.Default) { it.toByteString().sha256() }, stamp) }
+        settings.setCloudSynced(onService?.let { CloudSynced(accountKey, withContext(Dispatchers.Default) { saveHash(it) }, stamp) })
         return true
     }
 
@@ -345,10 +343,11 @@ class OnlineSyncRequests {
     }
 }
 
-/** A cloud save's contents ([save], hashed) in [accountKey], and this device's [CloudSaveStore.changeStamp] as it was read for it. */
-private class SyncedSave(val accountKey: String, val save: ByteString, val stamp: Any) {
-    fun isSave(accountKey: String, bytes: ByteArray): Boolean = accountKey == this.accountKey && bytes.toByteString().sha256() == save
-}
+/** [bytes]' [CloudSynced.saveHash]. */
+private fun saveHash(bytes: ByteArray): String = bytes.toByteString().sha256().hex()
+
+/** Whether [bytes] are this save, in [accountKey]. */
+private fun CloudSynced.isSave(accountKey: String, bytes: ByteArray): Boolean = accountKey == this.accountKey && saveHash(bytes) == saveHash
 
 /**
  * The parts of an [OnlineSync.reconcile], in the order it takes them, as the Settings card names them; the

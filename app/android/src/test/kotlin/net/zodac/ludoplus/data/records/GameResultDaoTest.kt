@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -79,6 +80,20 @@ class GameResultDaoTest {
         dao.clearAll()
         assertEquals(0, dao.count())
         assertEquals(false, dao.hasAny())
+    }
+
+    @Test
+    fun `the fingerprint moves with every row added or deleted - and reads the same with none`() = runBlocking {
+        assertEquals(RecordsFingerprint(records = 0, endTimes = 0.0, lastId = 0, resetAt = 0), dao.fingerprint())
+        dao.insertGame(rows.take(2))
+        val two = dao.fingerprint()
+        assertEquals(RecordsFingerprint(records = 2, endTimes = 3.0, lastId = 2, resetAt = 0), two)
+        assertEquals(two, dao.fingerprint())
+        dao.insertGame(rows.drop(2).take(1))
+        val three = dao.fingerprint()
+        assertNotEquals(two, three)
+        dao.deleteThrough(1)
+        assertNotEquals(three, dao.fingerprint())
     }
 
     @Test

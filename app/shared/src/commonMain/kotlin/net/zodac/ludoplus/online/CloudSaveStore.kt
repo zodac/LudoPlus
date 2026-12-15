@@ -7,6 +7,7 @@ import net.zodac.ludoplus.data.records.GameRecordRepository
 import net.zodac.ludoplus.data.settings.SettingsRepository
 import net.zodac.ludoplus.game.AchievementEngine
 import net.zodac.ludoplus.model.AchievementCounter
+import okio.ByteString.Companion.encodeUtf8
 
 /**
  * This device's side of a [CloudSave]: read it whole, or merge a save into it store by store. Each merge follows
@@ -18,10 +19,10 @@ interface CloudSaveStore {
     suspend fun snapshot(): CloudSave
 
     /**
-     * What changes whenever [snapshot] would, for comparing: the same stamp twice means nothing has changed between them.
-     * It may be far cheaper to read than the [snapshot].
+     * What changes whenever [snapshot] would, for comparing: the same stamp twice, in one launch or two, means nothing has
+     * changed between them. It may be far cheaper to read than the [snapshot].
      */
-    suspend fun changeStamp(): Any = snapshot()
+    suspend fun changeStamp(): String = digest(CloudSaveCodec.canonicalText(snapshot()))
 
     suspend fun mergeSettings(save: CloudSave)
 
@@ -52,8 +53,11 @@ class LocalCloudSave(
      * The [snapshot] but for the records and their reset, which aren't read, every row of them, just to see that none has changed, and
      * the time played, which moves every few minutes: it goes with the next save that has something else to send.
      */
-    override suspend fun changeStamp(): Any = records.writes.value to withoutRecords().let { save ->
-        save.copy(achievements = save.achievements.copy(deviceCounters = save.achievements.deviceCounters.mapValues { (_, counters) -> counters - AchievementCounter.PLAY_SECONDS.id }))
+    override suspend fun changeStamp(): String {
+        val save = withoutRecords().let { save ->
+            save.copy(achievements = save.achievements.copy(deviceCounters = save.achievements.deviceCounters.mapValues { (_, counters) -> counters - AchievementCounter.PLAY_SECONDS.id }))
+        }
+        return digest("${records.fingerprint()}\n${CloudSaveCodec.canonicalText(save)}")
     }
 
     private suspend fun withoutRecords() = CloudSave(
@@ -77,6 +81,9 @@ class LocalCloudSave(
         inProgressGame.wipe()
     }
 }
+
+/** [text]'s SHA-256, in hex: short enough to keep on disk. */
+private fun digest(text: String): String = text.encodeUtf8().sha256().hex()
 
 /**
  * The parts of a merge, in the order every merge takes them: a progress file's ([ProgressTransfer], [ImportStep.merge]),

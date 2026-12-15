@@ -84,6 +84,15 @@ interface GameResultDao {
     @Query("SELECT COUNT(*) FROM results")
     suspend fun count(): Int
 
+    /**
+     * What moves with every row added or deleted, for the cloud save's change stamp: read in one query, rather than every
+     * row. Its [RecordsFingerprint.resetAt] is always 0: the reset isn't in this table.
+     */
+    @Query(
+        "SELECT COUNT(*) AS records, TOTAL(endedAtEpochMillis) AS endTimes, COALESCE(MAX(id), 0) AS lastId, 0 AS resetAt FROM results",
+    )
+    suspend fun fingerprint(): RecordsFingerprint
+
     /** Whether there's any row at all: read up to the first, not counted. */
     @Query("SELECT EXISTS(SELECT 1 FROM results)")
     suspend fun hasAny(): Boolean

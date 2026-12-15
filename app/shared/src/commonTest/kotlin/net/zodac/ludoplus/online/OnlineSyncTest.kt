@@ -85,7 +85,10 @@ private class SyncServices(account: String?, var remote: Set<String>? = emptySet
 /** This device's side of the cloud save, in memory: merged in by the same rules the real stores follow. */
 private class SyncCloudSave(var local: CloudSave = CloudSave()) : CloudSaveStore {
     var wipes = 0
-    override suspend fun snapshot(): CloudSave = local
+    /** How many times the whole of it was read, every row: the [changeStamp] doesn't. */
+    var snapshots = 0
+    override suspend fun snapshot(): CloudSave = local.also { snapshots++ }
+    override suspend fun changeStamp(): String = CloudSaveCodec.canonicalText(local)
     /** Each part merged in alone, in the order it was asked for. */
     val merged = mutableListOf<String>()
     private fun mergeIn(part: String, save: CloudSave) {
@@ -374,6 +377,61 @@ class OnlineSyncTest {
         sync(services, InMemoryAchievementStore(state()), settings, cloudSave = SyncCloudSave(CloudSave(records = records("phone")))).reconcile()
         assertTrue(services.cloudWrites.isEmpty())
         assertEquals(now, settings.cloudSavedAt("ann").first())
+    }
+
+    @Test
+    fun `a relaunch with nothing changed on either side reads no rows - merges nothing - and writes nothing`() = runTest {
+        val settings = OnlineSettingsRepository(InMemoryPreferences())
+        val services = SyncServices("ann")
+        val local = SyncCloudSave(CloudSave(records = records("phone")))
+        sync(services, InMemoryAchievementStore(state()), settings, cloudSave = local).reconcile()
+        assertEquals(1, services.cloudWrites.size)
+        assertEquals(1, local.snapshots)
+
+        // Each launch starts a new sync, with only what's on disk to go on.
+        sync(services, InMemoryAchievementStore(state()), settings, cloudSave = local).reconcile()
+        sync(services, InMemoryAchievementStore(state()), settings, cloudSave = local).reconcile()
+        assertEquals(1, services.cloudWrites.size)
+        assertEquals(1, local.snapshots)
+        assertEquals(emptyList(), local.merged)
+        assertEquals(now, settings.cloudSavedAt("ann").first())
+    }
+
+    @Test
+    fun `a relaunch after a change here writes it - and one after another device's write reads it`() = runTest {
+        val settings = OnlineSettingsRepository(InMemoryPreferences())
+        val services = SyncServices("ann")
+        val local = SyncCloudSave(CloudSave(records = records("phone")))
+        sync(services, InMemoryAchievementStore(state()), settings, cloudSave = local).reconcile()
+
+        local.local = local.local.copy(records = local.local.records + cloudRecord("game", at = 20L))
+        sync(services, InMemoryAchievementStore(state()), settings, cloudSave = local).reconcile()
+        assertEquals(2, services.cloudWrites.size)
+        assertEquals(setOf("phone", "game"), services.saved?.records?.map { it.uuidLabel }?.toSet())
+
+        services.cloud = found(CloudSaveMerge.merge(checkNotNull(services.saved), CloudSave(records = records("tablet"))))
+        sync(services, InMemoryAchievementStore(state()), settings, cloudSave = local).reconcile()
+        assertEquals(setOf("phone", "game", "tablet"), local.local.records.map { it.uuidLabel }.toSet())
+    }
+
+    @Test
+    fun `a relaunch reads an account's save again once another account has wiped this device`() = runTest {
+        val settings = OnlineSettingsRepository(InMemoryPreferences())
+        val services = SyncServices("ann").apply { cloud = found(CloudSave(records = records("ann's game"))) }
+        val local = SyncCloudSave()
+        sync(services, InMemoryAchievementStore(state()), settings, cloudSave = local).reconcile()
+        val anns = services.cloud
+
+        services.mutableState.value = GameServicesState.SignedIn(OnlineAccount("bob", null, "bob"))
+        services.cloud = CloudSaveRead.Empty
+        sync(services, InMemoryAchievementStore(state()), settings, cloudSave = local).reconcile()
+        assertEquals(1, local.wipes)
+        assertEquals(null, settings.cloudSynced()?.takeIf { it.accountKey == "ann" })
+
+        services.mutableState.value = GameServicesState.SignedIn(OnlineAccount("ann", null, "ann"))
+        services.cloud = anns
+        sync(services, InMemoryAchievementStore(state()), settings, cloudSave = local).reconcile()
+        assertEquals(setOf("ann's game"), local.local.records.map { it.uuidLabel }.toSet())
     }
 
     @Test

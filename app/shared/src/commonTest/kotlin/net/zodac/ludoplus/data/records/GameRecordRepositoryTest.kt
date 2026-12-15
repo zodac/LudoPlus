@@ -3,6 +3,7 @@ package net.zodac.ludoplus.data.records
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
@@ -259,6 +260,29 @@ class GameRecordRepositoryTest {
         repository.mergeCloud(emptyList(), resetAt = 150)
         assertEquals(200, repository.resetAt())
         assertEquals(writes, repository.writes.value)
+    }
+
+    @Test
+    fun `every change moves the fingerprint on - and a read or a merge with nothing new doesn't`() = runTest {
+        val repository = GameRecordRepository(InMemoryGameResultDao())
+        val prints = mutableListOf(repository.fingerprint())
+        repository.recordGame(game(order = listOf(0, 1, 2, 3)), endedAtEpochMillis = 100)
+        prints += repository.fingerprint()
+        repository.mergeCloud(listOf(cloudRecord("tablet", at = 300)))
+        prints += repository.fingerprint()
+        repository.reset(atEpochMillis = 400)
+        prints += repository.fingerprint()
+        // No row left to drop, but the reset still goes with the save.
+        repository.reset(atEpochMillis = 500)
+        prints += repository.fingerprint()
+        repository.wipe()
+        prints += repository.fingerprint()
+        for ((before, after) in prints.zipWithNext()) assertNotEquals(before, after)
+        repository.mergeCloud(emptyList())
+        repository.cloudRecords()
+        repository.statistics()
+        repository.hasFinishedGame()
+        assertEquals(prints.last(), repository.fingerprint())
     }
 
     @Test

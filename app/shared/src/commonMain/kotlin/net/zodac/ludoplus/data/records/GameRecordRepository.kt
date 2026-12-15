@@ -130,6 +130,9 @@ class GameRecordRepository(
         return row.score?.let { UnpostedWin(it, checkNotNull(row.newestEpochMillis)) }
     }
 
+    /** What changes whenever [cloudRecords] or [resetAt] would, read without reading the rows - see [GameResultDao.fingerprint]. */
+    suspend fun fingerprint(): RecordsFingerprint = dao.fingerprint().copy(resetAt = resets.resetAt())
+
     /** Every record, oldest first: what the cloud save and a progress file hold. */
     suspend fun cloudRecords(): List<GameResult> = dao.all()
 

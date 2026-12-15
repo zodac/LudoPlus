@@ -62,18 +62,31 @@ object CloudSaveCodec {
     private const val FLAG_WON = 8
 
     fun encode(save: CloudSave): ByteArray {
-        val json = buildJsonObject {
-            // Never below this app's: what's written is this app's format, whichever save it was merged from.
-            put("version", maxOf(save.version, VERSION))
-            put("achievements", encode(save.achievements))
-            put("records", encodeRecords(save.records))
-            put("recordsReset", save.recordsResetAt)
-            put("settings", JsonObject(save.settings.mapValues { (_, stamped) -> stamped(stamped, ::encodeSetting) }))
-            put("game", stamped(save.inProgressGame) { game -> game?.let(::JsonString) ?: JsonNull })
-        }
         val gzipped = Buffer()
-        GzipSink(gzipped).buffer().use { it.writeUtf8(json.toJson()) }
+        GzipSink(gzipped).buffer().use { it.writeUtf8(toJson(save).toJson()) }
         return gzipped.readByteArray()
+    }
+
+    /**
+     * [save] as text that is the same, launch after launch, for the same contents: the JSON [encode] writes, with every
+     * object's keys sorted, as a map's order may differ between two reads of the same data.
+     */
+    internal fun canonicalText(save: CloudSave): String = toJson(save).sortedKeys().toJson()
+
+    private fun JsonValue.sortedKeys(): JsonValue = when (this) {
+        is JsonObject -> JsonObject(fields.entries.sortedBy { it.key }.associate { (key, value) -> key to value.sortedKeys() })
+        is JsonArray -> JsonArray(items.map { it.sortedKeys() })
+        else -> this
+    }
+
+    private fun toJson(save: CloudSave): JsonObject = buildJsonObject {
+        // Never below this app's: what's written is this app's format, whichever save it was merged from.
+        put("version", maxOf(save.version, VERSION))
+        put("achievements", encode(save.achievements))
+        put("records", encodeRecords(save.records))
+        put("recordsReset", save.recordsResetAt)
+        put("settings", JsonObject(save.settings.mapValues { (_, stamped) -> stamped(stamped, ::encodeSetting) }))
+        put("game", stamped(save.inProgressGame) { game -> game?.let(::JsonString) ?: JsonNull })
     }
 
     /** The save in [bytes], or null if this app can't read it, for whichever reason [read] gives. */
