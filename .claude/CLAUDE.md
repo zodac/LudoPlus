@@ -65,7 +65,7 @@ them all home first. Releasing from 1.0.0 (2026-11-18).
 - **Linter rules** (Android lint, actionlint, ShellCheck, hadolint, and markdownlint) come from the
     `code-quality-config` submodule (`github.com/zodac/code-quality-config`, pinned to a release tag; the monthly update
     moves it to the newest). Never edit them here: a rule change goes to that repo. Workflows, shell scripts,
-    Dockerfiles, and Markdown (all but `RELEASE_NOTES.md`) have their own linters (`.github/scripts/lint_*.sh`, CI's
+    Dockerfiles, and Markdown (all but `RELEASE_NOTES.md`) are linted by the gate (`.github/scripts/lint_and_tests.sh`, CI's
     `lint.yml`).
 - **Pure core.** The game logic (`model/`, `game/`) is pure and unit-tested. Every per-mode rule is a `GameMode`
     field, never `if (mode == X)`.

@@ -1,7 +1,7 @@
 name: Update dependencies
 
 # Once a month (and on demand), runs .github/scripts/update_dependency_versions.sh - every Gradle
-# dependency, the Android SDK platform, the NDK, the JDK, the sandbox image's pins, the linter images, and the
+# dependency, the Android SDK platform, the NDK, the JDK, the sandbox image's pins, and the
 # code-quality-config and ai-sandbox submodules (each to its newest tag) -
 # then re-runs the same gates the release workflow applies, plus the shared tests on the JVM. Only if everything
 # passes is the result committed to main and a release started; a failure anywhere leaves main untouched (the run just
@@ -16,11 +16,10 @@ name: Update dependencies
 # both designed around here:
 #   - It may not change files under .github/workflows/. So no version the update moves lives in a
 #     workflow: the JDK comes from the Gradle toolchain file and the SDK packages from
-#     gradle/android-sdk.properties, both read at run time (.github/actions/build-setup), and the linter
-#     images are pinned in .github/scripts/lint_*.sh (the NDK, like the SDK packages, comes from
-#     gradle/android-sdk.properties). The one thing left in workflow files is
-#     the actions' own versions (each a commit pin, `@<sha> # vX.Y.Z`): the script runs with --no-workflow-edits, so newer
-#     ones are only listed in the run summary, to apply by running the script locally.
+#     gradle/android-sdk.properties, both read at run time (.github/actions/build-setup), and the linters'
+#     versions from code-quality-config. The one thing left in workflow files is the actions' own versions
+#     (each a commit pin, `@<sha> # vX.Y.Z`): with ACTIONS_APPLY=false in code-quality-config-overrides/update.conf,
+#     newer ones are only listed in the run summary, to apply by running the script locally.
 #   - A push made with it never triggers other workflows (which is what stops android-release.yml's own
 #     version-bump commit from looping). So after pushing, this starts android-release.yml explicitly - a
 #     workflow_dispatch is the one event GITHUB_TOKEN is allowed to trigger. That run releases the
@@ -82,20 +81,20 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           # The script writes each change it made here ("what: old → new"): the commit message body.
           UPDATE_SUMMARY_FILE: ${{ runner.temp }}/dependency-update/update-summary.txt
-          # ...and each update it found but did not apply (newer actions) here.
+          # ...and each update it found but did not apply (newer actions, new major versions of images) here.
           UPDATE_NOTES_FILE: ${{ runner.temp }}/update-notes.txt
         run: |
           mkdir -p "$RUNNER_TEMP/dependency-update"
-          .github/scripts/update_dependency_versions.sh --no-workflow-edits
+          .github/scripts/update_dependency_versions.sh
 
-      - name: Report actions to update by hand
+      - name: Report versions to update by hand
         if: always()
         run: |
           if [ -s "$RUNNER_TEMP/update-notes.txt" ]; then
             {
               echo "## Available but not applied"
               echo
-              echo "GITHUB_TOKEN may not edit workflow files - run \`.github/scripts/update_dependency_versions.sh\` locally to apply these:"
+              echo "New major versions, and new versions of GitHub Actions. For the actions, run \`ACTIONS_APPLY_NOW=true .github/scripts/update_dependency_versions.sh actions\` locally: GITHUB_TOKEN may not edit workflow files."
               echo
               sed 's/^/- /' "$RUNNER_TEMP/update-notes.txt"
               echo
@@ -136,15 +135,10 @@ jobs:
         if: steps.changes.outputs.changed == 'true'
         run: .github/scripts/resolve_dependencies.sh
 
-      # The workflows, shell scripts, Dockerfiles, and Markdown, as lint.yml checks them: also exercises a freshly bumped linter
-      # image, or code-quality-config's rules at a new tag, before either is committed.
-      - name: Lint workflows, shell scripts, Dockerfiles, and Markdown
+      # The gate, as lint.yml runs it: also exercises the linters and rules of code-quality-config at a new tag before that is committed.
+      - name: Run the gate
         if: steps.changes.outputs.changed == 'true'
-        run: |
-          .github/scripts/lint_workflows.sh
-          .github/scripts/lint_shell_scripts.sh
-          .github/scripts/lint_dockerfiles.sh
-          .github/scripts/lint_markdown.sh
+        run: .github/scripts/lint_and_tests.sh
 
       # Everything the update changed, binary files (the wrapper jar) included, as one patch against the base commit.
       - name: Make the patch

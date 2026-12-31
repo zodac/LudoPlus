@@ -36,11 +36,11 @@ failure stops what follows.
     builds are clean. Anything else is new: fix it.
 
 After changing a workflow, a shell script (`*.sh`, `.githooks/`), a Dockerfile, or a Markdown file (`RELEASE_NOTES.md`
-aside), also run its linter (CI's `lint.yml` runs all four). Each runs from a pinned Docker image, with its rules from
-the `code-quality-config` submodule:
+aside), also run the gate, as CI's `lint.yml` does. Its linters run in pinned Docker images, and come with their rules
+from the `code-quality-config` submodule. Name the steps to run only those (`--list` shows them):
 
 ```sh
-.github/scripts/lint_workflows.sh && .github/scripts/lint_shell_scripts.sh && .github/scripts/lint_dockerfiles.sh && .github/scripts/lint_markdown.sh
+.github/scripts/lint_and_tests.sh
 ```
 
 ## While iterating

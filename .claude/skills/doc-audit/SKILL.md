@@ -52,7 +52,7 @@ List each doc's headings (`grep -n '^#' <doc>`) and read what the change touched
 
 ```sh
 python3 -I .claude/skills/doc-audit/stale_refs.py && python3 -I .claude/skills/doc-audit/section_refs.py
-.github/scripts/lint_markdown.sh
+.github/scripts/lint_and_tests.sh markdown
 ```
 
 Both scans at 0, and markdownlint clean (150-character lines). Report each fact that was wrong and what it is now,

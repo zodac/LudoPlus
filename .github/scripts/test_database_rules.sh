@@ -7,7 +7,7 @@
 #               no real Firebase project is touched. Runs in Node's official Docker image (as root, which installs
 #               the Java the emulator needs), with the packages pinned in firebase/tests/package-lock.json.
 #
-#               The image is pinned HERE, like actionlint's in lint_workflows.sh.
+#               The monthly update moves the image, within its major version.
 #
 # Usage:        .github/scripts/test_database_rules.sh      (from the repository root)
 #

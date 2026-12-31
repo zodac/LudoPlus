@@ -17,6 +17,7 @@ on:
       - "**.md"
       - ".gitmodules"
       - "code-quality-config"
+      - "code-quality-config-overrides/**"
       - "firebase/**"
   workflow_dispatch:
 
@@ -33,21 +34,5 @@ jobs:
           submodules: true
           persist-credentials: false
 
-      - name: Lint workflows
-        run: .github/scripts/lint_workflows.sh
-
-      - name: Lint shell scripts
-        if: ${{ !cancelled() }}
-        run: .github/scripts/lint_shell_scripts.sh
-
-      - name: Lint Dockerfiles
-        if: ${{ !cancelled() }}
-        run: .github/scripts/lint_dockerfiles.sh
-
-      - name: Lint Markdown
-        if: ${{ !cancelled() }}
-        run: .github/scripts/lint_markdown.sh
-
-      - name: Test the database rules
-        if: ${{ !cancelled() }}
-        run: .github/scripts/test_database_rules.sh
+      - name: Run the gate
+        run: .github/scripts/lint_and_tests.sh

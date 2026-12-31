@@ -152,7 +152,7 @@ minutes in the sandbox.
     - It reaches every session as an `ENV` (the sandbox keeps the image environment), and `emulator.sh` falls back to `${EMULATOR_API:-37.0}`.
 - **It tracks compileSdk's API level**: the newest stable Google APIs image of that level. There's usually no image for
     minor releases (none for 37.2).
-- **`update_dependency_versions.sh`'s `sync_emulator_api` keeps it there.**
+- **The monthly update keeps it there (`sync_emulator_api` in `code-quality-config/scripts/android/sdk.sh`).**
     - It moves the Dockerfile value and the fallback together.
     - It fails if they disagree, if the image isn't stable, or if a compileSdk-level image exists but isn't used. It only
         warns if none exists yet.
