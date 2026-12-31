@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.29
 # LudoPlus's layer of the sandbox image: the toolchains this project needs, on top of the shared
 # ai-sandbox base (Debian 13, nested Docker, Node, git, gh, jq, python3 - ai-sandbox/image/base/).
 # Claude Code and the sandbox scripts are added ABOVE this layer by ai-sandbox/image/final/, so a
@@ -87,7 +87,7 @@ ARG BASE_IMAGE
 # A global ARG, because two stages need it: the emulator stage installs its image, and the runtime stage
 # makes the virtual device and exports it as ENV (which reaches every session as-is). CI's emulator reads
 # this line too (ci_emulator.sh).
-ARG EMULATOR_API=37.0
+ARG EMULATOR_API=37.2
 
 # ── Toolchain source stage (its payload is copied into the base) ──────────────
 # Only mined for its self-contained toolchain directory; none of its base OS reaches the final image.
@@ -211,15 +211,15 @@ RUN set -eux; \
 # in a container); its AppRun runs the tool named by the link it was called through, so the runtime
 # stage's `magick` link is `magick`.
 FROM fetch AS imagemagick
-ENV IMAGEMAGICK_VERSION=7.1.2-35
-ENV IMAGEMAGICK_SHA256=f111044ed06b68cfb478df724c5a32d35145afa21073242f888d234a2f8cc002
+ENV IMAGEMAGICK_VERSION=7.1.2-39
+ENV IMAGEMAGICK_SHA256=ac41264692adfcb9745cf8d4ef3d0bda0434f1dd7171b86dfad606eb7c787ea1
 # --appimage-extract unpacks into the working directory.
 WORKDIR /opt
 # pipefail is set: the stage inherits fetch's SHELL, which hadolint does not follow.
 # hadolint ignore=DL4006
 RUN set -eux; \
     curl -fsSL -o /tmp/magick.AppImage \
-        "https://github.com/ImageMagick/ImageMagick/releases/download/${IMAGEMAGICK_VERSION}/ImageMagick-${IMAGEMAGICK_VERSION}-gcc-x86_64.AppImage"; \
+        "https://github.com/ImageMagick/ImageMagick/releases/download/${IMAGEMAGICK_VERSION}/ImageMagick-${IMAGEMAGICK_VERSION}-x86_64.AppImage"; \
     echo "${IMAGEMAGICK_SHA256}  /tmp/magick.AppImage" | sha256sum -c -; \
     chmod +x /tmp/magick.AppImage; \
     /tmp/magick.AppImage --appimage-extract > /dev/null; \
@@ -256,7 +256,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN --mount=type=cache,id=playwright-apt-cache,target=/var/cache/apt,sharing=locked --mount=type=cache,id=playwright-npm,target=/root/.npm,sharing=locked \
     apt-get update \
     && apt-mark showmanual | sort > /tmp/before \
-    && npx --yes playwright@1.65.2 install-deps chromium \
+    && npx --yes playwright@1.66.1 install-deps chromium \
     && apt-mark showmanual | sort | comm -13 /tmp/before - > /playwright-packages.txt \
     && test -s /playwright-packages.txt
 
@@ -343,7 +343,7 @@ ENV JAVA_HOME=/opt/java/openjdk \
 # BEGIN DEBIAN PACKAGES
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get update && apt-get install -yqq --no-install-recommends \
-        ffmpeg="7:7.1.5-0+deb13u1" \
+        ffmpeg="7:7.1.6-0+deb13u1" \
         fontconfig="2.15.0-2.3" \
         python3-fonttools="4.57.0-1+deb13u1"
 # END DEBIAN PACKAGES

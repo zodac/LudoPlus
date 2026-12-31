@@ -31,7 +31,7 @@ set -euo pipefail
 # EMULATOR_API comes from the image (ai-sandbox-configuration/Dockerfile ENV), where it is chosen - it follows compileSdk - and
 # the value here is only the fallback for a shell without it. The dependency update script keeps the two in
 # step with each other and with compileSdk.
-api="${EMULATOR_API:-37.0}"
+api="${EMULATOR_API:-37.2}"
 avd_name="${EMULATOR_AVD_NAME:-sandbox-api${api}}"
 image="system-images;android-${api};google_apis;x86_64"
 memory_mb="${EMULATOR_MEMORY_MB:-4096}"

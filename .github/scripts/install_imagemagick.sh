@@ -21,14 +21,14 @@
 # ------------------------------------------------------------------------------
 set -euo pipefail
 
-IMAGEMAGICK_VERSION="7.1.2-35"
-IMAGEMAGICK_SHA256="f111044ed06b68cfb478df724c5a32d35145afa21073242f888d234a2f8cc002"
+IMAGEMAGICK_VERSION="7.1.2-39"
+IMAGEMAGICK_SHA256="ac41264692adfcb9745cf8d4ef3d0bda0434f1dd7171b86dfad606eb7c787ea1"
 
 dir="${RUNNER_TEMP:?set by GitHub Actions}/imagemagick"
 mkdir -p "${dir}/bin"
 cd "${dir}"
 curl -fsSL --retry 3 -o magick.AppImage \
-    "https://github.com/ImageMagick/ImageMagick/releases/download/${IMAGEMAGICK_VERSION}/ImageMagick-${IMAGEMAGICK_VERSION}-gcc-x86_64.AppImage"
+    "https://github.com/ImageMagick/ImageMagick/releases/download/${IMAGEMAGICK_VERSION}/ImageMagick-${IMAGEMAGICK_VERSION}-x86_64.AppImage"
 echo "${IMAGEMAGICK_SHA256}  magick.AppImage" | sha256sum -c -
 chmod +x magick.AppImage
 ./magick.AppImage --appimage-extract > /dev/null
