@@ -904,7 +904,8 @@ Two apps from one source, one per way the app reaches players: product flavours 
 - **Dependencies.** `.github/workflows/update-dependencies.yml` bumps every pinned version monthly, re-runs the gates,
     commits `[Dependencies] Update dependency versions` and starts a release. It never moves targetSdk. The update and
     its gates run read-only, with no credentials in the checkout; a separate job that runs no build applies their patch,
-    pushes and starts the release.
+    pushes and starts the release. The Firebase packages of the rules' tests are updated by hand: `NETPLAY.md`, "Updating
+    the Firebase packages".
 - **The Gradle wrapper** pins `distributionSha256Sum`, which the update script moves with the version.
 - **Warnings are errors**: deprecated APIs, build-script warnings, and lint's `Deprecated`/`ObsoleteSdkInt`.
 - **Two known plugin warnings** can't be silenced. Revisit each on a plugin upgrade.

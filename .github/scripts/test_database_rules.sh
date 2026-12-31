@@ -7,7 +7,8 @@
 #               no real Firebase project is touched. Runs in Node's official Docker image (as root, which installs
 #               the Java the emulator needs), with the packages pinned in firebase/tests/package-lock.json.
 #
-#               The monthly update moves the image, within its major version.
+#               The monthly update moves the image, within its major version. The packages are updated by hand, and a new
+#               major can need a newer Java or Node than the ones here: .claude/NETPLAY.md, "Updating the Firebase packages".
 #
 # Usage:        .github/scripts/test_database_rules.sh      (from the repository root)
 #

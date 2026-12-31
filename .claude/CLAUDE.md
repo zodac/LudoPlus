@@ -43,7 +43,7 @@ them all home first. Releasing from 1.0.0 (2026-11-18).
 | Version | `VERSION` at the repo root (releases are on from 1.0.0). Only the maintainer changes it; never for a debug install |
 | Platforms | Android minSdk 26, targetSdk/compileSdk 37 (`gradle/android-sdk.properties`). Android only |
 | Stack | Kotlin Multiplatform, Compose Multiplatform, Material 3 (dark only), Navigation Compose, MVVM (`ViewModel` + `StateFlow`), DataStore (settings), Room (game records) |
-| Versions | `gradle/libs.versions.toml`, bumped monthly by CI (an entry tied to another is marked `# @update`); sandbox pins in `ai-sandbox-configuration/Dockerfile` |
+| Versions | `gradle/libs.versions.toml`, bumped monthly by CI (an entry tied to another is marked `# @update`); `firebase/tests/` by hand (`NETPLAY.md`, "Updating the Firebase packages"); sandbox pins in `ai-sandbox-configuration/Dockerfile` |
 | Languages | English (`en-GB` base, British spelling) only for now: all player text in Compose resources (`I18N.md`), so translations can follow |
 | Licence | Proprietary, all rights reserved (`LICENSE`), source public read-only; no outside contributions. Third-party parts keep their own licences (the Sora font stays OFL) |
 | Sandbox | Claude runs in the Docker sandbox (`ai-sandbox/README.md`); an emulator boots on demand |

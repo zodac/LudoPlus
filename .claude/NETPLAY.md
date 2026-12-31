@@ -136,8 +136,8 @@ from the maintainer; slice 2 needs the Firebase project.
     under the `demo-ludoplus` project id: `.github/scripts/test_database_rules.sh`, in docker, and CI's `lint.yml` on a
     change under `firebase/`. The join code's alphabet and generation (`JoinCode`, slice 1). The claim itself is a
     transaction on `rooms/{code}/meta`, which the rules refuse once the code is taken (tested): `RelayNetplay` draws
-    another and tries again (slice 4). The test packages are pinned in `firebase/tests/package-lock.json`, outside the
-    monthly update for now.
+    another and tries again (slice 4). The test packages are pinned in `firebase/tests/`, and only updated by hand:
+    "Updating the Firebase packages".
 4. **Done** (2026-12-03): **the relay transport** (`netplay/RelayNetplay.kt`, play flavour): the seam over the
     database, as "The relay's shape" has it.
     - Hosting: signs in anonymously if it hasn't, takes away the room `hosts/{uid}` names (one left open), claims a code
@@ -426,3 +426,53 @@ fails for a sideloaded APK). One phone on mobile data, another on a different Wi
 - **Code guessing.** Rules forbid listing rooms, and a full or started room refuses a `Hello`; a stranger who guesses
     a lobby's code could take a seat, which the host sees by name before Start.
 - **Latency.** A guest's roll goes to the host and back as a `Game`: two hops through the database, a few hundred ms.
+
+## Updating the Firebase packages
+
+There are two sets, updated in different ways:
+
+| What                                                                                                   | Where                                                 | Updated by                                      |
+|--------------------------------------------------------------------------------------------------------|-------------------------------------------------------|-------------------------------------------------|
+| The app's libraries: the Firebase BoM, and what it sets the versions of                                | `gradle/libs.versions.toml`                           | The monthly update, which proves it with builds |
+| `firebase`, `@firebase/rules-unit-testing` and `firebase-tools`, for the rules' tests and the emulator | `firebase/tests/package.json`, one exact version each | By hand, as below                               |
+
+The monthly update doesn't change the three packages of the second set, but its run summary lists the newer versions ("Report versions to
+update by hand"). It does move the packages that those three depend on, in `package-lock.json`, and the gate then runs the rules' tests.
+Update them when a rules test needs a newer emulator, for a security fix, or every few months.
+
+1. **Check what the new versions need**, as a new major often needs a newer Java or Node:
+
+    ```bash
+    npm view firebase-tools@latest version engines
+    npm view @firebase/rules-unit-testing@latest version engines peerDependencies
+    ```
+
+    - `firebase` and `@firebase/rules-unit-testing` go together: `peerDependencies` names the major of `firebase` that the tests' library
+        works with. If it has no release for the newest `firebase` yet, stay on the older major of both.
+    - `firebase-tools` names the Java it needs only when it starts the emulator. **Version 16 needs Java 25** (15 needs 21).
+2. **Update `package.json` and the lock file** in the Node image that the tests run in. For an older version, name it instead of `latest`:
+
+    ```bash
+    docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "${PWD}/firebase/tests:/src" -w /src node:22-trixie-slim \
+        npm install --package-lock-only --ignore-scripts --save-dev --save-exact \
+        firebase@latest @firebase/rules-unit-testing@latest firebase-tools@latest
+    ```
+
+3. **Give them the Java and Node they need**:
+    - Java: `openjdk-21-jre-headless` in `.github/scripts/test_database_rules.sh`. For `firebase-tools` 16, make it
+        `openjdk-25-jre-headless`. `test_relay.sh` uses the Java of the machine it runs on, so check that too.
+    - Node: `NODE_IMAGE` in the same script. The monthly update keeps it within its major, so a new major is done here.
+4. **Test both users of these packages**, and read the output: a warning about an old Java or Node is next month's failure.
+
+    ```bash
+    .github/scripts/lint_and_tests.sh -v firebase   # The rules
+    .github/scripts/test_relay.sh                   # The app's transport, on the same emulator: needs the Android build
+    ```
+
+5. **Commit** `firebase/tests/package.json`, `package-lock.json` and any changed script together, as `[Dependencies]`.
+
+Tried on 2026-12-31 on a copy, with only the rules' tests: `firebase` 13.5.1 and `firebase-tools` 16.0.1 fail with Java 21, and pass all of
+them with Java 25, on Node 22 and on Node 26. `@firebase/rules-unit-testing` 6 asks for Node 24.12 or newer, but works on 22.
+
+To let the monthly update do this within each package's major, set `NPM_PINS=true` in `code-quality-config-overrides/update.conf`. Its gate
+then runs the rules' tests, but not `test_relay.sh`. New majors stay by hand, with these steps.
