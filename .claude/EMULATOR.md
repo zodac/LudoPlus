@@ -61,7 +61,7 @@ drawing LudoPlus**.
 laps, or 10 if the journey or a profile file changed beyond its comments and blank lines. The `apk` job builds with the
 profile it makes.
 
-**`.github/scripts/ci_emulator.sh` is `emulator.sh`'s twin.** It uses the same API (read from the Dockerfile's
+**`code-quality-config/scripts/android/ci/emulator.sh` is `emulator.sh`'s twin.** It uses the same API (read from the Dockerfile's
 `ARG EMULATOR_API`), the same image, the same boot and the same renderer fix. The differences:
 
 - `/dev/kvm` is opened with a udev rule;
@@ -80,7 +80,7 @@ profile it makes.
 **Robustness.**
 
 - The APKs build before the boot.
-- `.github/scripts/watch_checks.sh` stops the job as soon as another release check fails.
+- `code-quality-config/scripts/android/ci/watch_checks.sh` stops the job as soon as another release check fails.
 - A failed boot or install is retried, and so is a failing journey once in a 3-lap run (three attempts in all). A 10-lap
     soak fails on the first failing journey. The failed run's screen and results go in the report under
     `journey-attempt<N>/`.
@@ -104,7 +104,7 @@ profile it makes.
 - The `baseline-profile-report` artifact holds the report, the emulator log and every logcat buffer, and the screen and
     UI hierarchy the journey saved as it failed (`journey-failure-lap<N>.png`/`.xml`, from `captureFailure`).
 
-**Reproducing a first boot like CI's**: run `.github/scripts/ci_emulator.sh start` with `ANDROID_HOME=/opt/android-sdk`
+**Reproducing a first boot like CI's**: run `code-quality-config/scripts/android/ci/emulator.sh start` with `ANDROID_HOME=/opt/android-sdk`
 and an empty `ANDROID_AVD_HOME` and `RUNNER_TEMP`.
 
 ## The upgrade check in CI

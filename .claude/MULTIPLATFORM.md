@@ -65,7 +65,7 @@ app/
         and lint reads `code-quality-config/android/lint.xml`, where its warnings are errors). A module adds its
         namespace, dependencies and anything only it has.
 - **SDK levels** are read from `gradle/android-sdk.properties` (`BuildSettings.kt`'s `androidSdk`). The dependency
-    update script and `.github/scripts/android_sdk_packages.sh` read and edit it, so keep each a plain `name=value` line.
+    update script and `code-quality-config/scripts/android/ci/sdk_packages.sh` read and edit it, so keep each a plain `name=value` line.
     A module that needs another minSdk (the Baseline Profile's 28) sets it itself.
 - **The Java version** is `toolchainVersion` in `gradle/gradle-daemon-jvm.properties` (`javaVersion`).
 - **The app's version** is the `VERSION` file (`appVersion`).

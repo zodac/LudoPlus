@@ -20,7 +20,7 @@ ARG ANDROID_BUILD_TOOLS=36.0.0
 # ndkVersion: a release build extracts native symbol tables with it
 ARG ANDROID_NDK=30.0.16248370
 # The emulator's Android version, which FOLLOWS compileSdk: the newest stable Google APIs image of its API level. This is the
-# one place it is chosen: CI's emulator reads this line too (ci_emulator.sh). See .claude/EMULATOR.md.
+# one place it is chosen: CI's emulator reads this line too (android/ci/emulator.sh). See .claude/EMULATOR.md.
 ARG EMULATOR_API=37.2
 # The project declares no Playwright: a session that wants a headless browser (to screenshot an HTML preview) runs
 # `npx playwright@<this version> install chromium`, which lands in the `pw` cache volume.

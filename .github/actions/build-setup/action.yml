@@ -31,14 +31,14 @@ runs:
 
     # ubuntu-latest runners ship a full Android SDK pre-installed (cmdline-tools, licenses already
     # accepted) - just install the specific packages this project builds against, which
-    # android_sdk_packages.sh reads from gradle/android-sdk.properties (not pinned here, for the same
+    # android/ci/sdk_packages.sh reads from gradle/android-sdk.properties (not pinned here, for the same
     # reason as the JDK above). (android-actions/setup-android@v3 was tried here but fails on current
     # runners: it also tries to install the long-removed legacy "tools" package.)
     - name: Install required Android SDK packages
       shell: bash
       run: |
         ANDROID_CLI="$ANDROID_HOME/cmdline-tools/latest/bin/android"
-        read -ra packages <<< "$(.github/scripts/android_sdk_packages.sh)"
+        read -ra packages <<< "$(code-quality-config/scripts/android/ci/sdk_packages.sh)"
         if [ -x "$ANDROID_CLI" ]; then
           "$ANDROID_CLI" sdk install --sdk="$ANDROID_HOME" "${packages[@]}"
         else

@@ -18,7 +18,7 @@ name: README assets
 # THIS NEEDS THE REPOSITORY'S "Immutable releases" SETTING TO STAY OFF. A release published while it is on is frozen
 # (its assets can never be replaced), and its tag name is reserved for good: deleting the release doesn't free it.
 #
-# ubuntu-latest ships ImageMagick 6, without the `magick` the script uses; install_imagemagick.sh installs the same
+# ubuntu-latest ships ImageMagick 6, without the `magick` the script uses; android/ci/install_imagemagick.sh installs the same
 # ImageMagick 7 build the sandbox has.
 # The push trigger's paths are android-release.yml's plus the generator's own; keep them in step.
 on:
@@ -83,7 +83,7 @@ jobs:
           key: robolectric-${{ steps.robolectric.outputs.version }}-sdk${{ steps.robolectric.outputs.sdk }}
 
       - name: Install ImageMagick 7
-        run: .github/scripts/install_imagemagick.sh
+        run: code-quality-config/scripts/android/ci/install_imagemagick.sh
 
       - name: Render the feature graphic and screenshots
         run: scripts/generate-store-assets.sh --parts feature,phone,tablet

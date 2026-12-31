@@ -273,7 +273,7 @@ jobs:
   # far it got.
   #
   # It runs alongside the checks but is no use once one of them fails (nothing will be released), so it
-  # watches them and stops itself when one does - see watch_checks.sh.
+  # watches them and stops itself when one does - see android/ci/watch_checks.sh.
   baseline-profile:
     needs: [version, dependencies]
     if: needs.version.outputs.release == 'true'
@@ -281,7 +281,7 @@ jobs:
     timeout-minutes: 210
     permissions:
       contents: read
-      actions: read # watch_checks.sh reads this run's jobs
+      actions: read # android/ci/watch_checks.sh reads this run's jobs
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -317,7 +317,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          nohup .github/scripts/watch_checks.sh "$RUNNER_TEMP/checks-failed" "android-tests (Play)" "android-tests (Github)" \
+          nohup code-quality-config/scripts/android/ci/watch_checks.sh "$RUNNER_TEMP/checks-failed" "android-tests (Play)" "android-tests (Github)" \
             shared-tests lint upgrade-check \
             > "$RUNNER_TEMP/watch-checks.log" 2>&1 &
 
@@ -326,7 +326,7 @@ jobs:
         with:
           ffmpeg: "true"
 
-      # The emulator's Android version is ai-sandbox-configuration/Dockerfile's EMULATOR_API (see ci_emulator.sh). The SDK's
+      # The emulator's Android version is ai-sandbox-configuration/Dockerfile's EMULATOR_API (see android/ci/emulator.sh). The SDK's
       # path is read here too: the runner's own environment isn't in the `env` context the cache reads.
       - name: Read the emulator's Android version
         id: emulator
@@ -365,7 +365,7 @@ jobs:
         env:
           JOURNEY_LAPS: ${{ steps.laps.outputs.laps }}
         run: |
-          # adb for the logcat below: ci_emulator.sh puts platform-tools on its own PATH, not this step's.
+          # adb for the logcat below: android/ci/emulator.sh puts platform-tools on its own PATH, not this step's.
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           checks_failed() {
             if [ -f "$RUNNER_TEMP/checks-failed" ]; then
@@ -377,8 +377,8 @@ jobs:
           journey_retried=""
           for attempt in 1 2 3; do
             if checks_failed; then exit 1; fi
-            if ! .github/scripts/ci_emulator.sh start; then
-              .github/scripts/ci_emulator.sh stop
+            if ! code-quality-config/scripts/android/ci/emulator.sh start; then
+              code-quality-config/scripts/android/ci/emulator.sh stop
               echo "::warning::The emulator failed to boot (attempt $attempt)"
               continue
             fi
@@ -400,16 +400,16 @@ jobs:
                 echo "::error::Gradle wrote a Baseline Profile but no startup profile - see StartupProfileGenerator"
                 exit 1
               fi
-              .github/scripts/ci_emulator.sh logcat "$RUNNER_TEMP/logcat-attempt$attempt.txt" || true
-              .github/scripts/ci_emulator.sh stop
+              code-quality-config/scripts/android/ci/emulator.sh logcat "$RUNNER_TEMP/logcat-attempt$attempt.txt" || true
+              code-quality-config/scripts/android/ci/emulator.sh stop
               echo "::warning::Gradle passed but wrote no Baseline Profile - the install failed (attempt $attempt)"
               continue
             fi
             if checks_failed; then exit 1; fi
             # No screenshot here: the app was force-stopped as the journey failed, and the journey saved its own
             # (connected_android_test_additional_output, in the report artifact).
-            .github/scripts/ci_emulator.sh logcat "$RUNNER_TEMP/logcat-attempt$attempt.txt" || true
-            .github/scripts/ci_emulator.sh stop
+            code-quality-config/scripts/android/ci/emulator.sh logcat "$RUNNER_TEMP/logcat-attempt$attempt.txt" || true
+            code-quality-config/scripts/android/ci/emulator.sh stop
             # A failed journey is run once more, in a short run only: a renamed label fails both runs, a race on a
             # starved runner rarely does. The 10-lap soak is there to find races, so it fails on the first. The
             # failed run's saved screen and results are kept apart, as the next run replaces them.
@@ -428,7 +428,7 @@ jobs:
           echo "::error::The emulator failed to boot, or to install the APKs, three times - see the baseline-profile-report artifact"
           exit 1
 
-      # Whether or not the journey passed: ci_emulator.sh installed them if the restore missed.
+      # Whether or not the journey passed: android/ci/emulator.sh installed them if the restore missed.
       - name: Save the emulator and its system image
         if: always() && steps.emulator-cache.outputs.cache-hit != 'true'
         continue-on-error: true # nothing to save if the step stopped before installing them
@@ -498,7 +498,7 @@ jobs:
           echo "api=$(grep -oP '^ARG EMULATOR_API=\K[0-9.]+' ai-sandbox-configuration/Dockerfile)" >> "$GITHUB_OUTPUT"
           echo "sdk=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
 
-      # Saved by whichever of this job and the baseline-profile job gets there first. On a miss ci_emulator.sh installs them.
+      # Saved by whichever of this job and the baseline-profile job gets there first. On a miss android/ci/emulator.sh installs them.
       - name: Cache the emulator and its system image
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -533,11 +533,11 @@ jobs:
       - name: Upgrade over a game in progress
         timeout-minutes: 40
         run: |
-          # adb for the script below: ci_emulator.sh puts platform-tools on its own PATH, not this step's.
+          # adb for the script below: android/ci/emulator.sh puts platform-tools on its own PATH, not this step's.
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           for attempt in 1 2 3; do
-            if ! .github/scripts/ci_emulator.sh start; then
-              .github/scripts/ci_emulator.sh stop
+            if ! code-quality-config/scripts/android/ci/emulator.sh start; then
+              code-quality-config/scripts/android/ci/emulator.sh stop
               echo "::warning::The emulator failed to boot (attempt $attempt)"
               continue
             fi
@@ -547,7 +547,7 @@ jobs:
             if [ "$status" -eq 0 ]; then
               exit 0
             fi
-            .github/scripts/ci_emulator.sh stop
+            code-quality-config/scripts/android/ci/emulator.sh stop
             if [ "$status" -eq 2 ]; then
               exit 1
             fi
