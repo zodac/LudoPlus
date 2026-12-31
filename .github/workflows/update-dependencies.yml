@@ -4,34 +4,24 @@ name: Update dependencies
 # dependency, the Android SDK platform, the NDK, the JDK, the sandbox image's pins, and the
 # code-quality-config and ai-sandbox submodules (each to its newest tag) -
 # then re-runs the same gates the release workflow applies, plus the shared tests on the JVM. Only if everything
-# passes is the result committed to main and a release started; a failure anywhere leaves main untouched (the run just
+# passes is the result pushed to main, which releases it; a failure anywhere leaves main untouched (the run just
 # fails, with the reason in its log).
 #
 # Two jobs, so the versions it has just moved to never run with a token that can write: the update job runs the script
 # and the gates - Gradle, its plugins and every newly bumped library - with read-only access and no credentials left in
 # the checkout, and hands over the change as a patch. The commit job, the only one that can write, runs no build: it
-# applies that patch to the commit it was made from, pushes it and starts the release.
+# applies that patch to the commit it was made from, and pushes it.
 #
-# Everything runs on the default GITHUB_TOKEN - no extra secret - which GitHub limits in two ways,
-# both designed around here:
-#   - It may not change files under .github/workflows/. So no version the update moves lives in a
-#     workflow: the JDK comes from the Gradle toolchain file and the SDK packages from
-#     gradle/android-sdk.properties, both read at run time (.github/actions/build-setup), and the linters'
-#     versions from code-quality-config. The one thing left in workflow files is the actions' own versions
-#     (each a commit pin, `@<sha> # vX.Y.Z`): with ACTIONS_APPLY=false in code-quality-config-overrides/update.conf,
-#     newer ones are only listed in the run summary, to apply by running the script locally.
-#   - A push made with it never triggers other workflows (which is what stops android-release.yml's own
-#     version-bump commit from looping). So after pushing, this starts android-release.yml explicitly - a
-#     workflow_dispatch is the one event GITHUB_TOKEN is allowed to trigger. That run releases the
-#     VERSION on main, the next patch release, with this commit in its notes; since the push itself
-#     triggered nothing, it runs exactly once.
+# The commit job pushes as the organisation's GitHub App (the variable GH_INTEGRATION_APP_CLIENT_ID and the secret APP_PRIVATE_KEY),
+# as GITHUB_TOKEN may not change workflows, so new versions of the actions couldn't be applied. A push of the App's also starts other
+# workflows: android-release.yml releases the update if it changes what the app ships (its paths filter), like any other push.
 on:
   schedule:
     # 06:00 UTC on the 2nd of every month.
     - cron: "0 6 2 * *"
   workflow_dispatch:
 
-# Read-only by default: only the commit job, which runs no build, gets write access.
+# Read-only: only the commit job, which runs no build, gets a token of the App's that can write.
 permissions:
   contents: read
 
@@ -94,7 +84,7 @@ jobs:
             {
               echo "## Available but not applied"
               echo
-              echo "New major versions, and new versions of GitHub Actions. For the actions, run \`ACTIONS_APPLY_NOW=true .github/scripts/update_dependency_versions.sh actions\` locally: GITHUB_TOKEN may not edit workflow files."
+              echo "New major versions, to apply by hand."
               echo
               sed 's/^/- /' "$RUNNER_TEMP/update-notes.txt"
               echo
@@ -108,13 +98,6 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "Everything is already up to date - nothing to commit." >> "$GITHUB_STEP_SUMMARY"
             exit 0
-          fi
-          # Belt and braces: GITHUB_TOKEN cannot push a workflow change, so fail here with a clear
-          # message rather than at the push, after the gates have run for nothing.
-          if [ -n "$(git status --porcelain -- .github/workflows)" ]; then
-            echo "::error::The update changed files under .github/workflows/, which GITHUB_TOKEN may not push."
-            git status --short -- .github/workflows
-            exit 1
           fi
           echo "changed=true" >> "$GITHUB_OUTPUT"
           git status --short
@@ -157,20 +140,25 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The one job with write access, and it runs nothing but git and gh: the patch is applied to the commit it was made
+  # The one job that gets a token that can write, and it runs nothing but git: the patch is applied to the commit it was made
   # against, so what's pushed is exactly the tree the update job's gates passed.
   commit:
     needs: update
     if: needs.update.outputs.changed == 'true'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write # push the update commit
-      actions: write # start android-release.yml
     steps:
+      - name: Get a token of the GitHub App
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.GH_INTEGRATION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.update.outputs.base }}
+          token: ${{ steps.app-token.outputs.token }}
 
       - name: Fetch the patch
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -201,11 +189,3 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -F "$RUNNER_TEMP/commit-message.txt"
           git push origin HEAD:main
-
-      # The push above triggers nothing (GITHUB_TOKEN), so the release is started explicitly.
-      - name: Release the update
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh workflow run android-release.yml --ref main
-          echo "Started android-release.yml on main - see the Actions tab for the release run." >> "$GITHUB_STEP_SUMMARY"
