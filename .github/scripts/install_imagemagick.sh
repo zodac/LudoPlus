@@ -8,21 +8,22 @@
 #               FUSE 2). The AppImage's AppRun runs the tool named by the link it was called through, so a
 #               `magick` link to it is `magick`.
 #
-#               The version is pinned HERE rather than in a workflow, as the monthly update may not change those.
-#               ai-sandbox-configuration/Dockerfile installs the same AppImage from its own copy
-#               of the two pins (the image's build context can't reach this file), so the sandbox and CI
-#               render with one build: .github/scripts/update_dependency_versions.sh moves IMAGEMAGICK_VERSION
-#               and IMAGEMAGICK_SHA256 in both files together to ImageMagick's latest release, and its
-#               consistency check fails the run if they drift.
+#               The version is the one that the sandbox has, read from the `android` layer of the ai-sandbox submodule,
+#               so the sandbox and CI render with one build. It moves when that submodule does, in the monthly update.
 #
 # Usage:        .github/scripts/install_imagemagick.sh      (in a GitHub Actions step)
 #
-# Requirements: curl, sha256sum; RUNNER_TEMP and GITHUB_PATH (set by Actions)
+# Requirements: curl, sha256sum, the ai-sandbox submodule; RUNNER_TEMP and GITHUB_PATH (set by Actions)
 # ------------------------------------------------------------------------------
 set -euo pipefail
 
-IMAGEMAGICK_VERSION="7.1.2-39"
-IMAGEMAGICK_SHA256="ac41264692adfcb9745cf8d4ef3d0bda0434f1dd7171b86dfad606eb7c787ea1"
+layer="$(dirname "${BASH_SOURCE[0]}")/../../ai-sandbox/image/layers/android/Dockerfile"
+IMAGEMAGICK_VERSION="$(sed -nE 's/^ENV IMAGEMAGICK_VERSION=(\S+)$/\1/p' "${layer}")"
+IMAGEMAGICK_SHA256="$(sed -nE 's/^ENV IMAGEMAGICK_SHA256=(\S+)$/\1/p' "${layer}")"
+if [[ -z "${IMAGEMAGICK_VERSION}" || -z "${IMAGEMAGICK_SHA256}" ]]; then
+    echo "Could not read ImageMagick's version and checksum from ${layer}" >&2
+    exit 1
+fi
 
 dir="${RUNNER_TEMP:?set by GitHub Actions}/imagemagick"
 mkdir -p "${dir}/bin"

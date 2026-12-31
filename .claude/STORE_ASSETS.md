@@ -86,9 +86,9 @@ The generators are unit tests in `app/android/src/test/.../store/`, skipped with
     on screen: a name lower in the list isn't composed.
 - A Rules tab half under its row's chevron is selected through its click action, not a tap: a tap there lands on the
     chevron.
-- `magick` is ImageMagick's own AppImage, the same build in the sandbox (`ai-sandbox-configuration/Dockerfile`) and in CI
-    (`.github/scripts/install_imagemagick.sh`). The script passes the app's font to every text and `montage` call: the
-    AppImage's default font needs system fonts a runner may not have.
+- `magick` is ImageMagick's own AppImage, the same build in the sandbox (ai-sandbox's `android` layer) and in CI
+    (`.github/scripts/install_imagemagick.sh`, which reads the version from that layer). The script passes the app's font
+    to every text and `montage` call: the AppImage's default font needs system fonts a runner may not have.
 
 ## The README's images
 

@@ -8,7 +8,7 @@ Day-to-day use (start, screenshot, running the Baseline Profile journey) is the 
 | Step                                                                                                                                                                                          | Why                                                                                                                                                                                                                                                                                       |
 |-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Checks `/dev/kvm` is read-write                                                                                                                                                               | sandbox.conf passes it in (`SANDBOX_DEVICES`), and ai-sandbox's entrypoint opens this container's node to `dev` (the host's is untouched). Without KVM, emulation is far too slow.                                                                                                        |
-| Installs the emulator, system image or AVD **only if missing**                                                                                                                                | They're baked into `ai-sandbox-configuration/Dockerfile`. This is the fallback for older images or another `EMULATOR_API`: `sudo android sdk install`, then a permission fix, so it needs `SANDBOX_SUDO=true` (`dev` has no sudo by default). About 1.5 GB download (5 GB unpacked).      |
+| Installs the emulator, system image or AVD **only if missing**                                                                                                                                | They're baked into ai-sandbox's `android` layer. This is the fallback for older images or another `EMULATOR_API`: `sudo android sdk install`, then a permission fix, so it needs `SANDBOX_SUDO=true` (`dev` has no sudo by default). About 1.5 GB download (5 GB unpacked).               |
 | Writes `target=android-<api>` into the AVD's `.ini` and `config.ini`                                                                                                                          | The emulator turns on Vulkan and GLDirectMem only from API 29, reading the level from `target=`. Old `avdmanager`s write `target=android-0` (read as API 3). Apps then abort (`Assertion failed: !gpuCount`, or a crash in `AllocateVulkanMemory`). `-feature Vulkan` alone isn't enough. |
 | Boots `-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -verbose` (+ `-timezone "$TZ"`)                                                                              | Headless and a clean boot each time. It prints the "Deciding if GLDirectMem/Vulkan should be enabled" line. The guest uses the host's timezone.                                                                                                                                           |
 | `adb root`, then `setprop debug.hwui.renderer skiavk`                                                                                                                                         | **Never remove this.** See below.                                                                                                                                                                                                                                                         |
@@ -146,18 +146,19 @@ minutes in the sandbox.
 
 ## Versions: the emulator follows compileSdk
 
-- **`ARG EMULATOR_API=37.0` in `ai-sandbox-configuration/Dockerfile` is the one place** the emulator's version is chosen.
+- **`ARG EMULATOR_API` in `ai-sandbox-configuration/Dockerfile` is the one place** the emulator's version is chosen.
     - It's written as the package names it: from API 37 even base releases carry a minor; older ones are plain (`34`).
     - The image (`system-images;android-<API>;google_apis;x86_64`) and the AVD (`sandbox-api<API>`) derive from it.
-    - It reaches every session as an `ENV` (the sandbox keeps the image environment), and `emulator.sh` falls back to `${EMULATOR_API:-37.0}`.
+    - ai-sandbox passes it to its `android` layer (`ai-sandbox/image/layers/android`), which has `emulator.sh` too. It reaches every
+        session as an `ENV`.
 - **It tracks compileSdk's API level**: the newest stable Google APIs image of that level. There's usually no image for
     minor releases (none for 37.2).
 - **The monthly update keeps it there (`sync_emulator_api` in `code-quality-config/scripts/android/sdk.sh`).**
-    - It moves the Dockerfile value and the fallback together.
-    - It fails if they disagree, if the image isn't stable, or if a compileSdk-level image exists but isn't used. It only
+    - It moves the Dockerfile value.
+    - It fails if the image isn't stable, or if a compileSdk-level image exists but isn't used. It only
         warns if none exists yet.
 - **Revisions can't be pinned.** The layer is rebuilt only when `EMULATOR_API` changes.
 - **Another Android version** for this container only: `EMULATOR_API=<N> emulator.sh start` (~1.5 GB). The
     journey has been run on 34 and 37.0.
 - **Limits.** The emulator is slower and software-drawn, and runs one Android version at a time. It adds ~5 GB to the
-    sandbox image, in layers below the SDK block.
+    sandbox image.

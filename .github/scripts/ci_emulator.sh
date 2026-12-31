@@ -4,7 +4,7 @@
 #
 # Description:  Boots a headless Android emulator on a GitHub-hosted Linux runner, for android-release.yml's
 #               baseline-profile job (`./gradlew :app:android:generateBaselineProfile`). The CI twin of
-#               ai-sandbox-configuration/bin/emulator.sh, which does the same inside the sandbox; .claude/EMULATOR.md explains
+#               ai-sandbox's emulator.sh (image/layers/android), which does the same inside the sandbox; .claude/EMULATOR.md explains
 #               both, and why each step below is there.
 #
 #               - The Android version is ai-sandbox-configuration/Dockerfile's `ARG EMULATOR_API`, read at run time, so the
