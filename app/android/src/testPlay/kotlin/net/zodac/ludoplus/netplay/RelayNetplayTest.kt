@@ -157,7 +157,7 @@ class RelayNetplayTest {
         assertTrue(JoinCode.isValid(code))
         assertEquals("\"${host.uid}\"", owner("GET", "rooms/$code/meta/host"))
         assertEquals("\"Sam\"", owner("GET", "rooms/$code/meta/name"))
-        assertEquals("true", owner("GET", "rooms/$code/hostOnline"))
+        await("the host online") { owner("GET", "rooms/$code/hostOnline") == "true" }
         assertEquals("\"$code\"", owner("GET", "hosts/${host.uid}"))
     }
 
@@ -497,7 +497,7 @@ class RelayNetplayTest {
         val theirs = other.netplay.host("Ada", code) {}
         await("refused") { theirs.failure.value != null }
         assertEquals(LinkFailure.NO_ROOM, theirs.failure.value)
-        assertEquals("true", owner("GET", "rooms/$code/hostOnline"))
+        await("the host still online") { owner("GET", "rooms/$code/hostOnline") == "true" }
 
         val gone = other.netplay.host("Ada", if (code == "K7QM3X") "K7QM3Y" else "K7QM3X") {}
         await("refused") { gone.failure.value != null }
