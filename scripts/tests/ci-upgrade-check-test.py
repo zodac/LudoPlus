@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""
-Tests the parts of .github/scripts/ci_upgrade_check.py that need no device: reading the board, what counts as the game
-having changed, and which last release an upgrade reaches.
+"""Tests the parts of .github/scripts/ci_upgrade_check.py that need no device.
+
+These are reading the board, what counts as the game having changed, and which last release an upgrade reaches.
 
 Usage: python3 -I scripts/tests/ci-upgrade-check-test.py   (from the repository root)
 """
@@ -57,7 +57,7 @@ def log_screen(*lines):
 
 
 def replaced(nodes, old, new):
-    """nodes with each one whose text or description starts with old replaced by new."""
+    """Nodes with each one whose text or description starts with old replaced by new."""
     return [new if any(field.startswith(old) for field in node[:2]) else node for node in nodes]
 
 

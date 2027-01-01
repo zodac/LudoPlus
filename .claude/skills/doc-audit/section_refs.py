@@ -18,7 +18,8 @@ SEARCHED = re.compile(r"\.(md|kt|kts|sh|ya?ml|xml|properties|pro|js|py)$")
 def main() -> int:
     docs = {p.name: p.read_text() for p in ROOT.glob(".claude/*.md")}
     heads = {name: [re.sub(r"^#+\s*", "", line).strip() for line in body.splitlines() if line.startswith("#")] for name, body in docs.items()}
-    files = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], capture_output=True, text=True, check=True).stdout.splitlines()
+    listed = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], capture_output=True, text=True, check=True)
+    files = listed.stdout.splitlines()
     found = 0
     for name in files:
         if not SEARCHED.search(name) or name.startswith("ai-sandbox/"):
@@ -33,7 +34,7 @@ def main() -> int:
                     continue
                 if any(h.startswith(section) or section in h for h in heads[doc]) or f"**{section}" in docs[doc]:
                     continue
-                print(f"{name}:{number}: {doc}, \"{section}\"")
+                print(f'{name}:{number}: {doc}, "{section}"')
                 found += 1
     print(f"{found} broken", file=sys.stderr)
     return 1 if found else 0

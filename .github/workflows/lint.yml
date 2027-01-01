@@ -12,6 +12,7 @@ on:
       - ".github/workflows/**"
       - ".github/actions/**"
       - "**.sh"
+      - "**.py"
       - ".githooks/**"
       - "**Dockerfile"
       - "**.md"

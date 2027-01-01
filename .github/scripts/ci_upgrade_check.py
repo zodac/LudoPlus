@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""
-Plays a game on the last release, upgrades the app over it, and confirms that game resumes where it was left.
+"""Plays a game on the last release, upgrades the app over it, and confirms that game resumes where it was left.
+
 android-release.yml's upgrade-check job runs it on an emulator; .claude/EMULATOR.md explains the job.
 
 It drives the app with adb and UiAutomator's dump rather than the Baseline Profile journey (Journeys.kt): the journey
@@ -8,7 +8,8 @@ runs the play app built from this commit, while this has to drive a release alre
 this commit's. Every label it needs is in the constants below, and a game saved by the old app is compared to the new
 app's board by what the board says of each place on it (the yards, squares, home columns, and home, which name every
 pawn), the names shown, and the whole move log, keeping only the numbers of each place, and the time, players, and
-numbers of each line of the log, so a rewording in a release isn't taken for a lost game. It's left only while it waits for the player's roll, so nothing moves between its snapshot and the upgrade.
+numbers of each line of the log, so a rewording in a release isn't taken for a lost game. It's left only while it waits for the
+player's roll, so nothing moves between its snapshot and the upgrade.
 
 Usage:        .github/scripts/ci_upgrade_check.py <old.apk> <new.apk> <directory for a failure's files>
               Both APKs must be the github app, signed with one key, with the new one's versionCode the higher.
@@ -24,7 +25,8 @@ import re
 import subprocess
 import sys
 import time
-import xml.etree.ElementTree as ElementTree
+import xml.etree.ElementTree as ET
+from itertools import pairwise
 from pathlib import Path
 
 PACKAGE = "net.zodac.ludoplus.github"
@@ -105,7 +107,7 @@ class Verdict(Exception):
 
 
 def adb(*args, check=True, timeout=300):
-    """adb's stdout. Failing with check on, it raises with what adb said."""
+    """Adb's stdout. Failing with check on, it raises with what adb said."""
     result = subprocess.run(["adb", *args], capture_output=True, text=True, timeout=timeout, check=False)
     if check and result.returncode != 0:
         raise DriveFailure(f"adb {' '.join(args)} failed: {result.stdout} {result.stderr}".strip())
@@ -114,7 +116,7 @@ def adb(*args, check=True, timeout=300):
 
 def parse_screen(xml_text):
     """The nodes of a UiAutomator dump."""
-    return list(ElementTree.fromstring(xml_text).iter("node"))
+    return list(ET.fromstring(xml_text).iter("node"))
 
 
 def read_screen():
@@ -124,7 +126,7 @@ def read_screen():
     xml_text = adb("exec-out", "cat", "/sdcard/screen.xml", check=False)
     try:
         return parse_screen(xml_text)
-    except ElementTree.ParseError:
+    except ET.ParseError:
         return []
 
 
@@ -150,9 +152,10 @@ def has_banner(nodes):
 
 
 def player_action(nodes):
-    """
-    The player's next roll or move, if there is one now: the die while it can be rolled, else the first place with a pawn
-    to move. None while a CPU plays, a move is still being played out, or a banner is over the board.
+    """The player's next roll or move, if there is one now.
+
+    The die while it can be rolled, else the first place with a pawn to move. None while a CPU plays, a move is still
+    being played out, or a banner is over the board.
     """
     if has_banner(nodes):
         return None
@@ -186,7 +189,10 @@ def numbers_in(text):
 
 
 def is_name(text):
-    """True for a text on the board that names something in the game: not a sentence, nor the time played, nor the move log's title, headings, or times."""
+    """True for a text on the board that names something in the game.
+
+    Not a sentence, nor the time played, nor the move log's title, headings, or times.
+    """
     if not text or SENTENCE.search(text) or PLAY_TIME.match(text):
         return False
     return text not in LOG_TITLE_LABELS and not LOG_HEADING.match(text) and not LOG_TIME.match(text)
@@ -203,11 +209,11 @@ def find_log(nodes):
 def log_lines(log):
     """The lines of the move log's list that are on screen, newest first, as (time, what happened)."""
     texts = [node.get("text") for node in log.iter("node") if node.get("text")]
-    return [(time_text.strip(), line) for time_text, line in zip(texts, texts[1:]) if LOG_TIME.match(time_text) and not LOG_TIME.match(line)]
+    return [(time_text.strip(), line) for time_text, line in pairwise(texts) if LOG_TIME.match(time_text) and not LOG_TIME.match(line)]
 
 
 def joined_lines(lines, page):
-    """lines with the page under them, which starts with some of their last. None if it doesn't: lines between were missed."""
+    """Lines with the page under them, which starts with some of their last. None if it doesn't: lines between were missed."""
     if not lines:
         return page
     for overlap in range(min(len(lines), len(page)), 0, -1):
@@ -223,9 +229,10 @@ def log_entry(line, names):
 
 
 def snapshot(nodes, log=None):
-    """
-    What a saved game has to bring back: the names the board shows, each place's numbers in order (a square's number, and
-    each pawn's number and squares from home there; a yard's pawns), and every line of the move log (log, as read_log
+    """What a saved game has to bring back.
+
+    The names the board shows, each place's numbers in order (a square's number, and each pawn's number and squares
+    from home there; a yard's pawns), and every line of the move log (log, as read_log
     gives it; None where it wasn't read). Of a description only the numbers are kept, and of a line of the log what
     log_entry keeps, so rewording one in a release isn't taken for a lost game. Neither the board's prompt (a sentence:
     worded, not saved) nor the die (it shows the last roll until the next) is kept.
@@ -248,7 +255,7 @@ def differences(before, after):
     else:
         changed += [
             f"place {index + 1}: was {was}, now {now}"
-            for index, (was, now) in enumerate(zip(before["places"], after["places"]))
+            for index, (was, now) in enumerate(zip(before["places"], after["places"], strict=True))
             if was != now
         ]
     # TEMPORARY (LOGLESS_RELEASES): no log was read before, so there's none to compare.
@@ -260,7 +267,7 @@ def differences(before, after):
 def log_differences(before, after):
     if len(before) != len(after):
         return [f"move log: was {len(before)} lines, now {len(after)}"]
-    return [f"move log, line {index + 1}: was {was}, now {now}" for index, (was, now) in enumerate(zip(before, after)) if was != now]
+    return [f"move log, line {index + 1}: was {was}, now {now}" for index, (was, now) in enumerate(zip(before, after, strict=True)) if was != now]
 
 
 def centre(node):
@@ -280,9 +287,9 @@ def check_not_crashed(nodes):
 
 
 def wait_for(what, condition, timeout=STEP_TIMEOUT_SECONDS):
-    """
-    The first answer of condition(nodes) that isn't None, False, or empty, read from the screen until timeout, or a
-    failure naming what. Not by truth: a node without children, as most are, is false to Python.
+    """The first answer of condition(nodes) that isn't None, False, or empty, read from the screen until timeout.
+
+    Without one, a failure naming what. Not by truth: a node without children, as most are, is false to Python.
     """
     deadline = time.monotonic() + timeout
     nodes = []
@@ -298,9 +305,9 @@ def wait_for(what, condition, timeout=STEP_TIMEOUT_SECONDS):
 
 
 def tap_until(what, find, done):
-    """
-    Taps what find(nodes) returns until done(nodes) says it took: a starved emulator drops taps. Tapped again only after
-    TAP_RETRY_SECONDS without done, and never while done holds, so a slow tap isn't doubled.
+    """Taps what find(nodes) returns until done(nodes) says it took: a starved emulator drops taps.
+
+    Tapped again only after TAP_RETRY_SECONDS without done, and never while done holds, so a slow tap isn't doubled.
     """
     deadline = time.monotonic() + STEP_TIMEOUT_SECONDS
     while time.monotonic() < deadline:
@@ -330,9 +337,9 @@ def take_action():
 
 
 def read_log():
-    """
-    Every line of the move log, newest first, scrolled through from its top. The game has to be waiting on the player's
-    roll: a move adds a line and brings the log back to its top.
+    """Every line of the move log, newest first, scrolled through from its top.
+
+    The game has to be waiting on the player's roll: a move adds a line and brings the log back to its top.
     """
     lines = []
     unmoved = 0
@@ -362,9 +369,10 @@ def apk_package(apk):
 
 
 def upgrade_reaches(old_package, new_package):
-    """
-    True if the new app can upgrade the old one; False if the old one is a retired app (RETIRED_PACKAGES) no upgrade
-    reaches. Any other mismatch is a verdict: an upgrade that would leave every player's game behind.
+    """True if the new app can upgrade the old one; False if no upgrade reaches the old one.
+
+    That is a retired app (RETIRED_PACKAGES). Any other mismatch is a verdict: an upgrade that would leave every player's
+    game behind.
     """
     if new_package != PACKAGE:
         raise Verdict(f"the new APK is {new_package}, not {PACKAGE}")

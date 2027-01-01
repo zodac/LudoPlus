@@ -21,7 +21,8 @@ FILE_EXT = re.compile(r"\.(md|kt|kts|sh|toml|json|ya?ml|xml|properties|py|txt|pr
 
 
 def tracked() -> list[str]:
-    return subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], capture_output=True, text=True, check=True).stdout.splitlines()
+    listed = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], capture_output=True, text=True, check=True)
+    return listed.stdout.splitlines()
 
 
 def main() -> int:
@@ -53,11 +54,8 @@ def main() -> int:
                 if path in known or path in seen:
                     continue
                 seen.add(path)
-                if "/" in path:
-                    # A path from the root, or a package or partial path (`model/`, `ui/game/LudoBoard`).
-                    hit = any(path.strip("/") in f for f in files)
-                else:
-                    hit = any(f == path or f.endswith("/" + path) for f in files)
+                # With a slash: a path from the root, or a package or partial path (`model/`, `ui/game/LudoBoard`).
+                hit = any(path.strip("/") in f if "/" in path else f == path or f.endswith("/" + path) for f in files)
                 if not hit and not (ROOT / path).exists():
                     print(f"{rel}: path `{token}`")
                     found += 1

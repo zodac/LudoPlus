@@ -1,18 +1,19 @@
 # Counts pure-green pixels in a PNG render (the debug-colour gap check). zlib only - there's no PIL in the sandbox.
 # Usage: python3 -I count_green.py render.png
+import pathlib
 import struct
 import sys
 import zlib
 
-d = open(sys.argv[1], 'rb').read()
+d = pathlib.Path(sys.argv[1]).read_bytes()
 i = 8
-idat = b''
+idat = b""
 while i < len(d):
-    n, t = struct.unpack('>I4s', d[i:i + 8])
+    n, t = struct.unpack(">I4s", d[i:i + 8])
     c = d[i + 8:i + 8 + n]
-    if t == b'IHDR':
-        w, h, _, ct = struct.unpack('>IIBB', c[:10])
-    if t == b'IDAT':
+    if t == b"IHDR":
+        w, h, _, ct = struct.unpack(">IIBB", c[:10])
+    if t == b"IDAT":
         idat += c
     i += 12 + n
 raw = zlib.decompress(idat)
@@ -21,7 +22,7 @@ stride = w * bpp
 prev = bytearray(stride)
 p = 0
 green = 0
-for y in range(h):
+for _ in range(h):
     f = raw[p]
     line = bytearray(raw[p + 1:p + 1 + stride])
     p += 1 + stride
