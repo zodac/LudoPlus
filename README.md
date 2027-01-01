@@ -128,7 +128,7 @@ go on the Leaderboard or in Statistics, and earns only the house rules' own achi
 
 ## Licence
 
-Copyright (c) 2026 zodac.net. **All rights reserved** - LudoPlus's own code and artwork are proprietary. This
+Copyright (c) 2026-2027 zodac.net. **All rights reserved** - LudoPlus's own code and artwork are proprietary. This
 repository is public so the source can be read; that does not grant permission to copy, modify, redistribute,
 or publish it. See [`LICENSE`](LICENSE).
 
