@@ -779,7 +779,7 @@ jobs:
       # The tag is made on the commit built, not on main's tip, which may have moved on since (the action's default).
       # The version job has already made sure the tag is new, so this never replaces a release's files.
       - name: Create GitHub release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: android-v${{ needs.version.outputs.name }}
           target_commitish: ${{ needs.version.outputs.sha }}
