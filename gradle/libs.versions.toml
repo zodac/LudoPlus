@@ -33,7 +33,7 @@ baselineProfile = "1.5.0"
 uiautomator = "2.4.1"
 profileinstaller = "1.4.1"
 playGames = "22.1.0"
-playBilling = "9.1.0"
+playBilling = "9.2.1"
 playServicesAds = "25.6.0"
 userMessagingPlatform = "4.0.0"
 # Online play's relay (Realtime Database, anonymous Auth, App Check): the play flavour's alone (.claude/NETPLAY.md).

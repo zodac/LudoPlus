@@ -28,7 +28,7 @@ products" to "one-time products" in 2025 and moves menus often.
 
 ## What Google provides
 
-- **Library**: `com.android.billingclient:billing-ktx` (9.1.0, June 2026). It merges the
+- **Library**: `com.android.billingclient:billing-ktx` (9.2.1, December 2026). It merges the
     `com.android.vending.BILLING` permission and talks to the Play Store app over IPC.
     - Every version from 8.0 also pulls in Google's telemetry (`com.google.android.datatransport`), which asks for
         `INTERNET` and `ACCESS_NETWORK_STATE`. The play manifest keeps both: the ad banner needs them (`ADS.md`).

@@ -269,7 +269,7 @@ class PlayBillingStore private constructor(application: Application) : Store {
         internal fun List<Purchase>.byProduct(licenceKey: String = BuildConfig.PLAY_LICENCE_KEY): Map<Product, Purchase> {
             val signed = filter { licenceKey.isEmpty() || PurchaseSignature.isValid(licenceKey, it.originalJson, it.signature) }
             return Product.entries.mapNotNull { product ->
-                val ours = signed.filter { product.id in it.products }
+                val ours = signed.filter { purchase -> purchase.productsList.any { it.productId == product.id } }
                 (ours.firstOrNull { it.purchaseState == Purchase.PurchaseState.PURCHASED } ?: ours.firstOrNull())?.let { product to it }
             }.toMap()
         }
