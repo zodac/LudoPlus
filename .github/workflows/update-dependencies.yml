@@ -53,7 +53,7 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       # The JDK and SDK packages the build builds against (gradle/android-sdk.properties), ffmpeg (normalizeOggAudio) and Gradle.
-      # A newer platform or NDK the script tries is installed by the script itself. One of the two jobs that save Gradle's
+      # A newer platform or NDK that the script moves to is installed by the script itself. One of the two jobs that save Gradle's
       # cache (.github/actions/build-setup, "Name the Gradle cache"), so the release this starts finds the new versions
       # there.
       - name: Set up the build
@@ -62,16 +62,17 @@ jobs:
           ffmpeg: "true"
           cache-writer: "true"
 
-      # Builds and tests on every Gradle-side change, steps a breaking bump back down, and exits
-      # non-zero if the build still fails or pinned values disagree across files - which stops the
-      # job here, before anything is committed.
+      # Applies every new version without building anything: the steps below find out whether the app works with them, and
+      # a failure there is how the maintainer hears of a version that needs work (or a HOLD in update.conf, or `# @update hold`
+      # in the catalog). Exits non-zero if a lookup fails or pinned values disagree across files.
       - name: Update dependency versions
         env:
           # Raises the GitHub API rate limit for the version lookups. Read-only, like the job.
           GITHUB_TOKEN: ${{ github.token }}
           # The script writes each change it made here ("what: old → new"): the commit message body.
           UPDATE_SUMMARY_FILE: ${{ runner.temp }}/dependency-update/update-summary.txt
-          # ...and each update it found but did not apply (newer actions, new major versions of images) here.
+          # ...and each update it found but did not apply (new major versions of images, libraries that nothing here
+          # can use yet) here.
           UPDATE_NOTES_FILE: ${{ runner.temp }}/update-notes.txt
         run: |
           mkdir -p "$RUNNER_TEMP/dependency-update"
@@ -84,7 +85,7 @@ jobs:
             {
               echo "## Available but not applied"
               echo
-              echo "New major versions, to apply by hand."
+              echo "New major versions, to apply by hand, and libraries that wait for another version."
               echo
               sed 's/^/- /' "$RUNNER_TEMP/update-notes.txt"
               echo
@@ -103,7 +104,7 @@ jobs:
           git status --short
 
       # The release workflow's gates, run on exactly the tree that would be committed, whatever the
-      # script touched (it only builds when a Gradle input changed): the debug build, the unit tests (the app's and the
+      # script touched: the debug build, the unit tests (the app's and the
       # shared code's), and lint - with the deprecation checks the build carries -
       # and both flavours' release builds, unsigned, so a bump R8 can't build with never reaches main.
       - name: Build, test and lint
@@ -111,6 +112,11 @@ jobs:
         run: |
           ./gradlew assembleDebug testDebugUnitTest lintDebug lintRelease \
             :app:android:assembleGithubRelease :app:android:bundlePlayRelease --console=plain
+
+      # AGP only warns when the NDK can't strip the native libraries or extract their symbols, so the build above passes.
+      - name: Check the NDK
+        if: steps.changes.outputs.changed == 'true'
+        run: code-quality-config/scripts/android/ci/check_ndk.sh
 
       # The rest of what the release's jobs need, the Baseline Profile's among it, into the cache this job saves, so the
       # release this starts downloads nothing new.

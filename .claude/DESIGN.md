@@ -902,10 +902,13 @@ Two apps from one source, one per way the app reaches players: product flavours 
     - It lays the dex out from the startup profile (`dexLayoutOptimization`): the code a cold start runs to the menu
         (`StartupProfileGenerator`) goes first. The release workflow fails if it generates no `startup-prof.txt`.
 - **Dependencies.** `.github/workflows/update-dependencies.yml` bumps every pinned version monthly, re-runs the gates,
+    checks the NDK (`check_ndk.sh`, as AGP only warns when it can't strip or extract symbols; the release's lint job does too),
     commits `[Dependencies] Update dependency versions` and starts a release. It never moves targetSdk. The update and
     its gates run read-only, with no credentials in the checkout; a separate job that runs no build applies their patch,
     pushes and starts the release. The Firebase packages of the rules' tests are updated by hand: `NETPLAY.md`, "Updating
     the Firebase packages".
+    - The updater never builds or takes a version back: one that breaks the app fails the job, and nothing is pushed
+        until the app is fixed or the version held (`# @update hold`, or `HOLD` in `update.conf`).
 - **The Gradle wrapper** pins `distributionSha256Sum`, which the update script moves with the version.
 - **Warnings are errors**: deprecated APIs, build-script warnings, and lint's `Deprecated`/`ObsoleteSdkInt`.
 - **Two known plugin warnings** can't be silenced. Revisit each on a plugin upgrade.

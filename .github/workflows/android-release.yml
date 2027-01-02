@@ -256,6 +256,11 @@ jobs:
       - name: Check the profile journey compiles and lint passes
         run: ./gradlew :app:baselineprofile:compileNonMinifiedReleaseKotlin lintDebug lintRelease --console=plain
 
+      # AGP only warns when the NDK can't strip the native libraries or extract their symbols (for Play's crash reports), so
+      # without this a release would go out with neither.
+      - name: Check the NDK
+        run: code-quality-config/scripts/android/ci/check_ndk.sh
+
   # A fresh Baseline Profile for every APK: the profile journey (app/baselineprofile) run on an
   # emulator, from this commit. Only when there's an APK to put it in. The profile is not committed (it is
   # gitignored); it goes to the apk job as an artifact. A failing journey fails the job, and with it the
